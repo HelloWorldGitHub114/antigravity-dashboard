@@ -120,9 +120,9 @@ function platformPaths(options = {}) {
     settings,
     backups: join(local, "AntigravityPulseBackups"),
     appAsar: resolveAppAsar({ platform, home, env }),
-    pluginDir: join(home, ".gemini", "config", "plugins", "antigravity-pulse"),
+    pluginDir: join(home, ".gemini", "config", "plugins", "antigravity-dashboard"),
     pluginConfig: join(home, ".gemini", "config", "config.json"),
-    data: env.ANTIGRAVITY_EXECUTABLE_DATA_DIR || join(home, ".gemini", "antigravity", "sidecar_data", "antigravity-pulse", "panel", "data"),
+    data: env.ANTIGRAVITY_EXECUTABLE_DATA_DIR || join(home, ".gemini", "antigravity", "sidecar_data", "antigravity-dashboard", "panel", "data"),
     isIsolatedVertex
   };
 }
@@ -151,7 +151,7 @@ function instancePaths(instance, options = {}) {
     ".gemini",
     "antigravity",
     "sidecar_data",
-    "antigravity-pulse",
+    "antigravity-dashboard",
     "panel",
     "data"
   );

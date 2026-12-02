@@ -237,7 +237,7 @@ var AppUpdater = class {
   }
   async current() {
     const manifest = JSON.parse(await readFile2(join(this.pluginDir, "plugin.json"), "utf8"));
-    if (!manifest || manifest.name !== "antigravity-pulse" || typeof manifest.version !== "string" || manifest.version.length > 64 || !VERSION_PATTERN.test(manifest.version)) {
+    if (!manifest || manifest.name !== "antigravity-dashboard" || typeof manifest.version !== "string" || manifest.version.length > 64 || !VERSION_PATTERN.test(manifest.version)) {
       throw new Error("verification");
     }
     return manifest.version;

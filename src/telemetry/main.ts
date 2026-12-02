@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -61,6 +61,36 @@ import { AppUpdater } from './updater.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const paths = platformPaths();
+
+/**
+ * 首次切换到 `antigravity-dashboard` 数据目录时，无损复制旧版 `antigravity-pulse` 历史数据，保留原目录不动作备份。
+ */
+function migrateLegacyPulseDataIfNeeded(baseHome: string, targetDataDir: string): void {
+  try {
+    if (existsSync(join(targetDataDir, 'usage-v1'))) return;
+    const legacyDir = join(
+      baseHome,
+      '.gemini',
+      'antigravity',
+      'sidecar_data',
+      'antigravity-pulse',
+      'panel',
+      'data',
+    );
+    if (!existsSync(legacyDir)) return;
+    for (const entry of ['usage-v1', 'history-v1', 'timeline-v1', 'safety-monitor-v1.json']) {
+      const src = join(legacyDir, entry);
+      const dst = join(targetDataDir, entry);
+      if (existsSync(src) && !existsSync(dst)) {
+        cpSync(src, dst, { recursive: true, force: false });
+      }
+    }
+  } catch {
+    // 迁移异常时不阻塞 sidecar 正常启动
+  }
+}
+
+migrateLegacyPulseDataIfNeeded(homedir(), paths.data);
 const isSidecar = Boolean(process.env.ANTIGRAVITY_SIDECAR_WEB_PORT);
 const ownership = isSidecar ? new SidecarOwner(paths.data) : null;
 if (ownership && !(await ownership.claim())) process.exit(0);
@@ -160,7 +190,7 @@ const runtimeSettings = (): Record<string, unknown> => {
     const cfg = JSON.parse(readFileSync(CONFIG_FILE, 'utf8').replace(/^\uFEFF/, '')) as {
       plugins?: Record<string, { enabled?: boolean }>;
     };
-    if (cfg.plugins?.['antigravity-pulse']?.enabled === false) settings.enabled = false;
+    if (cfg.plugins?.['antigravity-dashboard']?.enabled === false) settings.enabled = false;
   } catch {}
   settingsCache = { value: settings, at: now };
   return settings;
@@ -351,7 +381,8 @@ const canActivateVertex = (): boolean =>
   existsSync(vertexProfile) && homedir().toLowerCase() !== vertexHome.toLowerCase();
 
 const createVertexInstance = () => {
-  const vDataDir = join(vertexHome, '.gemini', 'antigravity', 'sidecar_data', 'antigravity-pulse', 'panel', 'data');
+  const vDataDir = join(vertexHome, '.gemini', 'antigravity', 'sidecar_data', 'antigravity-dashboard', 'panel', 'data');
+  migrateLegacyPulseDataIfNeeded(vertexHome, vDataDir);
   const vPathsValue = platformPaths({
     home: vertexHome,
     env: { ...process.env, USERPROFILE: vertexHome, HOME: vertexHome, AG_PULSE_PROFILE: vertexProfile, ANTIGRAVITY_EXECUTABLE_DATA_DIR: vDataDir },

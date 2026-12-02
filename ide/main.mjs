@@ -33,7 +33,7 @@ import { ideTargets } from "./runtime.mjs";
 var root = join(dirname(fileURLToPath(import.meta.url)), "..");
 var profile = process.env.AG_PULSE_IDE_PROFILE;
 if (!profile) throw new Error("IDE profile is required");
-var data = process.env.AG_PULSE_IDE_DATA || join(profile, "User", "globalStorage", "shzbz.antigrative-dashboard-ide");
+var data = process.env.AG_PULSE_IDE_DATA || join(profile, "User", "globalStorage", "HelloWorldGitHub114.antigravity-dashboard-ide");
 var debugPort = 0;
 var client = new IdeClient({ profile, debugPort: () => debugPort });
 var ownership = new SidecarOwner(data);

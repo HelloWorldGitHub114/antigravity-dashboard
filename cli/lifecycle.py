@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 from contextlib import contextmanager
 
-NAME = 'antigrative-dashboard-cli'
+NAME = 'antigravity-dashboard-cli'
 
 
 def display_path(path):
@@ -44,7 +44,7 @@ def write(file, value):
 
 def paths(home):
     base = Path(home) / '.gemini' / 'antigravity-cli'
-    return base, base / 'settings.json', base / 'antigrative-dashboard', base / '.antigrative-dashboard-install.json'
+    return base, base / 'settings.json', base / 'antigravity-dashboard', base / '.antigravity-dashboard-install.json'
 
 
 def regular(path):
@@ -67,11 +67,11 @@ def locked(base):
     regular(base.parent)
     regular(base)
     base.mkdir(parents=True, exist_ok=True)
-    lock = base / '.antigrative-dashboard.lock'
+    lock = base / '.antigravity-dashboard.lock'
     try:
         fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError:
-        raise RuntimeError('Another CLI lifecycle operation is active. If a prior operation crashed, inspect and remove .antigrative-dashboard.lock before retrying.')
+        raise RuntimeError('Another CLI lifecycle operation is active. If a prior operation crashed, inspect and remove .antigravity-dashboard.lock before retrying.')
     try:
         os.close(fd)
         yield
@@ -189,7 +189,7 @@ def uninstall(home):
         # Preserve a replacement configured by the user after installation.
         if root.exists():
             resolved = root.resolve()
-            if resolved.parent != base.resolve() or resolved.name != 'antigrative-dashboard':
+            if resolved.parent != base.resolve() or resolved.name != 'antigravity-dashboard':
                 raise RuntimeError('CLI removal target is outside its expected directory.')
             shutil.rmtree(resolved)
         backup.unlink(missing_ok=True)

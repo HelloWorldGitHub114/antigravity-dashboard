@@ -29,7 +29,7 @@ lifecycle_lock, linked = _lock_module.lifecycle_lock, _lock_module.linked
 
 # REPO source configuration:
 # Originally: 'YOU-SHOULD-KNOW-ME/antigrative-dashboard' (deleted by upstream author)
-REPO = 'ShZbz/antigravity-dashboard'
+REPO = 'HelloWorldGitHub114/antigravity-dashboard'
 RUNTIME = ('assets', 'compat', 'sidecars', 'plugin.json')
 class RollbackError(RuntimeError):
     pass
@@ -90,7 +90,7 @@ def fetch(url, limit, destination=None, metadata=False, method='GET', progress=N
         parsed = urllib.parse.urlsplit(url)
         if parsed.scheme != 'https' or parsed.hostname not in allowed or parsed.username or parsed.password or parsed.port not in (None, 443):
             raise ValueError('Untrusted update URL')
-        req = urllib.request.Request(url, headers={'User-Agent': 'Antigrative-Dashboard-Updater', 'Accept': 'application/vnd.github+json'}, method=method)
+        req = urllib.request.Request(url, headers={'User-Agent': 'Antigravity-Dashboard-Updater', 'Accept': 'application/vnd.github+json'}, method=method)
         try:
             response = open_verified(req)
         except urllib.error.HTTPError as error:
@@ -145,7 +145,7 @@ def public_release(current):
     if version(latest) <= version(current):
         return release
     content = html.unescape(fetch(f'https://github.com/{REPO}/releases/expanded_assets/v{latest}', 1048576).decode('utf-8'))
-    name = f'antigrative-dashboard-{latest}.zip'
+    name = f'antigravity-dashboard-{latest}.zip'
     base = f'https://github.com/{REPO}/releases/download/v{latest}/'
     for filename in (name, name + '.sha256'):
         path = f'/{REPO}/releases/download/v{latest}/{filename}'
@@ -169,7 +169,7 @@ def release_plan(release, current, host='app'):
     result = {'currentVersion': current, 'latestVersion': latest, 'host': 'app', 'hasUpdate': newer}
     if not newer:
         return result
-    name = f'antigrative-dashboard-{latest}.zip'
+    name = f'antigravity-dashboard-{latest}.zip'
     assets = release.get('assets', [])
     matched = [a for a in assets if a.get('name') == name]
     hashes = [a for a in assets if a.get('name') == name + '.sha256']
@@ -249,7 +249,7 @@ def stage_archive(archive, stage, expected_version):
             mode = entry.external_attr >> 16
             if stat.S_ISLNK(mode) or stat.S_IFMT(mode) not in (0, stat.S_IFREG, stat.S_IFDIR):
                 raise ValueError('Unsupported archive entry')
-            if parts[0] != 'antigrative-dashboard':
+            if parts[0] != 'antigravity-dashboard':
                 raise ValueError('Unexpected archive root')
             relative = parts[1:]
             if not relative or relative[0] not in RUNTIME or entry.is_dir():
@@ -263,14 +263,14 @@ def stage_archive(archive, stage, expected_version):
             with bundle.open(entry) as incoming, target.open('wb') as outgoing:
                 shutil.copyfileobj(incoming, outgoing, length=65536)
     manifest = json.loads((stage / 'plugin.json').read_text(encoding='utf-8-sig'))
-    if manifest.get('name') != 'antigravity-pulse' or manifest.get('version') != expected_version:
+    if manifest.get('name') != 'antigravity-dashboard' or manifest.get('version') != expected_version:
         raise ValueError('Package manifest mismatch')
     if not all((stage / name).is_file() for name in REQUIRED):
         raise ValueError('Incomplete App runtime')
 
 
 def validate_location(target, home=None):
-    expected = (home or Path.home()) / '.gemini/config/plugins/antigravity-pulse'
+    expected = (home or Path.home()) / '.gemini/config/plugins/antigravity-dashboard'
     if linked(target):
         raise ValueError('Linked installation roots are unsupported')
     if target.resolve() != expected.resolve() and not (target.resolve() / 'plugin.json').is_file():
@@ -283,7 +283,7 @@ def validate_location(target, home=None):
 def validate_target(target, home=None):
     validate_location(target, home)
     manifest = json.loads((target / 'plugin.json').read_text(encoding='utf-8-sig'))
-    if manifest.get('name') != 'antigravity-pulse':
+    if manifest.get('name') != 'antigravity-dashboard':
         raise ValueError('Wrong installed plugin identity')
     version(manifest.get('version'))
     for name in RUNTIME:
@@ -435,13 +435,13 @@ def perform(plan, target, updates, progress=None):
     current = validate_target(target)
     # Reconstruct and validate the plan rather than trusting persisted URLs.
     latest = plan['latestVersion']
-    name = f'antigrative-dashboard-{latest}.zip'
+    name = f'antigravity-dashboard-{latest}.zip'
     base = f'https://github.com/{REPO}/releases/download/v{latest}/'
     if plan.get('host') != 'app' or plan.get('currentVersion') != current or plan.get('name') != name or plan.get('url') != base + name or plan.get('checksumUrl') != base + name + '.sha256' or version(latest) <= version(current):
         raise ValueError('Update plan is stale or invalid')
     updates.mkdir(parents=True, exist_ok=True)
     with lifecycle_lock(target):
-        working = target.parent / '.antigravity-pulse-update-transaction'
+        working = target.parent / '.antigravity-dashboard-update-transaction'
         recover_transaction(working, target)
         # Validate again under the cross-process lock, immediately before use.
         if validate_target(target) != current:
@@ -494,7 +494,7 @@ def main():
         # temporarily left the manifest absent. Recovery must not follow a link.
         validate_location(args.target)
         with lifecycle_lock(args.target):
-            working = args.target.parent / '.antigravity-pulse-update-transaction'
+            working = args.target.parent / '.antigravity-dashboard-update-transaction'
             recovered = False
             if args.action == 'recover':
                 recovered = recover_transaction(working, args.target)

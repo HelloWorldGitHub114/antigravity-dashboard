@@ -20,8 +20,8 @@ import {
 import { dirname as dirname6, join as join5, resolve as resolve3 } from "node:path";
 
 // src/platform/manifest.ts
-var IDE_PUBLISHER = "shzbz";
-var IDE_PACKAGE_NAME = "antigrative-dashboard-ide";
+var IDE_PUBLISHER = "HelloWorldGitHub114";
+var IDE_PACKAGE_NAME = "antigravity-dashboard-ide";
 var IDE_EXTENSION_ID = `${IDE_PUBLISHER}.${IDE_PACKAGE_NAME}`;
 var PRIVATE_RUNTIME_DIRS = [
   "data",
@@ -276,7 +276,7 @@ function manageIde(options) {
     let vsixPath = options.vsix;
     if (!vsixPath) {
       const pkg = readJsonObjectSync(join5(options.sourceRoot, "ide", "package.json"));
-      vsixPath = join5(options.sourceRoot, "dist", `antigrative-dashboard-ide-${pkg.version}.vsix`);
+      vsixPath = join5(options.sourceRoot, "dist", `antigravity-dashboard-ide-${pkg.version}.vsix`);
     }
     const resolvedVsix = resolve3(vsixPath);
     if (!existsSync5(resolvedVsix)) {

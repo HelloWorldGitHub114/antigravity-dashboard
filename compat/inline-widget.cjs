@@ -725,9 +725,9 @@ module.exports = function installAgPulseInlineWidget(...args) {
     }
 
     // src/ui/host-adapter/redux-sidebar.ts
-    var DEFAULT_SIDECAR_ID = "antigravity-pulse/panel";
-    var DEFAULT_SIDECAR_URI = "sidecar://antigravity-pulse/panel/";
-    var DEFAULT_DISPLAY_NAME = "Antigrative Dashboard";
+    var DEFAULT_SIDECAR_ID = "antigravity-dashboard/panel";
+    var DEFAULT_SIDECAR_URI = "sidecar://antigravity-dashboard/panel/";
+    var DEFAULT_DISPLAY_NAME = "Antigravity Dashboard";
     function isReduxStore(value) {
       if (!value || typeof value !== "object") return false;
       const candidate = value;
@@ -1147,8 +1147,8 @@ module.exports = function installAgPulseInlineWidget(...args) {
       openSidebarPanel({
         composer,
         conversationId,
-        sidecarId: "antigravity-pulse/panel",
-        uri: "sidecar://antigravity-pulse/panel/",
+        sidecarId: "antigravity-dashboard/panel",
+        uri: "sidecar://antigravity-dashboard/panel/",
         host: host ?? null
       });
     }

@@ -35,8 +35,8 @@ class IdeTests(unittest.TestCase):
             (fixture / 'ide').mkdir()
             (fixture / 'plugin.json').write_text(json.dumps(package))
             (fixture / 'ide/package.json').write_bytes((ROOT / 'ide/package.json').read_bytes())
-            desktop_manager.package(fixture / 'dist' / f'antigrative-dashboard-{version}.zip')
-            vsix = packager.build(fixture / 'dist' / f'antigrative-dashboard-ide-{version}.vsix')
+            desktop_manager.package(fixture / 'dist' / f'antigravity-dashboard-{version}.zip')
+            vsix = packager.build(fixture / 'dist' / f'antigravity-dashboard-ide-{version}.vsix')
             self.assertEqual(len(publisher.checked_assets(fixture, 'v' + version)), 4)
             vsix.write_bytes(vsix.read_bytes() + b'tampered')
             with self.assertRaisesRegex(ValueError, 'IDE package checksum mismatch'):
@@ -118,9 +118,9 @@ class IdeTests(unittest.TestCase):
 
     def test_ide_publisher_identity_is_consistent(self):
         package = json.loads((ROOT / 'ide/package.json').read_text(encoding='utf-8'))
-        self.assertEqual(package['publisher'], 'shzbz')
+        self.assertEqual(package['publisher'], 'HelloWorldGitHub114')
         expected_identity = f"{package['publisher']}.{package['name']}"
-        self.assertEqual(expected_identity, 'shzbz.antigrative-dashboard-ide')
+        self.assertEqual(expected_identity, 'HelloWorldGitHub114.antigravity-dashboard-ide')
         self.assertEqual(manager.IDENTITY, expected_identity)
         main_mjs = (ROOT / 'ide/main.mjs').read_text(encoding='utf-8')
         self.assertIn(expected_identity, main_mjs)
@@ -192,19 +192,19 @@ class IdeTests(unittest.TestCase):
                         target.write_bytes(b'native-fixture')
                         staged.append(target)
 
-                zip_path = fixture / 'dist' / f'antigrative-dashboard-{version}.zip'
+                zip_path = fixture / 'dist' / f'antigravity-dashboard-{version}.zip'
                 desktop_manager.package(
                     zip_path,
                     require_native=True,
                 )
                 vsix = packager.build(
-                    fixture / 'dist' / f'antigrative-dashboard-ide-{version}.vsix',
+                    fixture / 'dist' / f'antigravity-dashboard-ide-{version}.vsix',
                     require_native=True,
                 )
                 self.assertEqual(len(publisher.checked_assets(fixture, 'v' + version, require_native=True)), 4)
 
                 with zipfile.ZipFile(zip_path) as zf:
-                    info = zf.getinfo('antigrative-dashboard/cli/bin/ag-pulse-statusline.linux-x64')
+                    info = zf.getinfo('antigravity-dashboard/cli/bin/ag-pulse-statusline.linux-x64')
                     self.assertEqual((info.external_attr >> 16) & 0o777, 0o755)
                 with zipfile.ZipFile(vsix) as vf:
                     self.assertIn('Extension="node"', vf.read('[Content_Types].xml').decode('utf-8'))

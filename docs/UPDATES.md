@@ -55,16 +55,16 @@ If an interrupted update left the App unable to start its plugin, use the saved
 helper outside the replaced runtime. In PowerShell:
 
 ```powershell
-$pluginTarget = Join-Path $env:USERPROFILE '.gemini/config/plugins/antigravity-pulse'
-$recoveryHelper = Join-Path $env:USERPROFILE '.gemini/config/plugins/.antigravity-pulse-update-transaction/recover.py'
+$pluginTarget = Join-Path $env:USERPROFILE '.gemini/config/plugins/antigravity-dashboard'
+$recoveryHelper = Join-Path $env:USERPROFILE '.gemini/config/plugins/.antigravity-dashboard-update-transaction/recover.py'
 python $recoveryHelper recover --target $pluginTarget
 ```
 
 On Linux/macOS:
 
 ```sh
-python3 "$HOME/.gemini/config/plugins/.antigravity-pulse-update-transaction/recover.py" recover \
-  --target "$HOME/.gemini/config/plugins/antigravity-pulse"
+python3 "$HOME/.gemini/config/plugins/.antigravity-dashboard-update-transaction/recover.py" recover \
+  --target "$HOME/.gemini/config/plugins/antigravity-dashboard"
 ```
 
 Recovery does not download or execute new release code. It restores the old

@@ -51,7 +51,7 @@ export default function createUsageDashboard(options: UsageDashboardOptions): Us
     activeConvId: null,
     modelViewMode: 'simple',
     expandedModelGroups: new Set(),
-    hourlyMode: 'combined',
+    hourlyMode: 'rolling24h',
     lastKey: '',
     busy: false,
     opener: null,

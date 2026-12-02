@@ -22,12 +22,12 @@ def checked_assets(root, tag, require_native=None):
     version = json.loads((root / 'plugin.json').read_text(encoding='utf-8'))['version']
     if tag != f'v{version}':
         raise ValueError('Tag and plugin version differ')
-    bundle = root / 'dist' / f'antigrative-dashboard-{version}.zip'
+    bundle = root / 'dist' / f'antigravity-dashboard-{version}.zip'
     checksum = bundle.with_suffix('.zip.sha256')
     if checksum.read_text(encoding='utf-8').split() != [hashlib.sha256(bundle.read_bytes()).hexdigest(), bundle.name]:
         raise ValueError('Package checksum mismatch')
     with zipfile.ZipFile(bundle) as archive:
-        prefix = 'antigrative-dashboard/'
+        prefix = 'antigravity-dashboard/'
         manifest = json.loads(archive.read(prefix + 'plugin.json'))
         if manifest['version'] != version:
             raise ValueError('Packaged version differs')
@@ -50,13 +50,13 @@ def checked_assets(root, tag, require_native=None):
     ide_version = json.loads((root / 'ide/package.json').read_text(encoding='utf-8'))['version']
     if ide_version != version:
         raise ValueError('IDE and desktop versions differ')
-    ide = root / 'dist' / f'antigrative-dashboard-ide-{version}.vsix'
+    ide = root / 'dist' / f'antigravity-dashboard-ide-{version}.vsix'
     ide_checksum = ide.with_suffix('.vsix.sha256')
     if ide_checksum.read_text(encoding='utf-8').split() != [hashlib.sha256(ide.read_bytes()).hexdigest(), ide.name]:
         raise ValueError('IDE package checksum mismatch')
     with zipfile.ZipFile(ide) as archive:
         package = json.loads(archive.read('extension/package.json'))
-        if package['version'] != version or package['name'] != 'antigrative-dashboard-ide' or package.get('publisher') != 'shzbz':
+        if package['version'] != version or package['name'] != 'antigravity-dashboard-ide' or package.get('publisher') != 'HelloWorldGitHub114':
             raise ValueError('Packaged IDE identity/version differs')
         for name in ['extension/ide/extension.cjs', 'extension/ide/host.cjs', 'extension/ide/main.mjs',
                      'extension/ide/surface.cjs', 'extension/ide/manage.mjs', 'extension/ide/manage.py', 'extension/compat/inline-widget.cjs',
@@ -78,7 +78,7 @@ class GitHub:
     def __init__(self, repository, token):
         self.base = 'https://api.github.com/repos/' + repository + '/'
         self.headers = {'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json',
-                        'User-Agent': 'Antigrative-Dashboard-Release'}
+                        'User-Agent': 'Antigravity-Dashboard-Release'}
 
     def request(self, method, path, data=None, content_type='application/json'):
         url = path if path.startswith('https://') else self.base + path
@@ -105,7 +105,7 @@ def publish(client, tag, commit, notes, assets):
     release = client.find(tag)
     if release and not release['draft']:
         raise ValueError('Release is already public; withdraw it before replacing its package')
-    details = {'tag_name': tag, 'target_commitish': commit, 'name': 'Antigrative Dashboard ' + tag,
+    details = {'tag_name': tag, 'target_commitish': commit, 'name': 'Antigravity Dashboard ' + tag,
                'body': notes, 'draft': True, 'prerelease': False}
     release = client.request('PATCH', 'releases/' + str(release['id']), details) if release else client.request('POST', 'releases', details)
     # All replacements happen while the release is private. Failed uploads leave

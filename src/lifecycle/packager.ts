@@ -178,7 +178,7 @@ function collectPackageEntries(source: string, zipPrefix: string, entries: ZipIn
 }
 
 /**
- * Builds `dist/antigrative-dashboard-<version>.zip` and `.zip.sha256` from `DIST_RELEASE_FILES`.
+ * Builds `dist/antigravity-dashboard-<version>.zip` and `.zip.sha256` from `DIST_RELEASE_FILES`.
  */
 export function packageDesktopRelease(
   rootDir: string,
@@ -188,7 +188,7 @@ export function packageDesktopRelease(
   const root = resolve(rootDir);
   const pluginMeta = readJsonObjectSync<{ version?: string }>(join(root, 'plugin.json'));
   const version = String(pluginMeta.version ?? '0.0.0');
-  const archivePath = resolve(outputFile ?? join(root, 'dist', `antigrative-dashboard-${version}.zip`));
+  const archivePath = resolve(outputFile ?? join(root, 'dist', `antigravity-dashboard-${version}.zip`));
   mkdirSync(dirname(archivePath), { recursive: true });
 
   if (isNativeRequired(options)) {
@@ -204,7 +204,7 @@ export function packageDesktopRelease(
     if (!existsSync(src)) {
       throw new Error(`Required release file missing: ${item}`);
     }
-    collectPackageEntries(src, `antigrative-dashboard/${item}`, entries);
+    collectPackageEntries(src, `antigravity-dashboard/${item}`, entries);
   }
 
   const zipBytes = createZipArchive(entries);
@@ -287,8 +287,8 @@ export function verifyReleaseAssets(
     throw new Error(`Tag ${tag} does not match manifest version ${version}.`);
   }
 
-  const zipPath = join(root, 'dist', `antigrative-dashboard-${version}.zip`);
-  const zipChecksum = join(root, 'dist', `antigrative-dashboard-${version}.zip.sha256`);
+  const zipPath = join(root, 'dist', `antigravity-dashboard-${version}.zip`);
+  const zipChecksum = join(root, 'dist', `antigravity-dashboard-${version}.zip.sha256`);
   const vsixPath = join(root, 'dist', `${String(ideMeta.name ?? IDE_PACKAGE_NAME)}-${version}.vsix`);
   const vsixChecksum = join(root, 'dist', `${String(ideMeta.name ?? IDE_PACKAGE_NAME)}-${version}.vsix.sha256`);
   const notesPath = join(root, 'GITHUB_RELEASE.md');
@@ -302,7 +302,7 @@ export function verifyReleaseAssets(
   verifyChecksumFile(vsixPath, vsixChecksum, 'IDE package');
 
   const zipEntries = readZipArchive(readFileSync(zipPath));
-  const prefix = 'antigrative-dashboard/';
+  const prefix = 'antigravity-dashboard/';
   const zippedManifestRaw = zipEntries.get(`${prefix}plugin.json`)?.readText('utf8');
   if (!zippedManifestRaw || (JSON.parse(zippedManifestRaw) as { version?: string }).version !== version) {
     throw new Error('Packaged version differs');
@@ -418,7 +418,7 @@ export async function publishRelease(
   const draftPayload: Record<string, unknown> = {
     tag_name: tag,
     target_commitish: commit,
-    name: `Antigrative Dashboard ${tag}`,
+    name: `Antigravity Dashboard ${tag}`,
     body: notes,
     draft: true,
     prerelease: false,

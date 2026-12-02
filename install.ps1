@@ -23,7 +23,7 @@ if ($pulseNode -and (Test-Path -LiteralPath $manageMjs -PathType Leaf)) {
   try {
     if ($usedHostElectron) { $env:ELECTRON_RUN_AS_NODE = '1' }
     & $pulseNode.Source @pulseArguments
-    if ($LASTEXITCODE -ne 0) { throw 'Antigrative Dashboard installation failed. See the error above.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Antigravity Dashboard installation failed. See the error above.' }
   } finally {
     if ($usedHostElectron) { $env:ELECTRON_RUN_AS_NODE = $prevElectronRunAsNode }
   }
@@ -35,4 +35,4 @@ if (-not $pulsePython) { throw 'Node.js 20+ or Python 3.10+ is required. Install
 $pulseArguments = @((Join-Path $PSScriptRoot 'manage.py'), 'install')
 if ($PanelOnly) { $pulseArguments += '--panel-only' }
 & $pulsePython.Source @pulseArguments
-if ($LASTEXITCODE -ne 0) { throw 'Antigrative Dashboard installation failed. See the error above.' }
+if ($LASTEXITCODE -ne 0) { throw 'Antigravity Dashboard installation failed. See the error above.' }

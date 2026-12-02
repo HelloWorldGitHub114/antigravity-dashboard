@@ -132,8 +132,8 @@ test('manage.mjs dual-instance install, toggle, status, and legacy ASAR uninstal
 
     runNode('manage.mjs', ['install', '--home', home, '--app-path', appAsar], testEnv);
     assert.deepEqual(readFileSync(appAsar), originalAsar);
-    assert.ok(existsSync(join(home, '.gemini', 'config', 'plugins', 'antigravity-pulse', 'plugin.json')));
-    assert.ok(existsSync(join(home, '.antigravity-vertex', 'home', '.gemini', 'config', 'plugins', 'antigravity-pulse', 'plugin.json')));
+    assert.ok(existsSync(join(home, '.gemini', 'config', 'plugins', 'antigravity-dashboard', 'plugin.json')));
+    assert.ok(existsSync(join(home, '.antigravity-vertex', 'home', '.gemini', 'config', 'plugins', 'antigravity-dashboard', 'plugin.json')));
 
     runNode('manage.mjs', ['disable', '--home', home, '--app-path', appAsar], testEnv);
     let status = JSON.parse(runNode('manage.mjs', ['status', '--home', home, '--app-path', appAsar], testEnv));
@@ -149,8 +149,8 @@ test('manage.mjs dual-instance install, toggle, status, and legacy ASAR uninstal
     writeFileSync(appAsar, patchedAsar);
     runNode('manage.mjs', ['uninstall', '--home', home, '--app-path', appAsar], testEnv);
     assert.deepEqual(readFileSync(appAsar), originalAsar);
-    assert.equal(existsSync(join(home, '.gemini', 'config', 'plugins', 'antigravity-pulse')), false);
-    assert.equal(existsSync(join(home, '.antigravity-vertex', 'home', '.gemini', 'config', 'plugins', 'antigravity-pulse')), false);
+    assert.equal(existsSync(join(home, '.gemini', 'config', 'plugins', 'antigravity-dashboard')), false);
+    assert.equal(existsSync(join(home, '.antigravity-vertex', 'home', '.gemini', 'config', 'plugins', 'antigravity-dashboard')), false);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
@@ -171,7 +171,7 @@ test('manage.mjs CLI adapter install, compiled statusline execution, and uninsta
     assert.equal(status.installed, true);
     assert.equal(status.configured, true);
 
-    const installedScript = join(cliDir, 'antigrative-dashboard', 'cli', 'statusline.mjs');
+    const installedScript = join(cliDir, 'antigravity-dashboard', 'cli', 'statusline.mjs');
     const renderedJson = execFileSync(process.execPath, [installedScript, '--json'], {
       input: JSON.stringify({ model: { display_name: 'Gemini Flash' }, context_window: { context_window_size: 100000, used_percentage: 25 } }),
       encoding: 'utf8',
@@ -193,23 +193,22 @@ test('manage.mjs package and ide/package.mjs build valid ZIP/VSIX archives with 
   const tmpDist = mkdtempSync(join(tmpdir(), 'ag-stage7-pkg-'));
   try {
     const pluginVersion = JSON.parse(readFileSync(join(ROOT, 'plugin.json'), 'utf8')).version;
-    const zipOut = join(tmpDist, `antigrative-dashboard-${pluginVersion}.zip`);
-    const vsixOut = join(tmpDist, `antigrative-dashboard-ide-${pluginVersion}.vsix`);
+    const zipOut = join(tmpDist, `antigravity-dashboard-${pluginVersion}.zip`);
+    const vsixOut = join(tmpDist, `antigravity-dashboard-ide-${pluginVersion}.vsix`);
 
     runNode('manage.mjs', ['package', '--output', zipOut]);
     runNode('ide/package.mjs', ['--output', vsixOut]);
 
     assert.ok(existsSync(zipOut));
-    assert.ok(existsSync(join(tmpDist, `antigrative-dashboard-${pluginVersion}.zip.sha256`)));
+    assert.ok(existsSync(join(tmpDist, `antigravity-dashboard-${pluginVersion}.zip.sha256`)));
     assert.ok(existsSync(vsixOut));
-    assert.ok(existsSync(join(tmpDist, `antigrative-dashboard-ide-${pluginVersion}.vsix.sha256`)));
+    assert.ok(existsSync(join(tmpDist, `antigravity-dashboard-ide-${pluginVersion}.vsix.sha256`)));
 
     const zipEntries = readZipCentralDirectory(zipOut);
-    assert.equal(
-      JSON.parse(zipEntries.get('antigrative-dashboard/plugin.json').readText()).version,
-      pluginVersion,
-    );
-    assert.ok(zipEntries.has('antigrative-dashboard/manage.mjs'));
+    const packagedManifest = JSON.parse(zipEntries.get('antigravity-dashboard/plugin.json').readText());
+    assert.equal(packagedManifest.version, pluginVersion);
+    assert.ok(packagedManifest.displayName && packagedManifest.displayName.includes('Antigravity Dashboard'));
+    assert.ok(zipEntries.has('antigravity-dashboard/manage.mjs'));
 
     const vsixEntries = readZipCentralDirectory(vsixOut);
     assert.ok(vsixEntries.has('extension.vsixmanifest'));
@@ -443,13 +442,13 @@ test('ancestor symlinks like macOS /var do not trigger false symlink rejection w
 
   const realRoot = join(tmp, 'private-var');
   const aliasRoot = join(tmp, 'var-alias');
-  const regularPluginDir = join(realRoot, 'home', '.gemini', 'config', 'plugins', 'antigravity-pulse');
+  const regularPluginDir = join(realRoot, 'home', '.gemini', 'config', 'plugins', 'antigravity-dashboard');
   mkdirSync(regularPluginDir, { recursive: true });
-  writeFileSync(join(regularPluginDir, 'plugin.json'), '{"name":"antigravity-pulse"}\n');
+  writeFileSync(join(regularPluginDir, 'plugin.json'), '{"name":"antigravity-dashboard"}\n');
 
   symlinkSync(realRoot, aliasRoot, process.platform === 'win32' ? 'junction' : 'dir');
 
-  const viaAlias = join(aliasRoot, 'home', '.gemini', 'config', 'plugins', 'antigravity-pulse');
+  const viaAlias = join(aliasRoot, 'home', '.gemini', 'config', 'plugins', 'antigravity-dashboard');
   assert.equal(isReparseOrSymlink(viaAlias), false);
   assertRegularTree(viaAlias);
 

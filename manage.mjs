@@ -178,9 +178,9 @@ function platformPaths(options = {}) {
     settings,
     backups: join(local, "AntigravityPulseBackups"),
     appAsar: resolveAppAsar({ platform, home, env }),
-    pluginDir: join(home, ".gemini", "config", "plugins", "antigravity-pulse"),
+    pluginDir: join(home, ".gemini", "config", "plugins", "antigravity-dashboard"),
     pluginConfig: join(home, ".gemini", "config", "config.json"),
-    data: env.ANTIGRAVITY_EXECUTABLE_DATA_DIR || join(home, ".gemini", "antigravity", "sidecar_data", "antigravity-pulse", "panel", "data"),
+    data: env.ANTIGRAVITY_EXECUTABLE_DATA_DIR || join(home, ".gemini", "antigravity", "sidecar_data", "antigravity-dashboard", "panel", "data"),
     isIsolatedVertex
   };
 }
@@ -209,7 +209,7 @@ function instancePaths(instance, options = {}) {
     ".gemini",
     "antigravity",
     "sidecar_data",
-    "antigravity-pulse",
+    "antigravity-dashboard",
     "panel",
     "data"
   );
@@ -246,11 +246,11 @@ import {
 import { dirname as dirname4, join as join3, resolve as resolve2 } from "node:path";
 
 // src/platform/manifest.ts
-var PLUGIN_NAME = "antigravity-pulse";
-var IDE_PUBLISHER = "shzbz";
-var IDE_PACKAGE_NAME = "antigrative-dashboard-ide";
+var PLUGIN_NAME = "antigravity-dashboard";
+var IDE_PUBLISHER = "HelloWorldGitHub114";
+var IDE_PACKAGE_NAME = "antigravity-dashboard-ide";
 var IDE_EXTENSION_ID = `${IDE_PUBLISHER}.${IDE_PACKAGE_NAME}`;
-var CLI_INSTALL_NAME = "antigrative-dashboard-cli";
+var CLI_INSTALL_NAME = "antigravity-dashboard-cli";
 var DESKTOP_RUNTIME_ROOTS = ["assets", "compat", "sidecars", "plugin.json"];
 var PRIVATE_RUNTIME_DIRS = [
   "data",
@@ -394,6 +394,7 @@ var OPENSOURCE_EXCLUDED_DIRS = /* @__PURE__ */ new Set([
 var OPENSOURCE_EXCLUDED_REL_FILES = /* @__PURE__ */ new Set([
   "RULE.md",
   "docs/REFACTORING_ROADMAP.md",
+  ".antigravity-dashboard-update.lock",
   ".antigravity-pulse-update.lock",
   "settings.json",
   "patch.json",
@@ -709,8 +710,8 @@ function cliLifecyclePaths(home) {
   return {
     base,
     settings: join3(base, "settings.json"),
-    runtimeRoot: join3(base, "antigrative-dashboard"),
-    backup: join3(base, ".antigrative-dashboard-install.json")
+    runtimeRoot: join3(base, "antigravity-dashboard"),
+    backup: join3(base, ".antigravity-dashboard-install.json")
   };
 }
 function verifyCliRoot(root) {
@@ -729,7 +730,7 @@ function withCliLock(base, fn) {
     throw new Error("CLI installation paths must not contain symlinks or junctions.");
   }
   mkdirSync3(base, { recursive: true });
-  const lock = join3(base, ".antigrative-dashboard.lock");
+  const lock = join3(base, ".antigravity-dashboard.lock");
   let fd;
   try {
     fd = openSync2(lock, "wx", 384);
@@ -737,7 +738,7 @@ function withCliLock(base, fn) {
     const code = error?.code;
     if (code === "EEXIST") {
       throw new Error(
-        "Another CLI lifecycle operation is active. If a prior operation crashed, inspect and remove .antigrative-dashboard.lock before retrying."
+        "Another CLI lifecycle operation is active. If a prior operation crashed, inspect and remove .antigravity-dashboard.lock before retrying."
       );
     }
     throw error;
@@ -895,7 +896,7 @@ function uninstallCli(home) {
     }
     if (existsSync3(runtimeRoot)) {
       const resolved = resolve2(runtimeRoot);
-      if (dirname4(resolved) !== resolve2(base) || resolved !== resolve2(join3(base, "antigrative-dashboard"))) {
+      if (dirname4(resolved) !== resolve2(base) || resolved !== resolve2(join3(base, "antigravity-dashboard"))) {
         throw new Error("CLI removal target is outside its expected directory.");
       }
       rmSync(resolved, { recursive: true, force: true });
@@ -1696,7 +1697,7 @@ function ownPlugin(pluginDir, homeDir) {
   if (existsSync6(pluginDir)) {
     const manifest = readJsonObjectSync(join6(pluginDir, "plugin.json"));
     if (manifest.name !== PLUGIN_NAME) {
-      throw new Error("Destination is not an Antigrative Dashboard installation; refusing to overwrite it.");
+      throw new Error("Destination is not an Antigravity Dashboard installation; refusing to overwrite it.");
     }
   }
 }
@@ -1734,17 +1735,17 @@ function guardDuplicatePlugins(pluginDir, configFile) {
   }
   for (const dup of duplicates) {
     console.error(
-      `WARNING: Duplicate antigravity-pulse folder found in plugins directory (move backups out of ${parent} to avoid sidecar hijacking): ${dup}`
+      `WARNING: Duplicate antigravity-dashboard folder found in plugins directory (move backups out of ${parent} to avoid sidecar hijacking): ${dup}`
     );
   }
 }
 function withLifecycleLock(pluginDir, fn) {
   const pluginsParent = dirname7(pluginDir);
-  const lockPath = join6(pluginsParent, ".antigravity-pulse-update.lock");
+  const lockPath = join6(pluginsParent, ".antigravity-dashboard-update.lock");
   if (isReparseOrSymlink(lockPath)) {
     throw new Error("Linked lifecycle lock is unsupported");
   }
-  const transactionJournal = join6(pluginsParent, ".antigravity-pulse-update-transaction", "journal.json");
+  const transactionJournal = join6(pluginsParent, ".antigravity-dashboard-update-transaction", "journal.json");
   const assertNoInterruptedTx = () => {
     if (existsSync6(transactionJournal)) {
       throw new Error(
@@ -1779,7 +1780,7 @@ function withLifecycleLock(pluginDir, fn) {
 function updateInstanceEnabled(enabled, inst, checkSettingsDir = false) {
   ownPlugin(inst.pluginDir, inst.home);
   if (!existsSync6(join6(inst.pluginDir, "plugin.json"))) {
-    throw new Error("Install Antigrative Dashboard before changing its state.");
+    throw new Error("Install Antigravity Dashboard before changing its state.");
   }
   const config = readJsonObjectSync(inst.pluginConfig);
   if (!config.plugins || typeof config.plugins !== "object" || Array.isArray(config.plugins)) {
@@ -1919,7 +1920,7 @@ function setDesktopEnabled(enabled, options) {
     }
   }
   console.log(
-    enabled ? "Antigrative Dashboard enabled." : "Antigrative Dashboard disabled; the toolbar hides on its next poll."
+    enabled ? "Antigravity Dashboard enabled." : "Antigravity Dashboard disabled; the toolbar hides on its next poll."
   );
 }
 function uninstallDesktop(options) {
@@ -1963,7 +1964,7 @@ function uninstallDesktop(options) {
       }
     }
   });
-  console.log("Antigrative Dashboard removed. Backups and diagnostic logs are retained for recovery.");
+  console.log("Antigravity Dashboard removed. Backups and diagnostic logs are retained for recovery.");
   console.log("Fully quit and reopen Antigravity to unload the UI adapter.");
 }
 function statusDesktop(options) {
@@ -2227,7 +2228,7 @@ function packageDesktopRelease(rootDir, outputFile, options) {
   const root = resolve5(rootDir);
   const pluginMeta = readJsonObjectSync(join7(root, "plugin.json"));
   const version = String(pluginMeta.version ?? "0.0.0");
-  const archivePath = resolve5(outputFile ?? join7(root, "dist", `antigrative-dashboard-${version}.zip`));
+  const archivePath = resolve5(outputFile ?? join7(root, "dist", `antigravity-dashboard-${version}.zip`));
   mkdirSync7(dirname8(archivePath), { recursive: true });
   if (isNativeRequired(options)) {
     const missingNative = [...RELEASE_NATIVE_ALLOWED_FILES].filter((rel) => !existsSync7(join7(root, rel)));
@@ -2241,7 +2242,7 @@ function packageDesktopRelease(rootDir, outputFile, options) {
     if (!existsSync7(src)) {
       throw new Error(`Required release file missing: ${item}`);
     }
-    collectPackageEntries(src, `antigrative-dashboard/${item}`, entries);
+    collectPackageEntries(src, `antigravity-dashboard/${item}`, entries);
   }
   const zipBytes = createZipArchive(entries);
   writeFileSync5(archivePath, zipBytes);

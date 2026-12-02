@@ -37,7 +37,7 @@ export function createHostStatusHelpers(
       const [settings, config] = await Promise.all([readJson(settingsFile), readJson(configFile)]);
       const plugins = config?.plugins as Record<string, { enabled?: boolean } | undefined> | undefined;
       const disabled =
-        settings?.enabled === false || plugins?.['antigravity-pulse']?.enabled === false;
+        settings?.enabled === false || plugins?.['antigravity-dashboard']?.enabled === false;
       disabledCache = { value: disabled, at: Date.now(), pending: null };
       return disabled;
     })().finally(() => {

@@ -2,7 +2,7 @@
 
 // src/telemetry/main.ts
 import { createHash } from "node:crypto";
-import { existsSync as existsSync4, readFileSync as readFileSync5 } from "node:fs";
+import { cpSync, existsSync as existsSync4, readFileSync as readFileSync5 } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir as homedir2 } from "node:os";
 import { dirname as dirname4, join as join6 } from "node:path";
@@ -1647,7 +1647,7 @@ function startPreviewServer(options) {
     res.writeHead(200, { "Content-Type": `${file[1]}; charset=utf-8` });
     res.end(url.pathname === "/" ? panelPageSource() : readFileSync4(join5(here, file[0]), "utf8"));
   });
-  server.listen(port, "127.0.0.1", () => console.log(`Antigrative Dashboard: http://127.0.0.1:${port}`));
+  server.listen(port, "127.0.0.1", () => console.log(`Antigravity Dashboard: http://127.0.0.1:${port}`));
 }
 
 // src/telemetry/main.ts
@@ -1659,6 +1659,30 @@ import { MetricsStore } from "./store.mjs";
 import { AppUpdater } from "./updater.mjs";
 var HERE = dirname4(fileURLToPath(import.meta.url));
 var paths = platformPaths3();
+function migrateLegacyPulseDataIfNeeded(baseHome, targetDataDir) {
+  try {
+    if (existsSync4(join6(targetDataDir, "usage-v1"))) return;
+    const legacyDir = join6(
+      baseHome,
+      ".gemini",
+      "antigravity",
+      "sidecar_data",
+      "antigravity-pulse",
+      "panel",
+      "data"
+    );
+    if (!existsSync4(legacyDir)) return;
+    for (const entry of ["usage-v1", "history-v1", "timeline-v1", "safety-monitor-v1.json"]) {
+      const src = join6(legacyDir, entry);
+      const dst = join6(targetDataDir, entry);
+      if (existsSync4(src) && !existsSync4(dst)) {
+        cpSync(src, dst, { recursive: true, force: false });
+      }
+    }
+  } catch {
+  }
+}
+migrateLegacyPulseDataIfNeeded(homedir2(), paths.data);
 var isSidecar = Boolean(process.env.ANTIGRAVITY_SIDECAR_WEB_PORT);
 var ownership = isSidecar ? new SidecarOwner(paths.data) : null;
 if (ownership && !await ownership.claim()) process.exit(0);
@@ -1752,7 +1776,7 @@ var runtimeSettings = () => {
   }
   try {
     const cfg = JSON.parse(readFileSync5(CONFIG_FILE, "utf8").replace(/^\uFEFF/, ""));
-    if (cfg.plugins?.["antigravity-pulse"]?.enabled === false) settings.enabled = false;
+    if (cfg.plugins?.["antigravity-dashboard"]?.enabled === false) settings.enabled = false;
   } catch {
   }
   settingsCache = { value: settings, at: now };
@@ -1908,7 +1932,8 @@ var vertexHome = join6(vertexRoot, "home");
 var vertexProfile = join6(vertexRoot, "user-data");
 var canActivateVertex = () => existsSync4(vertexProfile) && homedir2().toLowerCase() !== vertexHome.toLowerCase();
 var createVertexInstance = () => {
-  const vDataDir = join6(vertexHome, ".gemini", "antigravity", "sidecar_data", "antigravity-pulse", "panel", "data");
+  const vDataDir = join6(vertexHome, ".gemini", "antigravity", "sidecar_data", "antigravity-dashboard", "panel", "data");
+  migrateLegacyPulseDataIfNeeded(vertexHome, vDataDir);
   const vPathsValue = platformPaths3({
     home: vertexHome,
     env: { ...process.env, USERPROFILE: vertexHome, HOME: vertexHome, AG_PULSE_PROFILE: vertexProfile, ANTIGRAVITY_EXECUTABLE_DATA_DIR: vDataDir }

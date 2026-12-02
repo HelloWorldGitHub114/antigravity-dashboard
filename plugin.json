@@ -1,7 +1,18 @@
 {
-  "name": "antigravity-pulse",
-  "display_name": "Antigrative Dashboard",
-  "description": "Token throughput, cache hit, context window and quotas on Windows, Linux and macOS. English / Chinese switching.",
-  "version": "0.12.5",
-  "logo": "assets/logo.svg"
+  "name": "antigravity-dashboard",
+  "displayName": "Antigravity Dashboard · 反重力用量面板",
+  "description": "Token throughput, cache hit, context window, per-request logs, client sources and read-only safety audit on Windows, Linux and macOS. English / Chinese switching.",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "HelloWorldGitHub114",
+    "url": "https://github.com/HelloWorldGitHub114"
+  },
+  "homepage": "https://github.com/HelloWorldGitHub114/antigravity-dashboard",
+  "repository": "https://github.com/HelloWorldGitHub114/antigravity-dashboard",
+  "suggestedPrompts": [
+    "Open the Antigravity Dashboard sidebar",
+    "View token usage, request logs and API USD estimates",
+    "Check model quota reset cycles and cache hit rates"
+  ]
 }

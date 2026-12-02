@@ -190,7 +190,7 @@ export class AppUpdater {
     };
     if (
       !manifest ||
-      manifest.name !== 'antigravity-pulse' ||
+      manifest.name !== 'antigravity-dashboard' ||
       typeof manifest.version !== 'string' ||
       manifest.version.length > 64 ||
       !VERSION_PATTERN.test(manifest.version)

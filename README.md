@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/assets/hero-enhanced.svg" width="100%" alt="Antigrative Dashboard Enhanced Fork: per-request logs, quota reset cycles, API USD cost, and inline telemetry.">
+<img src="docs/assets/hero-enhanced.svg" width="100%" alt="Antigravity Dashboard Enhanced Fork: per-request logs, quota reset cycles, API USD cost, and inline telemetry.">
 
-# Antigrative Dashboard
+# Antigravity Dashboard
 
 Token throughput, latest-turn cache hits, 4-part context breakdown, linear quota forecasts, and per-request telemetry for Google Antigravity.<br>
 Keep essential metrics visible beside your input. Hover, open the sidebar, or inspect the usage ledger for full breakdowns.
@@ -89,7 +89,7 @@ Built directly on top of upstream `v0.12.5` while preserving full multi-account 
 
 ## Antigravity IDE
 
-This repository includes a standalone VSIX adapter under `ide/` for Google's Antigravity IDE. Build the VSIX from source with `npm run package` (producing `dist/antigrative-dashboard-ide-<version>.vsix`), then choose **Install from VSIX…** in the IDE's Extensions view.
+This repository includes a standalone VSIX adapter under `ide/` for Google's Antigravity IDE. Build the VSIX from source with `npm run package` (producing `dist/antigravity-dashboard-ide-<version>.vsix`), then choose **Install from VSIX…** in the IDE's Extensions view.
 
 Fully quit the IDE, then start it with `--remote-debugging-port=0 --remote-debugging-address=127.0.0.1` so the inline composer bar and usage modal can attach cleanly. See [ide/README.md](ide/README.md) for diagnostics and cleanup.
 
@@ -125,7 +125,7 @@ Fully quit and reopen Antigravity. Open a conversation: the telemetry strip appe
 <summary><strong>Ask an agent to install it</strong></summary>
 
 ```text
-Install and enable Antigrative Dashboard from this repository on this computer.
+Install and enable Antigravity Dashboard from this repository on this computer.
 Repository: https://github.com/HelloWorldGitHub114/antigravity-dashboard
 1. Read README.md, COMPATIBILITY.md, docs/CLI.md and ide/README.md. Inspect the OS,
    available executables, host versions and existing dashboard configuration with
@@ -153,7 +153,7 @@ Repository: https://github.com/HelloWorldGitHub114/antigravity-dashboard
 
 ### Open the App side panel
 
-Click **Open sidebar →** inside the Session statistics hover card, or open the right auxiliary pane and choose **+ → Extensions → Antigrative Dashboard**.
+Click **Open sidebar →** inside the Session statistics hover card, or open the right auxiliary pane and choose **+ → Extensions → Antigravity Dashboard**.
 
 Run these commands from the repository directory (`node manage.mjs <action>` or `python manage.py <action>`; add `--instance (all|pro|vertex)` to target a specific local instance):
 
@@ -185,7 +185,7 @@ Request metrics poll every ~2.2s, quotas refresh every 60s, and countdowns tick 
 
 ## Saved conversation statistics & long conversations
 
-Completed-request TPS, timing metadata, cache counts, model usage, and context baselines are saved automatically under `~/.gemini/antigravity/sidecar_data/antigravity-pulse/panel/data/history-v1/<account-hash>/<conversation-id>.json`. Long local and Remote Agent transcripts use paginated step reads (`includeMessages: false`), `64 KiB` streaming JSON projection, and `8 MiB` `WeakRef`-bounded caches without storing prompt text or tool outputs. See [docs/CONTEXT_LIMITS.md](docs/CONTEXT_LIMITS.md) and [docs/LONG_CONVERSATIONS.md](docs/LONG_CONVERSATIONS.md).
+Completed-request TPS, timing metadata, cache counts, model usage, and context baselines are saved automatically under `~/.gemini/antigravity/sidecar_data/antigravity-dashboard/panel/data/history-v1/<account-hash>/<conversation-id>.json`. Long local and Remote Agent transcripts use paginated step reads (`includeMessages: false`), `64 KiB` streaming JSON projection, and `8 MiB` `WeakRef`-bounded caches without storing prompt text or tool outputs. See [docs/CONTEXT_LIMITS.md](docs/CONTEXT_LIMITS.md) and [docs/LONG_CONVERSATIONS.md](docs/LONG_CONVERSATIONS.md).
 
 ## Local Token usage
 
@@ -196,7 +196,7 @@ Open the cache icon hover card and click **View token usage** (or use **Usage st
 - **Request log tab:** Paginated per-request ledger inspector with date range, model, and cache-tier filters (`>90%` / `50–90%` / `<50%`), summary KPI strip, `TTFT` + `Total` latency pills with overall TPS, per-request token/cache breakdown, and API USD cost.
 - **Multi-account isolation:** Switch cleanly between individual accounts (`accounts-v1.json`) or **All Accounts (Aggregated)** via `ownership-v1.json` deduplication and binary ledger caches (`ledger-compact-v1.bin` / `project-ledger-v1.bin`).
 
-Desktop ledger: `~/.gemini/antigravity/sidecar_data/antigravity-pulse/panel/data/usage-v1/`. See [docs/USAGE.md](docs/USAGE.md).
+Desktop ledger: `~/.gemini/antigravity/sidecar_data/antigravity-dashboard/panel/data/usage-v1/`. See [docs/USAGE.md](docs/USAGE.md).
 
 ## Acknowledgements & Inspirations
 
@@ -217,7 +217,7 @@ Base `v0.12.5` is verified on **Windows Desktop App 2.21.1 – 2.34.0+** and sta
 
 <details><summary><strong>The strip did not appear after installation.</strong></summary>
 
-Fully quit the main Antigravity process and reopen it. Run `node manage.mjs status` (or `python manage.py status`). Check `~/.gemini/antigravity/sidecar_data/antigravity-pulse/panel/logs/sidecar.log` and `data/integration-state.json`.
+Fully quit the main Antigravity process and reopen it. Run `node manage.mjs status` (or `python manage.py status`). Check `~/.gemini/antigravity/sidecar_data/antigravity-dashboard/panel/logs/sidecar.log` and `data/integration-state.json`.
 
 </details>
 

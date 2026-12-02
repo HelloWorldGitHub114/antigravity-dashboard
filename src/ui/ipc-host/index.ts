@@ -1,5 +1,5 @@
 // Serialized into Antigravity's main process. Only the app's own local renderer
-// can obtain sanitized Antigrative Dashboard metrics; no API credentials enter the renderer.
+// can obtain sanitized Antigravity Dashboard metrics; no API credentials enter the renderer.
 import type * as fsModule from 'node:fs';
 import type * as fsPromisesModule from 'node:fs/promises';
 import type * as httpModule from 'node:http';
@@ -83,7 +83,7 @@ export default function installAgPulseIpc(
     '.gemini',
     'antigravity',
     'sidecar_data',
-    'antigravity-pulse',
+    'antigravity-dashboard',
     'panel',
     'logs',
   );
@@ -138,7 +138,7 @@ export default function installAgPulseIpc(
             '.gemini',
             'config',
             'plugins',
-            'antigravity-pulse',
+            'antigravity-dashboard',
             'compat',
             'preferences.mjs',
           );
@@ -199,14 +199,14 @@ export default function installAgPulseIpc(
         return offline('仅允许 Antigravity 本地界面');
       }
       if (await isDisabled()) {
-        return { ...offline('Antigrative Dashboard 已停用'), enabled: false };
+        return { ...offline('Antigravity Dashboard 已停用'), enabled: false };
       }
       const input = (rawInput ?? {}) as MetricsRequestInput;
       if (input.conversationId && !GUID_RE.test(input.conversationId)) {
         return offline('会话标识无效');
       }
       let endpoint = [...authorities].find(([key]) =>
-        key.startsWith('antigravity-pulse--panel-'),
+        key.startsWith('antigravity-dashboard--panel-'),
       )?.[1];
       let usedFallback = false;
       if (!endpoint) {
@@ -215,7 +215,7 @@ export default function installAgPulseIpc(
         endpoint = (await getFallbackEndpoint()) ?? undefined;
         usedFallback = Boolean(endpoint);
       }
-      if (!endpoint) return offline('等待 Antigrative Dashboard 后台启动');
+      if (!endpoint) return offline('等待 Antigravity Dashboard 后台启动');
       const url = new URL(endpoint);
       if (!LOOPBACK_HOSTS.has(url.hostname) || url.protocol !== 'http:') {
         return offline('控件接口地址无效');
@@ -260,7 +260,7 @@ export default function installAgPulseIpc(
             });
           },
         );
-        req.on('error', () => finish(offline('等待 Antigrative Dashboard 重新连接'), true));
+        req.on('error', () => finish(offline('等待 Antigravity Dashboard 重新连接'), true));
         req.setTimeout(15000, () => req.destroy(new Error('Metrics timeout')));
       });
     },

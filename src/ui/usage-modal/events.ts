@@ -332,6 +332,12 @@ export function bindUsageModalEvents(
   };
   $('custom-start')?.addEventListener('change', handleCustomChange);
   $('custom-end')?.addEventListener('change', handleCustomChange);
+  $('hourly-mode-rolling')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.hourlyMode = 'rolling24h';
+    state.hourlyExpanded = true;
+    renderHourlySpline(ctx, dayIndex, tooltip);
+  });
   $('hourly-mode-combined')?.addEventListener('click', (e) => {
     e.stopPropagation();
     state.hourlyMode = 'combined';

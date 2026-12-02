@@ -3,14 +3,14 @@
  * VSIX / CLI / release allowlists, and open-source export exclusions.
  */
 
-export const PLUGIN_NAME = 'antigravity-pulse';
-export const UPDATE_REPO = 'ShZbz/antigravity-dashboard';
+export const PLUGIN_NAME = 'antigravity-dashboard';
+export const UPDATE_REPO = 'HelloWorldGitHub114/antigravity-dashboard';
 
-export const IDE_PUBLISHER = 'shzbz';
-export const IDE_PACKAGE_NAME = 'antigrative-dashboard-ide';
+export const IDE_PUBLISHER = 'HelloWorldGitHub114';
+export const IDE_PACKAGE_NAME = 'antigravity-dashboard-ide';
 export const IDE_EXTENSION_ID = `${IDE_PUBLISHER}.${IDE_PACKAGE_NAME}`;
 
-export const CLI_INSTALL_NAME = 'antigrative-dashboard-cli';
+export const CLI_INSTALL_NAME = 'antigravity-dashboard-cli';
 
 export const DESKTOP_RUNTIME_ROOTS = ['assets', 'compat', 'sidecars', 'plugin.json'] as const;
 
@@ -239,6 +239,7 @@ export const OPENSOURCE_EXCLUDED_DIRS = new Set<string>([
 export const OPENSOURCE_EXCLUDED_REL_FILES = new Set<string>([
   'RULE.md',
   'docs/REFACTORING_ROADMAP.md',
+  '.antigravity-dashboard-update.lock',
   '.antigravity-pulse-update.lock',
   'settings.json',
   'patch.json',

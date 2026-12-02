@@ -36,7 +36,7 @@ if (!profile) throw new Error('IDE profile is required');
 
 const data =
   process.env.AG_PULSE_IDE_DATA ||
-  join(profile, 'User', 'globalStorage', 'shzbz.antigrative-dashboard-ide');
+  join(profile, 'User', 'globalStorage', 'HelloWorldGitHub114.antigravity-dashboard-ide');
 
 let debugPort = 0;
 const client = new IdeClient({ profile, debugPort: () => debugPort });

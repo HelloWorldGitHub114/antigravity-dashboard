@@ -1,20 +1,20 @@
 {
-  "name": "antigrative-dashboard-ide",
-  "displayName": "Antigrative Dashboard IDE",
-  "publisher": "shzbz",
-  "version": "0.12.5",
+  "name": "antigravity-dashboard-ide",
+  "displayName": "Antigravity Dashboard IDE",
+  "publisher": "HelloWorldGitHub114",
+  "version": "1.0.0",
   "description": "Adaptive throughput, cache and context icons with local token usage charts in the Antigravity IDE Agent composer.",
   "license": "MIT",
-  "repository": {"type":"git","url":"https://github.com/ShZbz/antigravity-dashboard.git"},
+  "repository": {"type":"git","url":"https://github.com/HelloWorldGitHub114/antigravity-dashboard.git"},
   "extensionKind": ["ui"],
   "engines": {"vscode": "^1.107.0"},
   "main": "./ide/extension.cjs",
   "activationEvents": ["onStartupFinished"],
   "contributes": {
-    "commands": [{"command":"antigrativeDashboard.ide.openHealth","title":"Antigrative Dashboard: Show IDE Status"}],
+    "commands": [{"command":"antigravityDashboard.ide.openHealth","title":"Antigravity Dashboard: Show IDE Status"}],
     "configuration": {
-      "title":"Antigrative Dashboard IDE",
-      "properties":{"antigrativeDashboard.ide.enabled":{"type":"boolean","default":true,"description":"Enable the standalone Antigravity IDE composer integration. Start the IDE with the loopback debugging flags described in the README."}}
+      "title":"Antigravity Dashboard IDE",
+      "properties":{"antigravityDashboard.ide.enabled":{"type":"boolean","default":true,"description":"Enable the standalone Antigravity IDE composer integration. Start the IDE with the loopback debugging flags described in the README."}}
     }
   }
 }

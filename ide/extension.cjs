@@ -50,7 +50,7 @@ var child = null;
 var output;
 var activeStop = null;
 function activate(context) {
-  output = vscode.window.createOutputChannel("Antigrative Dashboard IDE");
+  output = vscode.window.createOutputChannel("Antigravity Dashboard IDE");
   if (!supportedIde(vscode.env)) {
     output.appendLine("This adapter supports the standalone Antigravity IDE only.");
     context.subscriptions.push(output);
@@ -72,7 +72,7 @@ function activate(context) {
   }
   function start() {
     stop();
-    if (!vscode.workspace.getConfiguration("antigrativeDashboard.ide").get("enabled", true)) return;
+    if (!vscode.workspace.getConfiguration("antigravityDashboard.ide").get("enabled", true)) return;
     if (!(0, import_node_fs.existsSync)((0, import_node_path.join)(profile, "DevToolsActivePort"))) {
       output?.appendLine(
         "Renderer connection unavailable. Fully quit the IDE, then start with --remote-debugging-port=0 --remote-debugging-address=127.0.0.1. See the extension README."
@@ -107,7 +107,7 @@ function activate(context) {
   context.subscriptions.push(
     output,
     { dispose: stop },
-    vscode.commands.registerCommand("antigrativeDashboard.ide.openHealth", () => {
+    vscode.commands.registerCommand("antigravityDashboard.ide.openHealth", () => {
       let status = "Waiting for a fresh IDE renderer connection";
       try {
         const value = JSON.parse(
@@ -123,7 +123,7 @@ function activate(context) {
       output?.show(true);
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration("antigrativeDashboard.ide.enabled")) start();
+      if (e.affectsConfiguration("antigravityDashboard.ide.enabled")) start();
     })
   );
   start();

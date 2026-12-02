@@ -98,7 +98,7 @@ test('packager includes tagged cross-platform native binaries while excluding un
   try {
     for (const rel of manifest.DIST_RELEASE_FILES) {
       if (['plugin.json', 'manage.mjs', 'manage.py', 'install.ps1', 'uninstall.ps1', 'install.sh', 'uninstall.sh', 'README.md', 'LICENSE', 'CHANGELOG.md', 'COMPATIBILITY.md', 'package.json', '.gitignore', '.gitattributes', 'GITHUB_RELEASE.md', 'README.zh-CN.md'].includes(rel)) {
-        writeFileSync(join(tmp, rel), rel === 'plugin.json' ? '{"name":"antigravity-pulse","version":"0.0.1-test"}\n' : 'ok\n');
+        writeFileSync(join(tmp, rel), rel === 'plugin.json' ? '{"name":"antigravity-dashboard","version":"0.0.1-test"}\n' : 'ok\n');
       } else {
         mkdirSync(join(tmp, rel), { recursive: true });
       }
@@ -141,18 +141,18 @@ test('packager includes tagged cross-platform native binaries while excluding un
       if (!existsSync(target)) writeFileSync(target, '// mod\n');
     }
 
-    const outZip = join(tmp, 'dist', 'antigrative-dashboard-0.0.1-test.zip');
+    const outZip = join(tmp, 'dist', 'antigravity-dashboard-0.0.1-test.zip');
     packageDesktopRelease(tmp, outZip, { requireNative: true });
     const entries = readZipArchive(readFileSync(outZip));
     const names = [...entries.keys()];
-    assert.ok(names.includes('antigrative-dashboard/sidecars/panel/main.mjs'));
-    assert.ok(names.includes('antigrative-dashboard/cli/statusline.mjs'));
+    assert.ok(names.includes('antigravity-dashboard/sidecars/panel/main.mjs'));
+    assert.ok(names.includes('antigravity-dashboard/cli/statusline.mjs'));
     for (const relNative of [...manifest.RELEASE_NATIVE_ADDONS, ...manifest.RELEASE_NATIVE_CLI_BINS]) {
-      assert.ok(names.includes(`antigrative-dashboard/${relNative}`), `ZIP missing ${relNative}`);
+      assert.ok(names.includes(`antigravity-dashboard/${relNative}`), `ZIP missing ${relNative}`);
     }
-    assert.ok(!names.includes('antigrative-dashboard/sidecars/panel/pulse-accel.node'));
-    assert.ok(!names.includes('antigrative-dashboard/cli/bin/ag-pulse-statusline'));
-    assert.ok(!names.includes('antigrative-dashboard/cli/bin/ag-pulse-statusline.exe'));
+    assert.ok(!names.includes('antigravity-dashboard/sidecars/panel/pulse-accel.node'));
+    assert.ok(!names.includes('antigravity-dashboard/cli/bin/ag-pulse-statusline'));
+    assert.ok(!names.includes('antigravity-dashboard/cli/bin/ag-pulse-statusline.exe'));
     assert.ok(!names.some((n) => n.endsWith('.pdb')));
     assert.ok(!names.some((n) => n.includes('/docs/internal/')));
 
@@ -180,13 +180,13 @@ test('packager includes tagged cross-platform native binaries while excluding un
     execFileSync(pyExe, ['-c', pyPkgScript], { encoding: 'utf8' });
     const pyEntries = readZipArchive(readFileSync(join(tmp, 'py-out.zip')));
     const pyNames = [...pyEntries.keys()];
-    assert.ok(pyNames.includes('antigrative-dashboard/sidecars/panel/main.mjs'));
+    assert.ok(pyNames.includes('antigravity-dashboard/sidecars/panel/main.mjs'));
     for (const relNative of [...manifest.RELEASE_NATIVE_ADDONS, ...manifest.RELEASE_NATIVE_CLI_BINS]) {
-      assert.ok(pyNames.includes(`antigrative-dashboard/${relNative}`), `Python ZIP missing ${relNative}`);
+      assert.ok(pyNames.includes(`antigravity-dashboard/${relNative}`), `Python ZIP missing ${relNative}`);
     }
-    assert.ok(!pyNames.includes('antigrative-dashboard/sidecars/panel/pulse-accel.node'));
-    assert.ok(!pyNames.includes('antigrative-dashboard/cli/bin/ag-pulse-statusline'));
-    assert.ok(!pyNames.includes('antigrative-dashboard/cli/bin/ag-pulse-statusline.exe'));
+    assert.ok(!pyNames.includes('antigravity-dashboard/sidecars/panel/pulse-accel.node'));
+    assert.ok(!pyNames.includes('antigravity-dashboard/cli/bin/ag-pulse-statusline'));
+    assert.ok(!pyNames.includes('antigravity-dashboard/cli/bin/ag-pulse-statusline.exe'));
     assert.ok(!pyNames.some((n) => n.endsWith('.pdb')));
     assert.ok(!pyNames.some((n) => n.includes('/docs/internal/')));
 
@@ -299,6 +299,6 @@ test('native ag-pulse-statusline binary matches cli/statusline.mjs output when b
 
   const bad = spawnSync(nativeBin, [], { input: '{BAD_JSON', encoding: 'utf8' });
   assert.equal(bad.status, 1);
-  assert.equal(bad.stdout, 'Antigrative Dashboard: --\n');
+  assert.equal(bad.stdout, 'Antigravity Dashboard: --\n');
   assert.equal(bad.stderr, '');
 });

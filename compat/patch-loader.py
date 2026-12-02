@@ -1,4 +1,4 @@
-"""Reversible adapter mounting Antigrative Dashboard in supported chat composers.
+"""Reversible adapter mounting Antigravity Dashboard in supported chat composers.
 
 --check prepares and validates the archive in memory without modifying the app.
 --apply makes an original-file backup, then writes the prepared archive.
@@ -95,7 +95,7 @@ electron_1.contextBridge.exposeInMainWorld("agPulseHost", {{
     script=json.dumps(f'window.__agPulseI18nFactory=({i18n_function});window.__agPulseThemeFactory=({theme_function});({function})();',ensure_ascii=True)
     hook=f'''    {MARKER}
     win.webContents.on('dom-ready', () => {{
-        void win.webContents.executeJavaScript({script}).catch(() => console.warn('[Antigrative Dashboard] Widget startup failed.'));
+        void win.webContents.executeJavaScript({script}).catch(() => console.warn('[Antigravity Dashboard] Widget startup failed.'));
     }});
 '''
     bodies['dist/utils.js']=utils.replace(anchor,hook+anchor,1).encode()
@@ -151,7 +151,7 @@ def main():
             'Use runtime installation instead (manage.mjs install), or run --restore to revert a legacy patch.'
         )
     if current==patched:
-        print('Antigrative Dashboard adapter is already current.')
+        print('Antigravity Dashboard adapter is already current.')
         return
     backup=BACKUPS/datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
     backup.mkdir(parents=True,exist_ok=False)

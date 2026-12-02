@@ -21,7 +21,7 @@ def build(output=None, require_native=None):
     if require_native is None:
         require_native = os.environ.get('AG_PULSE_REQUIRE_NATIVE') == '1'
     package = json.loads((ROOT / 'ide/package.json').read_text(encoding='utf-8'))
-    output = Path(output) if output else ROOT / 'dist' / f"antigrative-dashboard-ide-{package['version']}.vsix"
+    output = Path(output) if output else ROOT / 'dist' / f"antigravity-dashboard-ide-{package['version']}.vsix"
     files = MODULES + ['LICENSE', 'ide/README.md']
     for name in files:
         if not (ROOT / name).is_file():

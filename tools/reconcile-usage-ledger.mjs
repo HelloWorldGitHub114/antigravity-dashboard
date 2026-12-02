@@ -24,7 +24,7 @@ function parseArgs(argv) {
   }
   const home = process.env.USERPROFILE || process.env.HOME || homedir();
   args.agRoot ||= join(home, '.gemini', 'antigravity');
-  args.usageDir ||= join(args.agRoot, 'sidecar_data', 'antigravity-pulse', 'panel', 'data', 'usage-v1');
+  args.usageDir ||= join(args.agRoot, 'sidecar_data', 'antigravity-dashboard', 'panel', 'data', 'usage-v1');
   return args;
 }
 

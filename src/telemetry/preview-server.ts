@@ -217,5 +217,5 @@ export function startPreviewServer(options: PreviewServerOptions): void {
     res.writeHead(200, { 'Content-Type': `${file[1]}; charset=utf-8` });
     res.end(url.pathname === '/' ? panelPageSource() : readFileSync(join(here, file[0]), 'utf8'));
   });
-  server.listen(port, '127.0.0.1', () => console.log(`Antigrative Dashboard: http://127.0.0.1:${port}`));
+  server.listen(port, '127.0.0.1', () => console.log(`Antigravity Dashboard: http://127.0.0.1:${port}`));
 }

@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/assets/hero-enhanced-zh.svg" width="100%" alt="Antigrative Dashboard 增强版：输入框旁的速率、本轮缓存、四段上下文与请求日志。">
+<img src="docs/assets/hero-enhanced-zh.svg" width="100%" alt="Antigravity Dashboard 增强版：输入框旁的速率、本轮缓存、四段上下文与请求日志。">
 
-# Antigrative Dashboard
+# Antigravity Dashboard
 
 为 Google Antigravity 打造的输入框旁实时监控条与本地用量审计大盘。<br>
 常驻展示生成速率、本轮缓存命中与上下文占用；支持悬停展开额度预测、侧边栏协同树，以及逐条请求耗时日志与 API 折算费用统计。
@@ -89,7 +89,7 @@
 
 ## Antigravity IDE
 
-仓库在 `ide/` 下提供独立 IDE VSIX 适配源码。在本地执行 `npm run package` 即可生成 `dist/antigrative-dashboard-ide-<version>.vsix`，在 Antigravity IDE 扩展面板中选择「从 VSIX 安装」。
+仓库在 `ide/` 下提供独立 IDE VSIX 适配源码。在本地执行 `npm run package` 即可生成 `dist/antigravity-dashboard-ide-<version>.vsix`，在 Antigravity IDE 扩展面板中选择「从 VSIX 安装」。
 
 完全退出 IDE 后，通过 `--remote-debugging-port=0 --remote-debugging-address=127.0.0.1` 参数启动，即可在输入框旁与扩展视图正常挂载统计面板。详见 [ide/README.md](ide/README.md)。
 
@@ -125,7 +125,7 @@ Windows 亦可运行 `./install.ps1`，Linux / macOS 可运行 `sh install.sh`�
 <summary><strong>让 Agent 帮你安装：展开完整提示词</strong></summary>
 
 ```text
-请从指定仓库帮我安装并启用 Antigrative Dashboard。
+请从指定仓库帮我安装并启用 Antigravity Dashboard。
 仓库：https://github.com/HelloWorldGitHub114/antigravity-dashboard
 1. 读取 README.md、COMPATIBILITY.md、docs/CLI.md 和 ide/README.md。先通过只读检查
    确认当前操作系统、Antigravity 宿主路径/版本（区分桌面 App、Antigravity CLI
@@ -149,7 +149,7 @@ Windows 亦可运行 `./install.ps1`，Linux / macOS 可运行 `sh install.sh`�
 
 ### 打开 App 侧边栏面板
 
-点击会话统计悬浮卡底部的 **打开侧边栏（Open sidebar →）**，或在右侧辅助栏选择 **＋ → Extensions → Antigrative Dashboard**。
+点击会话统计悬浮卡底部的 **打开侧边栏（Open sidebar →）**，或在右侧辅助栏选择 **＋ → Extensions → Antigravity Dashboard**。
 
 在仓库目录运行（`node manage.mjs <action>` 或 `python manage.py <action>`；支持 `--instance (all|pro|vertex)` 区分多实例）：
 
@@ -181,7 +181,7 @@ Windows 亦可运行 `./install.ps1`，Linux / macOS 可运行 `sh install.sh`�
 
 ## 对话统计持久化与长对话采集
 
-已完成请求的耗时、缓存分布与上下文基线保存在 `~/.gemini/antigravity/sidecar_data/antigravity-pulse/panel/data/history-v1/<账号哈希>/<对话ID>.json`。本地与云端远程长对话采用偏移分页读取（`includeMessages: false`）、`64 KiB` 流式 JSON 投影与 `8 MiB` `WeakRef` 缓存，不落盘对话正文。详见 [docs/CONTEXT_LIMITS.md](docs/CONTEXT_LIMITS.md) 与 [docs/LONG_CONVERSATIONS.md](docs/LONG_CONVERSATIONS.md)。
+已完成请求的耗时、缓存分布与上下文基线保存在 `~/.gemini/antigravity/sidecar_data/antigravity-dashboard/panel/data/history-v1/<账号哈希>/<对话ID>.json`。本地与云端远程长对话采用偏移分页读取（`includeMessages: false`）、`64 KiB` 流式 JSON 投影与 `8 MiB` `WeakRef` 缓存，不落盘对话正文。详见 [docs/CONTEXT_LIMITS.md](docs/CONTEXT_LIMITS.md) 与 [docs/LONG_CONVERSATIONS.md](docs/LONG_CONVERSATIONS.md)。
 
 ## 本地 Token 用量统计
 
@@ -192,7 +192,7 @@ Windows 亦可运行 `./install.ps1`，Linux / macOS 可运行 `sh install.sh`�
 - **请求日志（Request log）：** 分页检索历史逐条请求，支持日期、模型与三档缓存命中筛选，直观对比每次调用的 `首字耗时`、`总耗时`、综合 TPS、缓存读/写与未缓存分布及单次估算成本。
 - **多账号隔离与增量索引：** 基于 `ownership-v1.json` 归属隔离与请求级去重，支持切换单一账号或 **全部账号（汇总）**，并结合 `ledger-compact-v1.bin` / `project-ledger-v1.bin` 实现毫秒级渲染。
 
-桌面账本默认路径：`~/.gemini/antigravity/sidecar_data/antigravity-pulse/panel/data/usage-v1/`。详见 [docs/USAGE.md](docs/USAGE.md)。
+桌面账本默认路径：`~/.gemini/antigravity/sidecar_data/antigravity-dashboard/panel/data/usage-v1/`。详见 [docs/USAGE.md](docs/USAGE.md)。
 
 ## 致谢与借鉴来源
 
@@ -213,7 +213,7 @@ Windows 亦可运行 `./install.ps1`，Linux / macOS 可运行 `sh install.sh`�
 
 <details><summary><strong>安装后底栏没有出现监控条？</strong></summary>
 
-请确认已完全退出 Antigravity 主进程后重新启动；执行 `node manage.mjs status`（或 `python manage.py status`），并查看 `~/.gemini/antigravity/sidecar_data/antigravity-pulse/panel/logs/sidecar.log` 与 `data/integration-state.json` 中的诊断信息。
+请确认已完全退出 Antigravity 主进程后重新启动；执行 `node manage.mjs status`（或 `python manage.py status`），并查看 `~/.gemini/antigravity/sidecar_data/antigravity-dashboard/panel/logs/sidecar.log` 与 `data/integration-state.json` 中的诊断信息。
 
 </details>
 

@@ -112,16 +112,16 @@ function createHostFiber({ redesignEnabled, state = { sidePanelV2: {}, sidePanel
         getState() {
           return [
             {
-              sidecarId: 'antigravity-pulse/panel',
+              sidecarId: 'antigravity-dashboard/panel',
               baseUrl: 'http://127.0.0.1:4321',
               config: {
                 uiConfig: {
-                  displayName: 'Antigrative Dashboard',
+                  displayName: 'Antigravity Dashboard',
                   views: [
                     {
                       entrypoint: 'SIDECAR_UI_ENTRYPOINT_AUX_PANE',
                       path: '/',
-                      title: 'Antigrative Dashboard',
+                      title: 'Antigravity Dashboard',
                     },
                   ],
                 },
@@ -180,7 +180,7 @@ test('openSidebarPanel dispatches 2.33.0 panelScope and legacy treeId on sidePan
   assert.equal(dispatched[0].type, 'sidePanelV2/setContent');
   assert.deepEqual(dispatched[0].payload.panelScope, expectedScope);
   assert.deepEqual(dispatched[0].payload.treeId, expectedScope);
-  assert.equal(dispatched[0].payload.tabId, 'sidecar__antigravity-pulse/panel__/');
+  assert.equal(dispatched[0].payload.tabId, 'sidecar__antigravity-dashboard/panel__/');
   assert.equal(dispatched[0].payload.content.sidecarView.url, 'http://127.0.0.1:4321/');
   assert.equal(dispatched[0].payload.deferActivation, false);
 
@@ -193,7 +193,7 @@ test('openSidebarPanel dispatches 2.33.0 panelScope and legacy treeId on sidePan
   assert.equal(navCalls[0].to, undefined);
   assert.deepEqual(navCalls[0].search({ cascadeId }), {
     cascadeId,
-    tab: 'sidecar__antigravity-pulse/panel__/',
+    tab: 'sidecar__antigravity-dashboard/panel__/',
   });
   assert.equal(navCalls[0].replace, true);
 });
@@ -220,7 +220,7 @@ test('openSidebarPanel respects auxPaneComponent.redesignEnabled === false and f
 
   assert.equal(navCalls.length, 1);
   assert.equal(navCalls[0].to, '/');
-  assert.deepEqual(navCalls[0].search({}), { tab: 'sidecar__antigravity-pulse/panel__/' });
+  assert.deepEqual(navCalls[0].search({}), { tab: 'sidecar__antigravity-dashboard/panel__/' });
 });
 
 test('openSidebarPanel uses newConversation scope when project query param is present', async (t) => {

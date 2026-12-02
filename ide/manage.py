@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
-IDENTITY = 'shzbz.antigrative-dashboard-ide'
+IDENTITY = 'HelloWorldGitHub114.antigravity-dashboard-ide'
 DEBUG_ARGS = ['--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1']
 
 
@@ -49,7 +49,7 @@ def manage(action, executable, vsix=None, workspace=None, run=subprocess.run, sp
     if action == 'install':
         if vsix is None:
             package = json.loads((ROOT / 'ide/package.json').read_text(encoding='utf-8'))
-            vsix = ROOT / 'dist' / f"antigrative-dashboard-ide-{package['version']}.vsix"
+            vsix = ROOT / 'dist' / f"antigravity-dashboard-ide-{package['version']}.vsix"
         vsix = Path(vsix).resolve(strict=True)
         args = ['--install-extension', str(vsix), '--force']
     elif action == 'uninstall':

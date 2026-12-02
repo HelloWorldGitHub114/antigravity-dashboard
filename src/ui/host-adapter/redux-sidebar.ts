@@ -6,9 +6,9 @@ import type {
   SidebarOpenMethod,
 } from './types.ts';
 
-const DEFAULT_SIDECAR_ID = 'antigravity-pulse/panel';
-const DEFAULT_SIDECAR_URI = 'sidecar://antigravity-pulse/panel/';
-const DEFAULT_DISPLAY_NAME = 'Antigrative Dashboard';
+const DEFAULT_SIDECAR_ID = 'antigravity-dashboard/panel';
+const DEFAULT_SIDECAR_URI = 'sidecar://antigravity-dashboard/panel/';
+const DEFAULT_DISPLAY_NAME = 'Antigravity Dashboard';
 
 interface ReduxStateLike {
   sidePanelV2?: unknown;

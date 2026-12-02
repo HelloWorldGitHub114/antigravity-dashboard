@@ -100,7 +100,7 @@ export async function dispatchBindingCall(
     if (await host.enabled()) {
       result = host.snapshot ? await host.snapshot(validatedInput(input.input)) : {};
     } else {
-      result = { ...offlineSnapshot('Antigrative Dashboard 已停用'), enabled: false };
+      result = { ...offlineSnapshot('Antigravity Dashboard 已停用'), enabled: false };
     }
   } else if (input.type === 'update' && host.updater) {
     if (!(await host.enabled())) throw Error('Plugin disabled');
@@ -368,5 +368,5 @@ export function formatBindingError(type: string, error: unknown): unknown {
   if (USAGE_OPERATIONS.has(type)) {
     return { error: message || 'Operation failed' };
   }
-  return offlineSnapshot('等待 Antigrative Dashboard 重新连接');
+  return offlineSnapshot('等待 Antigravity Dashboard 重新连接');
 }

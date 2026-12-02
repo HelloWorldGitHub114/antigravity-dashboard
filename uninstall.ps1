@@ -20,7 +20,7 @@ if ($pulseNode -and (Test-Path -LiteralPath $manageMjs -PathType Leaf)) {
   try {
     if ($usedHostElectron) { $env:ELECTRON_RUN_AS_NODE = '1' }
     & $pulseNode.Source $manageMjs uninstall
-    if ($LASTEXITCODE -ne 0) { throw 'Antigrative Dashboard uninstallation failed. Application changes were not overwritten.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Antigravity Dashboard uninstallation failed. Application changes were not overwritten.' }
   } finally {
     if ($usedHostElectron) { $env:ELECTRON_RUN_AS_NODE = $prevElectronRunAsNode }
   }
@@ -30,4 +30,4 @@ if ($pulseNode -and (Test-Path -LiteralPath $manageMjs -PathType Leaf)) {
 $pulsePython = Get-Command python -ErrorAction SilentlyContinue
 if (-not $pulsePython) { throw 'Node.js 20+ or Python 3.10+ is required to restore the application safely.' }
 & $pulsePython.Source (Join-Path $PSScriptRoot 'manage.py') uninstall
-if ($LASTEXITCODE -ne 0) { throw 'Antigrative Dashboard uninstallation failed. Application changes were not overwritten.' }
+if ($LASTEXITCODE -ne 0) { throw 'Antigravity Dashboard uninstallation failed. Application changes were not overwritten.' }

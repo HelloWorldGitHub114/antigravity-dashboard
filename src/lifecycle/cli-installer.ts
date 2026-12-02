@@ -53,8 +53,8 @@ export function cliLifecyclePaths(home: string): CliInstallPaths {
   return {
     base,
     settings: join(base, 'settings.json'),
-    runtimeRoot: join(base, 'antigrative-dashboard'),
-    backup: join(base, '.antigrative-dashboard-install.json'),
+    runtimeRoot: join(base, 'antigravity-dashboard'),
+    backup: join(base, '.antigravity-dashboard-install.json'),
   };
 }
 
@@ -75,7 +75,7 @@ function withCliLock<T>(base: string, fn: () => T): T {
     throw new Error('CLI installation paths must not contain symlinks or junctions.');
   }
   mkdirSync(base, { recursive: true });
-  const lock = join(base, '.antigrative-dashboard.lock');
+  const lock = join(base, '.antigravity-dashboard.lock');
   let fd: number;
   try {
     fd = openSync(lock, 'wx', 0o600);
@@ -83,7 +83,7 @@ function withCliLock<T>(base: string, fn: () => T): T {
     const code = (error as NodeJS.ErrnoException | null | undefined)?.code;
     if (code === 'EEXIST') {
       throw new Error(
-        'Another CLI lifecycle operation is active. If a prior operation crashed, inspect and remove .antigrative-dashboard.lock before retrying.',
+        'Another CLI lifecycle operation is active. If a prior operation crashed, inspect and remove .antigravity-dashboard.lock before retrying.',
       );
     }
     throw error;
@@ -289,7 +289,7 @@ export function uninstallCli(home: string): void {
 
     if (existsSync(runtimeRoot)) {
       const resolved = resolve(runtimeRoot);
-      if (dirname(resolved) !== resolve(base) || resolved !== resolve(join(base, 'antigrative-dashboard'))) {
+      if (dirname(resolved) !== resolve(base) || resolved !== resolve(join(base, 'antigravity-dashboard'))) {
         throw new Error('CLI removal target is outside its expected directory.');
       }
       rmSync(resolved, { recursive: true, force: true });

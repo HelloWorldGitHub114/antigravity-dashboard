@@ -284,7 +284,7 @@ function buildHeroSvg(lang) {
   out.push(rect(0.5, 0.5, 1199, 439, { rx: 18, fill: C.backdrop, stroke: C.frameBorder }));
   out.push(rect(0.5, 0.5, 1199, 439, { rx: 18, fill: 'url(#heroGlow)' }));
 
-  out.push(text(52, 54, 'ANTIGRATIVE DASHBOARD · ENHANCED FORK', {
+  out.push(text(52, 54, 'ANTIGRAVITY DASHBOARD · ENHANCED FORK', {
     size: 12,
     weight: 600,
     fill: C.eyebrow,
@@ -829,7 +829,7 @@ function buildModalChrome(out, width, height, lang, activeTab) {
   // Header
   const left = 44;
   const right = width - 44;
-  out.push(text(left, 44, 'ANTIGRATIVE DASHBOARD', {
+  out.push(text(left, 44, 'ANTIGRAVITY DASHBOARD', {
     size: 10,
     fill: C.muted,
     letterSpacing: 1.7,

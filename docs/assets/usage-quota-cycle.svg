@@ -19,7 +19,7 @@
   </defs>
   <rect x="0.5" y="0.5" width="1199" height="599" rx="16" fill="#17191d" stroke="#2d323b"/>
   <rect x="16" y="16" width="1168" height="568" rx="16" fill="#1c1d1f" stroke="#41454d"/>
-  <text x="44" y="44" fill="#adb2ba" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="10" letter-spacing="1.7">ANTIGRATIVE DASHBOARD</text>
+  <text x="44" y="44" fill="#adb2ba" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="10" letter-spacing="1.7">ANTIGRAVITY DASHBOARD</text>
   <text x="44" y="72" fill="#e1e3e7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="22" font-weight="600" letter-spacing="-0.5">Token usage</text>
   <circle cx="47" cy="87" r="2.8" fill="#8bb19b"/>
   <text x="56" y="91" fill="#adb2ba" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11.5">Local Antigravity · Usage ledger</text>

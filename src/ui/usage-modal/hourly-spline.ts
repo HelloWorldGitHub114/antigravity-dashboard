@@ -1,4 +1,4 @@
-import type { UsageDayIndex } from './aggregator.ts';
+import { addDays, type UsageDayIndex } from './aggregator.ts';
 import { formatQuotaCycleRange } from './quota-cycle.ts';
 import type { TooltipController } from './tooltip.ts';
 import type { UsageDomContext, UsageTotalsResult } from './types.ts';
@@ -97,6 +97,21 @@ function svgEl<K extends keyof SVGElementTagNameMap>(
   return n;
 }
 
+function resolveCurrentHourInZone(timeZone: string): number {
+  try {
+    const raw = new Intl.DateTimeFormat('en-US', {
+      hour: '2-digit',
+      hourCycle: 'h23',
+      timeZone: timeZone || 'Asia/Shanghai',
+    }).format(new Date());
+    const parsed = Number.parseInt(raw, 10);
+    if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 23) return parsed;
+  } catch {
+    // 回退本地时钟小时
+  }
+  return new Date().getHours();
+}
+
 export function renderHourlySpline(
   ctx: UsageDomContext,
   dayIndex: UsageDayIndex,
@@ -107,31 +122,60 @@ export function renderHourlySpline(
   if (!section || !state.value) return;
 
   text('hourly-toggle-title', w('小时用量趋势', 'Hourly trend'));
-  text('hourly-mode-combined', w('时段合集', 'Period total'));
+  text('hourly-mode-rolling', w('近 24h', 'Last 24h'));
   text('hourly-mode-today', w('今日', 'Today'));
-  $('hourly-mode-combined')?.setAttribute('aria-pressed', String(state.hourlyMode === 'combined'));
+  text('hourly-mode-combined', w('时段合集', 'Period total'));
+  $('hourly-mode-rolling')?.setAttribute('aria-pressed', String(state.hourlyMode === 'rolling24h'));
   $('hourly-mode-today')?.setAttribute('aria-pressed', String(state.hourlyMode === 'today'));
+  $('hourly-mode-combined')?.setAttribute('aria-pressed', String(state.hourlyMode === 'combined'));
   $('hourly-toggle')?.setAttribute('aria-expanded', String(state.hourlyExpanded));
   const content = $('hourly-content');
   if (content) content.hidden = !state.hourlyExpanded;
 
-  let hours: number[] | null | undefined = null;
-  if (state.hourlyMode === 'today') {
-    hours = state.value.todayHours || dayIndex.dayMap.get(state.value.today)?.hours;
-    text('hourly-title', w('今日 24 小时用量趋势', "Today's 24-Hour Trend"));
-  } else if (state.period === 'cycle') {
-    hours = state.cycleData?.hours || Array<number>(24).fill(0);
-    const rangeStr = state.cycleData?.cycle
-      ? formatQuotaCycleRange(state.cycleData.cycle, state.cycleData.timeZone)
-      : '';
-    text(
-      'hourly-title',
-      w('额度周期 24 小时聚合分布', 'Cycle 24-Hour Distribution') + (rangeStr ? ` (${rangeStr})` : ''),
-    );
+  interface HourlySlot {
+    hour: number;
+    date: string | null;
+    val: number;
+  }
+  let slots: HourlySlot[];
+  let isSingleDay = false;
+
+  if (state.hourlyMode === 'rolling24h') {
+    const todayDate = state.value.today;
+    const yesterdayDate = addDays(todayDate, -1);
+    const todayHours = state.value.todayHours || dayIndex.dayMap.get(todayDate)?.hours || Array<number>(24).fill(0);
+    const yesterdayHours = dayIndex.dayMap.get(yesterdayDate)?.hours || Array<number>(24).fill(0);
+    const nowHour = resolveCurrentHourInZone(state.value.timeZone);
+    slots = Array.from({ length: 24 }, (_, i) => {
+      const rawH = nowHour + 1 + i;
+      if (rawH < 24) {
+        return { hour: rawH, date: yesterdayDate, val: yesterdayHours[rawH] || 0 };
+      }
+      const h = rawH - 24;
+      return { hour: h, date: todayDate, val: todayHours[h] || 0 };
+    });
+    text('hourly-title', w('近 24 小时用量趋势', 'Last 24 Hours Trend'));
   } else {
-    const isSingleDay = state.selectedBar && state.selectedBar.from === state.selectedBar.to;
-    if (isSingleDay && state.selectedBar) {
+    let hours: number[] | null | undefined = null;
+    let slotDate: string | null = null;
+    if (state.hourlyMode === 'today') {
+      slotDate = state.value.today;
+      hours = state.value.todayHours || dayIndex.dayMap.get(state.value.today)?.hours;
+      isSingleDay = true;
+      text('hourly-title', w('今日 24 小时用量趋势', "Today's 24-Hour Trend"));
+    } else if (state.period === 'cycle') {
+      hours = state.cycleData?.hours || Array<number>(24).fill(0);
+      const rangeStr = state.cycleData?.cycle
+        ? formatQuotaCycleRange(state.cycleData.cycle, state.cycleData.timeZone)
+        : '';
+      text(
+        'hourly-title',
+        w('额度周期 24 小时聚合分布', 'Cycle 24-Hour Distribution') + (rangeStr ? ` (${rangeStr})` : ''),
+      );
+    } else if (state.selectedBar && state.selectedBar.from === state.selectedBar.to) {
       const targetDate = state.selectedBar.from;
+      slotDate = targetDate;
+      isSingleDay = true;
       const day = dayIndex.dayMap.get(targetDate);
       hours = day?.hours || (targetDate === state.value.today ? state.value.todayHours : null);
       text(
@@ -150,22 +194,22 @@ export function renderHourlySpline(
           (state.currentBuckets.length ? ` (${start} – ${end})` : ''),
       );
     }
+    const safeHours = Array.isArray(hours) && hours.length >= 24 ? hours : Array<number>(24).fill(0);
+    slots = Array.from({ length: 24 }, (_, h) => ({ hour: h, date: slotDate, val: safeHours[h] || 0 }));
   }
 
-  if (!hours || !Array.isArray(hours) || hours.length < 24) hours = Array<number>(24).fill(0);
-  const totalHourly = hours.reduce((n, c) => n + c, 0);
-  const isSingleDay =
-    state.hourlyMode === 'today' ||
-    (state.period !== 'cycle' && Boolean(state.selectedBar && state.selectedBar.from === state.selectedBar.to));
+  const totalHourly = slots.reduce((n, c) => n + c.val, 0);
   text(
     'hourly-subtitle',
-    !isSingleDay
-      ? w(`${compactNum(totalHourly)} Token · 24小时合集用量`, `${compactNum(totalHourly)} tokens · 24-hour aggregate`)
-      : w(`${compactNum(totalHourly)} Token · 每小时用量`, `${compactNum(totalHourly)} tokens · hourly distribution`),
+    state.hourlyMode === 'rolling24h'
+      ? w(`${compactNum(totalHourly)} Token · 近 24 小时滚动`, `${compactNum(totalHourly)} tokens · rolling 24h`)
+      : isSingleDay
+        ? w(`${compactNum(totalHourly)} Token · 每小时用量`, `${compactNum(totalHourly)} tokens · hourly distribution`)
+        : w(`${compactNum(totalHourly)} Token · 24小时合集用量`, `${compactNum(totalHourly)} tokens · 24-hour aggregate`),
   );
   if (!state.hourlyExpanded) return;
 
-  const maxVal = Math.max(1, ...hours);
+  const maxVal = Math.max(1, ...slots.map((s) => s.val));
   const padL = 40;
   const padR = 15;
   const padT = 15;
@@ -176,11 +220,12 @@ export function renderHourlySpline(
   const height = padT + hPlot + padB;
   const baseY = padT + hPlot;
 
-  const pts = hours.map((v, i) => ({
+  const pts = slots.map((s, i) => ({
     x: padL + (i / 23) * wPlot,
-    y: baseY - (v / maxVal) * hPlot,
-    val: v,
-    hour: i,
+    y: baseY - (s.val / maxVal) * hPlot,
+    val: s.val,
+    hour: s.hour,
+    date: s.date,
   }));
 
   const { pathD, areaD } = compileCatmullRomSvgPathFallback(pts, baseY, 0.5, padT);
@@ -221,14 +266,16 @@ export function renderHourlySpline(
   });
   svg.append(focusRing);
 
-  for (const h of [0, 4, 8, 12, 16, 20, 23]) {
-    svg.append(svgEl('text', { x: pts[h].x.toFixed(1), y: height - 6, 'text-anchor': 'middle', fill: 'var(--pulse-muted)', 'font-size': '9' }, `${String(h).padStart(2, '0')}:00`));
+  for (const idx of [0, 4, 8, 12, 16, 20, 23]) {
+    const labelHour = pts[idx].hour;
+    svg.append(svgEl('text', { x: pts[idx].x.toFixed(1), y: height - 6, 'text-anchor': 'middle', fill: 'var(--pulse-muted)', 'font-size': '9' }, `${String(labelHour).padStart(2, '0')}:00`));
   }
 
-  for (const p of pts) {
+  pts.forEach((p, idx) => {
+    const hh = String(p.hour).padStart(2, '0');
     const bucket: UsageTotalsResult = {
-      from: `${String(p.hour).padStart(2, '0')}:00`,
-      to: `${String(p.hour).padStart(2, '0')}:59`,
+      from: p.date ? `${p.date.slice(5)} ${hh}:00` : `${hh}:00`,
+      to: `${hh}:59`,
       total: p.val,
       requests: 0,
       models: {},
@@ -243,7 +290,7 @@ export function renderHourlySpline(
     };
     const bar = svgEl('rect', { x: (p.x - wPlot / 46).toFixed(1), y: padT, width: (wPlot / 23).toFixed(1), height: hPlot, fill: 'transparent', class: 'hourly-hover', 'data-h': p.hour, 'data-v': p.val });
     bar.style.cursor = 'pointer';
-    const circle = circles[p.hour];
+    const circle = circles[idx];
     bar.addEventListener('pointerenter', () => {
       crosshair.setAttribute('x1', p.x.toFixed(1));
       crosshair.setAttribute('x2', p.x.toFixed(1));
@@ -263,6 +310,6 @@ export function renderHourlySpline(
       tooltip.hide();
     });
     svg.append(bar);
-  }
+  });
   $('hourly-chart')?.replaceChildren(svg);
 }

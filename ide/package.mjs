@@ -11,8 +11,8 @@ import { existsSync as existsSync2, mkdirSync as mkdirSync3, readdirSync as read
 import { basename as basename2, dirname as dirname3, join as join2, resolve as resolve2 } from "node:path";
 
 // src/platform/manifest.ts
-var IDE_PUBLISHER = "shzbz";
-var IDE_PACKAGE_NAME = "antigrative-dashboard-ide";
+var IDE_PUBLISHER = "HelloWorldGitHub114";
+var IDE_PACKAGE_NAME = "antigravity-dashboard-ide";
 var IDE_EXTENSION_ID = `${IDE_PUBLISHER}.${IDE_PACKAGE_NAME}`;
 var PRIVATE_RUNTIME_DIRS = [
   "data",

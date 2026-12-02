@@ -1403,7 +1403,7 @@ module.exports = function createUsageDashboard(...args) {
     }
     var BACKDROP_STYLE = "#usage-dashboard{position:fixed;inset:0;margin:auto;width:min(1040px,calc(100vw - 40px));max-width:none;height:min(820px,calc(100dvh - 64px));max-height:none;border-radius:18px;pointer-events:none;opacity:0;transition:opacity 100ms ease,display 100ms,overlay 100ms;transition-behavior:allow-discrete}#usage-dashboard:is(:popover-open,.\\:popover-open,[open]){pointer-events:auto;opacity:1}@starting-style{#usage-dashboard:popover-open,#usage-dashboard[open]{opacity:0}}#usage-dashboard::backdrop{background:#0006;backdrop-filter:blur(3px);pointer-events:none;opacity:0;transition:opacity 100ms ease,display 100ms,overlay 100ms;transition-behavior:allow-discrete}#usage-dashboard:is(:popover-open,.\\:popover-open,[open])::backdrop{pointer-events:auto;opacity:1}@starting-style{#usage-dashboard:popover-open::backdrop,#usage-dashboard[open]::backdrop{opacity:0}}@media(prefers-reduced-motion:no-preference){#usage-dashboard{scale:.98;transition:opacity 140ms ease,scale 150ms cubic-bezier(.2,.9,.3,1),display 150ms,overlay 150ms;transition-behavior:allow-discrete}#usage-dashboard:is(:popover-open,.\\:popover-open,[open]){scale:1}@starting-style{#usage-dashboard:popover-open,#usage-dashboard[open]{opacity:0;scale:.975}}#usage-dashboard::backdrop{transition:opacity 140ms ease,display 140ms,overlay 140ms;transition-behavior:allow-discrete}}@media(max-width:640px){#usage-dashboard{width:calc(100vw - 12px);height:calc(100dvh - 12px);border-radius:12px}}@media(max-width:480px){#usage-dashboard{width:100vw;height:100dvh;border-radius:0;border-width:0}}";
     var DIALOG_STYLE = "box-sizing:border-box;overflow:hidden;visibility:visible;padding:0;border:1px solid var(--pulse-border);background:var(--pulse-background);color:var(--pulse-foreground);box-shadow:0 24px 100px #0006";
-    var PAGE_MARKUP = '<header class="top"><div><div class="eyebrow">ANTIGRAVITY DASHBOARD</div><h1 id="title"></h1><div class="sub"><span class="live-dot"></span><span id="subtitle"></span></div></div><div class="top-controls"><div class="actions"><button id="locale" type="button" aria-label="Language"><span id="locale-label" class="locale-label">\u4E2D</span></button><button id="refresh" type="button" aria-label="Refresh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 7a5 5 0 1 0-1.3 4.4M13 3v4H9"/></svg></button><button id="pricing-settings" type="button" class="pricing-trigger" aria-label="API pricing"><span>$</span></button><button id="font-settings" type="button" class="font-trigger" aria-label="Font size settings"><span>Aa</span></button><button id="close" type="button" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div><button id="add-manual" type="button" class="btn-manual" aria-label="Add manual usage"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span id="add-manual-label">\u5F55\u5165\u8FDC\u7A0B\u7528\u91CF</span></button></div></header><div class="tabs-bar"><nav class="tabs" role="tablist"><button id="overview-tab" role="tab" aria-controls="overview"></button><button id="details-tab" role="tab" aria-controls="details"></button><button id="logs-tab" role="tab" aria-controls="logs"></button></nav><span id="account-switcher-slot"></span></div><div class="totals" id="totals"></div><section id="usage-waiting" class="usage-waiting" role="status" hidden></section><section id="overview" role="tabpanel"><div class="section-head"><div><h2 id="activity-title"></h2><div class="muted" id="heat-sub"></div></div><div class="chart-controls"><div class="seg" id="heat-controls"><button data-heat="day"></button><button data-heat="week"></button></div><div class="year-picker"><button id="year" type="button" class="year-trigger" aria-label="Year" aria-haspopup="listbox" aria-controls="year-menu" aria-expanded="false"><span id="year-label"></span><svg class="year-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="year-menu" class="year-menu" role="listbox" aria-label="Year" popover="manual"></div></div></div></div><div class="heat-wrap"><div class="calendar"><div class="months" id="months"></div><div class="heat-row"><div class="weekdays" id="weekdays"></div><div class="heat" id="heat"></div></div></div></div><div class="heat-footer"><span id="heat-summary"></span><div class="scale"><span id="less"></span><i class="swatch"></i><i class="swatch" data-level="1"></i><i class="swatch" data-level="2"></i><i class="swatch" data-level="3"></i><i class="swatch" data-level="4"></i><span id="more"></span></div></div><div class="selected"><div><div class="title" id="selection-title"></div><span class="muted" id="selection-value"></span></div><button id="selection-details"></button></div><div id="overview-insights" class="overview-insights"></div></section><section id="details" role="tabpanel" hidden><div class="section-head"><div class="detail-heading-group"><div class="detail-picker-row"><div class="picker" id="dim-picker"><button id="dim-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="dim-menu" aria-expanded="false"><span id="dim-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="dim-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="picker" id="model-view-picker"><button id="model-view-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="model-view-menu" aria-expanded="false"><span id="model-view-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="model-view-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div id="cycle-controls" class="cycle-controls" hidden><div class="picker" id="cycle-group-picker"><button id="cycle-group-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="cycle-group-menu" aria-expanded="false"><span id="cycle-group-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="cycle-group-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="seg cycle-window-seg" id="cycle-window-controls"><button type="button" data-cycle-window="weekly"></button><button type="button" data-cycle-window="5h"></button></div><span id="cycle-status-note" class="project-scope-note cycle-status-note" hidden></span></div><span id="project-scope-note" class="project-scope-note" hidden></span></div><div id="detail-summary-row" class="detail-summary-row"></div></div><div class="chart-controls"><div class="range"><button id="previous" aria-label="Previous">\u2039</button><button id="range-label" type="button" class="range-picker-trigger" aria-haspopup="dialog" aria-expanded="false"></button><div id="range-picker-menu" class="range-picker-menu" role="dialog" popover="manual" hidden></div><button id="next" aria-label="Next">\u203A</button></div><div id="custom-range-controls" class="custom-range-controls" hidden></div><div class="seg" id="period-controls"><button data-period="day"></button><button data-period="week"></button><button data-period="month"></button><button data-period="cycle"></button><button data-period="custom"></button></div></div></div><div class="legend" id="legend"></div><div class="chart-wrap"><div class="chart"><div class="axis" id="axis"></div><div class="plot" id="plot"></div></div></div><div class="hourly-section" id="hourly-section"><div class="hourly-header"><button id="hourly-toggle" type="button" class="hourly-toggle" aria-expanded="true"><span id="hourly-toggle-title"></span><span id="hourly-title"></span><span id="hourly-subtitle" class="muted"></span><svg class="hourly-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="hourly-mode-seg" id="hourly-mode-controls"><button id="hourly-mode-combined" type="button" data-hourly-mode="combined"></button><button id="hourly-mode-today" type="button" data-hourly-mode="today"></button></div></div><div id="hourly-content" class="hourly-content"><div class="hourly-chart-wrap" id="hourly-chart"></div></div></div><section class="project-detail-section" id="project-detail-section" hidden></section><div class="table-wrap"><table class="table"><thead><tr id="table-head"></tr></thead><tbody id="table-body"></tbody></table></div><div class="manual-section" id="manual-section"><div class="section-head"><h2 id="manual-title"></h2></div><div class="table-wrap"><table class="table" id="manual-table"><thead><tr id="manual-table-head"></tr></thead><tbody id="manual-table-body"></tbody></table></div></div></section><section id="logs" role="tabpanel" hidden><div class="logs-toolbar"><div class="logs-toolbar-group"><div class="seg" id="logs-range-controls"><button type="button" data-logs-range="today"></button><button type="button" data-logs-range="7d"></button><button type="button" data-logs-range="30d"></button><button type="button" data-logs-range="all"></button><button type="button" data-logs-range="custom"></button></div><div id="logs-date-controls" class="custom-range-controls" hidden></div></div><div class="logs-toolbar-group logs-toolbar-filters"><div class="picker" id="logs-model-picker"><button id="logs-model-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="logs-model-menu" aria-expanded="false"><span id="logs-model-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="logs-model-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="picker" id="logs-cache-picker"><button id="logs-cache-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="logs-cache-menu" aria-expanded="false"><span id="logs-cache-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="logs-cache-menu" class="picker-menu" role="listbox" popover="manual"></div></div><button id="logs-reset" type="button" class="logs-reset-btn" hidden></button></div></div><div class="logs-summary-strip" id="logs-summary"></div><div class="table-wrap logs-table-wrap"><table class="table logs-table"><thead><tr id="logs-table-head"></tr></thead><tbody id="logs-table-body"></tbody></table></div><div class="logs-pagination" id="logs-pagination" hidden><span id="logs-page-info" class="muted"></span><div class="logs-page-actions"><button id="logs-first" type="button" aria-label="First page">\xAB</button><button id="logs-prev" type="button"></button><strong id="logs-page-label"></strong><button id="logs-next" type="button"></button><button id="logs-last" type="button" aria-label="Last page">\xBB</button></div></div></section><div id="manual-modal" class="modal-layer" hidden></div><div id="pricing-modal" class="modal-layer" hidden></div><div class="alert" id="alert" hidden></div><footer class="footer"><span id="coverage"></span><span id="timezone"></span></footer><div class="tip" id="tip" role="status" popover="manual" hidden></div>';
+    var PAGE_MARKUP = '<header class="top"><div><div class="eyebrow">ANTIGRAVITY DASHBOARD</div><h1 id="title"></h1><div class="sub"><span class="live-dot"></span><span id="subtitle"></span></div></div><div class="top-controls"><div class="actions"><button id="locale" type="button" aria-label="Language"><span id="locale-label" class="locale-label">\u4E2D</span></button><button id="refresh" type="button" aria-label="Refresh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 7a5 5 0 1 0-1.3 4.4M13 3v4H9"/></svg></button><button id="pricing-settings" type="button" class="pricing-trigger" aria-label="API pricing"><span>$</span></button><button id="font-settings" type="button" class="font-trigger" aria-label="Font size settings"><span>Aa</span></button><button id="close" type="button" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div><button id="add-manual" type="button" class="btn-manual" aria-label="Add manual usage"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span id="add-manual-label">\u5F55\u5165\u8FDC\u7A0B\u7528\u91CF</span></button></div></header><div class="tabs-bar"><nav class="tabs" role="tablist"><button id="overview-tab" role="tab" aria-controls="overview"></button><button id="details-tab" role="tab" aria-controls="details"></button><button id="logs-tab" role="tab" aria-controls="logs"></button></nav><span id="account-switcher-slot"></span></div><div class="totals" id="totals"></div><section id="usage-waiting" class="usage-waiting" role="status" hidden></section><section id="overview" role="tabpanel"><div class="section-head"><div><h2 id="activity-title"></h2><div class="muted" id="heat-sub"></div></div><div class="chart-controls"><div class="seg" id="heat-controls"><button data-heat="day"></button><button data-heat="week"></button></div><div class="year-picker"><button id="year" type="button" class="year-trigger" aria-label="Year" aria-haspopup="listbox" aria-controls="year-menu" aria-expanded="false"><span id="year-label"></span><svg class="year-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="year-menu" class="year-menu" role="listbox" aria-label="Year" popover="manual"></div></div></div></div><div class="heat-wrap"><div class="calendar"><div class="months" id="months"></div><div class="heat-row"><div class="weekdays" id="weekdays"></div><div class="heat" id="heat"></div></div></div></div><div class="heat-footer"><span id="heat-summary"></span><div class="scale"><span id="less"></span><i class="swatch"></i><i class="swatch" data-level="1"></i><i class="swatch" data-level="2"></i><i class="swatch" data-level="3"></i><i class="swatch" data-level="4"></i><span id="more"></span></div></div><div class="selected"><div><div class="title" id="selection-title"></div><span class="muted" id="selection-value"></span></div><button id="selection-details"></button></div><div id="overview-insights" class="overview-insights"></div></section><section id="details" role="tabpanel" hidden><div class="section-head"><div class="detail-heading-group"><div class="detail-picker-row"><div class="picker" id="dim-picker"><button id="dim-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="dim-menu" aria-expanded="false"><span id="dim-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="dim-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="picker" id="model-view-picker"><button id="model-view-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="model-view-menu" aria-expanded="false"><span id="model-view-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="model-view-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div id="cycle-controls" class="cycle-controls" hidden><div class="picker" id="cycle-group-picker"><button id="cycle-group-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="cycle-group-menu" aria-expanded="false"><span id="cycle-group-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="cycle-group-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="seg cycle-window-seg" id="cycle-window-controls"><button type="button" data-cycle-window="weekly"></button><button type="button" data-cycle-window="5h"></button></div><span id="cycle-status-note" class="project-scope-note cycle-status-note" hidden></span></div><span id="project-scope-note" class="project-scope-note" hidden></span></div><div id="detail-summary-row" class="detail-summary-row"></div></div><div class="chart-controls"><div class="range"><button id="previous" aria-label="Previous">\u2039</button><button id="range-label" type="button" class="range-picker-trigger" aria-haspopup="dialog" aria-expanded="false"></button><div id="range-picker-menu" class="range-picker-menu" role="dialog" popover="manual" hidden></div><button id="next" aria-label="Next">\u203A</button></div><div id="custom-range-controls" class="custom-range-controls" hidden></div><div class="seg" id="period-controls"><button data-period="day"></button><button data-period="week"></button><button data-period="month"></button><button data-period="cycle"></button><button data-period="custom"></button></div></div></div><div class="legend" id="legend"></div><div class="chart-wrap"><div class="chart"><div class="axis" id="axis"></div><div class="plot" id="plot"></div></div></div><div class="hourly-section" id="hourly-section"><div class="hourly-header"><button id="hourly-toggle" type="button" class="hourly-toggle" aria-expanded="true"><span id="hourly-toggle-title"></span><span id="hourly-title"></span><span id="hourly-subtitle" class="muted"></span><svg class="hourly-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="hourly-mode-seg" id="hourly-mode-controls"><button id="hourly-mode-rolling" type="button" data-hourly-mode="rolling24h"></button><button id="hourly-mode-today" type="button" data-hourly-mode="today"></button><button id="hourly-mode-combined" type="button" data-hourly-mode="combined"></button></div></div><div id="hourly-content" class="hourly-content"><div class="hourly-chart-wrap" id="hourly-chart"></div></div></div><section class="project-detail-section" id="project-detail-section" hidden></section><div class="table-wrap"><table class="table"><thead><tr id="table-head"></tr></thead><tbody id="table-body"></tbody></table></div><div class="manual-section" id="manual-section"><div class="section-head"><h2 id="manual-title"></h2></div><div class="table-wrap"><table class="table" id="manual-table"><thead><tr id="manual-table-head"></tr></thead><tbody id="manual-table-body"></tbody></table></div></div></section><section id="logs" role="tabpanel" hidden><div class="logs-toolbar"><div class="logs-toolbar-group"><div class="seg" id="logs-range-controls"><button type="button" data-logs-range="today"></button><button type="button" data-logs-range="7d"></button><button type="button" data-logs-range="30d"></button><button type="button" data-logs-range="all"></button><button type="button" data-logs-range="custom"></button></div><div id="logs-date-controls" class="custom-range-controls" hidden></div></div><div class="logs-toolbar-group logs-toolbar-filters"><div class="picker" id="logs-model-picker"><button id="logs-model-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="logs-model-menu" aria-expanded="false"><span id="logs-model-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="logs-model-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="picker" id="logs-cache-picker"><button id="logs-cache-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="logs-cache-menu" aria-expanded="false"><span id="logs-cache-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="logs-cache-menu" class="picker-menu" role="listbox" popover="manual"></div></div><button id="logs-reset" type="button" class="logs-reset-btn" hidden></button></div></div><div class="logs-summary-strip" id="logs-summary"></div><div class="table-wrap logs-table-wrap"><table class="table logs-table"><thead><tr id="logs-table-head"></tr></thead><tbody id="logs-table-body"></tbody></table></div><div class="logs-pagination" id="logs-pagination" hidden><span id="logs-page-info" class="muted"></span><div class="logs-page-actions"><button id="logs-first" type="button" aria-label="First page">\xAB</button><button id="logs-prev" type="button"></button><strong id="logs-page-label"></strong><button id="logs-next" type="button"></button><button id="logs-last" type="button" aria-label="Last page">\xBB</button></div></div></section><div id="manual-modal" class="modal-layer" hidden></div><div id="pricing-modal" class="modal-layer" hidden></div><div class="alert" id="alert" hidden></div><footer class="footer"><span id="coverage"></span><span id="timezone"></span></footer><div class="tip" id="tip" role="status" popover="manual" hidden></div>';
     var INTRO_MARKUP = '<div class="intro-heading"><span class="intro-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 2 10 2 10 0V4M3 8c0 2 10 2 10 0"/></svg></span><h2 id="usage-intro-title"></h2></div><div class="intro-copy"><p id="usage-intro-history"></p><p id="usage-intro-scope"></p><p id="usage-intro-storage"></p></div><div class="intro-bottom"><span id="usage-intro-error" role="status"></span><button id="usage-intro-done" type="button"></button></div>';
     function createDomNode(tag, className = "", content) {
       const n = document.createElement(tag);
@@ -2822,33 +2822,69 @@ module.exports = function createUsageDashboard(...args) {
       if (txt !== void 0) n.textContent = txt;
       return n;
     }
+    function resolveCurrentHourInZone(timeZone) {
+      try {
+        const raw = new Intl.DateTimeFormat("en-US", {
+          hour: "2-digit",
+          hourCycle: "h23",
+          timeZone: timeZone || "Asia/Shanghai"
+        }).format(/* @__PURE__ */ new Date());
+        const parsed = Number.parseInt(raw, 10);
+        if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 23) return parsed;
+      } catch {
+      }
+      return (/* @__PURE__ */ new Date()).getHours();
+    }
     function renderHourlySpline(ctx, dayIndex, tooltip) {
       const { $, text, state, w, compactNum } = ctx;
       const section = $("hourly-section");
       if (!section || !state.value) return;
       text("hourly-toggle-title", w("\u5C0F\u65F6\u7528\u91CF\u8D8B\u52BF", "Hourly trend"));
-      text("hourly-mode-combined", w("\u65F6\u6BB5\u5408\u96C6", "Period total"));
+      text("hourly-mode-rolling", w("\u8FD1 24h", "Last 24h"));
       text("hourly-mode-today", w("\u4ECA\u65E5", "Today"));
-      $("hourly-mode-combined")?.setAttribute("aria-pressed", String(state.hourlyMode === "combined"));
+      text("hourly-mode-combined", w("\u65F6\u6BB5\u5408\u96C6", "Period total"));
+      $("hourly-mode-rolling")?.setAttribute("aria-pressed", String(state.hourlyMode === "rolling24h"));
       $("hourly-mode-today")?.setAttribute("aria-pressed", String(state.hourlyMode === "today"));
+      $("hourly-mode-combined")?.setAttribute("aria-pressed", String(state.hourlyMode === "combined"));
       $("hourly-toggle")?.setAttribute("aria-expanded", String(state.hourlyExpanded));
       const content = $("hourly-content");
       if (content) content.hidden = !state.hourlyExpanded;
-      let hours = null;
-      if (state.hourlyMode === "today") {
-        hours = state.value.todayHours || dayIndex.dayMap.get(state.value.today)?.hours;
-        text("hourly-title", w("\u4ECA\u65E5 24 \u5C0F\u65F6\u7528\u91CF\u8D8B\u52BF", "Today's 24-Hour Trend"));
-      } else if (state.period === "cycle") {
-        hours = state.cycleData?.hours || Array(24).fill(0);
-        const rangeStr = state.cycleData?.cycle ? formatQuotaCycleRange(state.cycleData.cycle, state.cycleData.timeZone) : "";
-        text(
-          "hourly-title",
-          w("\u989D\u5EA6\u5468\u671F 24 \u5C0F\u65F6\u805A\u5408\u5206\u5E03", "Cycle 24-Hour Distribution") + (rangeStr ? ` (${rangeStr})` : "")
-        );
+      let slots;
+      let isSingleDay = false;
+      if (state.hourlyMode === "rolling24h") {
+        const todayDate = state.value.today;
+        const yesterdayDate = addDays(todayDate, -1);
+        const todayHours = state.value.todayHours || dayIndex.dayMap.get(todayDate)?.hours || Array(24).fill(0);
+        const yesterdayHours = dayIndex.dayMap.get(yesterdayDate)?.hours || Array(24).fill(0);
+        const nowHour = resolveCurrentHourInZone(state.value.timeZone);
+        slots = Array.from({ length: 24 }, (_, i) => {
+          const rawH = nowHour + 1 + i;
+          if (rawH < 24) {
+            return { hour: rawH, date: yesterdayDate, val: yesterdayHours[rawH] || 0 };
+          }
+          const h = rawH - 24;
+          return { hour: h, date: todayDate, val: todayHours[h] || 0 };
+        });
+        text("hourly-title", w("\u8FD1 24 \u5C0F\u65F6\u7528\u91CF\u8D8B\u52BF", "Last 24 Hours Trend"));
       } else {
-        const isSingleDay2 = state.selectedBar && state.selectedBar.from === state.selectedBar.to;
-        if (isSingleDay2 && state.selectedBar) {
+        let hours = null;
+        let slotDate = null;
+        if (state.hourlyMode === "today") {
+          slotDate = state.value.today;
+          hours = state.value.todayHours || dayIndex.dayMap.get(state.value.today)?.hours;
+          isSingleDay = true;
+          text("hourly-title", w("\u4ECA\u65E5 24 \u5C0F\u65F6\u7528\u91CF\u8D8B\u52BF", "Today's 24-Hour Trend"));
+        } else if (state.period === "cycle") {
+          hours = state.cycleData?.hours || Array(24).fill(0);
+          const rangeStr = state.cycleData?.cycle ? formatQuotaCycleRange(state.cycleData.cycle, state.cycleData.timeZone) : "";
+          text(
+            "hourly-title",
+            w("\u989D\u5EA6\u5468\u671F 24 \u5C0F\u65F6\u805A\u5408\u5206\u5E03", "Cycle 24-Hour Distribution") + (rangeStr ? ` (${rangeStr})` : "")
+          );
+        } else if (state.selectedBar && state.selectedBar.from === state.selectedBar.to) {
           const targetDate = state.selectedBar.from;
+          slotDate = targetDate;
+          isSingleDay = true;
           const day = dayIndex.dayMap.get(targetDate);
           hours = day?.hours || (targetDate === state.value.today ? state.value.todayHours : null);
           text(
@@ -2864,16 +2900,16 @@ module.exports = function createUsageDashboard(...args) {
             w("\u6240\u9009\u65F6\u6BB5 24 \u5C0F\u65F6\u805A\u5408\u5206\u5E03", "Period 24-Hour Distribution") + (state.currentBuckets.length ? ` (${start} \u2013 ${end})` : "")
           );
         }
+        const safeHours = Array.isArray(hours) && hours.length >= 24 ? hours : Array(24).fill(0);
+        slots = Array.from({ length: 24 }, (_, h) => ({ hour: h, date: slotDate, val: safeHours[h] || 0 }));
       }
-      if (!hours || !Array.isArray(hours) || hours.length < 24) hours = Array(24).fill(0);
-      const totalHourly = hours.reduce((n, c) => n + c, 0);
-      const isSingleDay = state.hourlyMode === "today" || state.period !== "cycle" && Boolean(state.selectedBar && state.selectedBar.from === state.selectedBar.to);
+      const totalHourly = slots.reduce((n, c) => n + c.val, 0);
       text(
         "hourly-subtitle",
-        !isSingleDay ? w(`${compactNum(totalHourly)} Token \xB7 24\u5C0F\u65F6\u5408\u96C6\u7528\u91CF`, `${compactNum(totalHourly)} tokens \xB7 24-hour aggregate`) : w(`${compactNum(totalHourly)} Token \xB7 \u6BCF\u5C0F\u65F6\u7528\u91CF`, `${compactNum(totalHourly)} tokens \xB7 hourly distribution`)
+        state.hourlyMode === "rolling24h" ? w(`${compactNum(totalHourly)} Token \xB7 \u8FD1 24 \u5C0F\u65F6\u6EDA\u52A8`, `${compactNum(totalHourly)} tokens \xB7 rolling 24h`) : isSingleDay ? w(`${compactNum(totalHourly)} Token \xB7 \u6BCF\u5C0F\u65F6\u7528\u91CF`, `${compactNum(totalHourly)} tokens \xB7 hourly distribution`) : w(`${compactNum(totalHourly)} Token \xB7 24\u5C0F\u65F6\u5408\u96C6\u7528\u91CF`, `${compactNum(totalHourly)} tokens \xB7 24-hour aggregate`)
       );
       if (!state.hourlyExpanded) return;
-      const maxVal = Math.max(1, ...hours);
+      const maxVal = Math.max(1, ...slots.map((s) => s.val));
       const padL = 40;
       const padR = 15;
       const padT = 15;
@@ -2883,11 +2919,12 @@ module.exports = function createUsageDashboard(...args) {
       const width = padL + wPlot + padR;
       const height = padT + hPlot + padB;
       const baseY = padT + hPlot;
-      const pts = hours.map((v, i) => ({
+      const pts = slots.map((s, i) => ({
         x: padL + i / 23 * wPlot,
-        y: baseY - v / maxVal * hPlot,
-        val: v,
-        hour: i
+        y: baseY - s.val / maxVal * hPlot,
+        val: s.val,
+        hour: s.hour,
+        date: s.date
       }));
       const { pathD, areaD } = compileCatmullRomSvgPathFallback(pts, baseY, 0.5, padT);
       const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, width: "100%", height, preserveAspectRatio: "none" });
@@ -2922,13 +2959,15 @@ module.exports = function createUsageDashboard(...args) {
         return c;
       });
       svg.append(focusRing);
-      for (const h of [0, 4, 8, 12, 16, 20, 23]) {
-        svg.append(svgEl("text", { x: pts[h].x.toFixed(1), y: height - 6, "text-anchor": "middle", fill: "var(--pulse-muted)", "font-size": "9" }, `${String(h).padStart(2, "0")}:00`));
+      for (const idx of [0, 4, 8, 12, 16, 20, 23]) {
+        const labelHour = pts[idx].hour;
+        svg.append(svgEl("text", { x: pts[idx].x.toFixed(1), y: height - 6, "text-anchor": "middle", fill: "var(--pulse-muted)", "font-size": "9" }, `${String(labelHour).padStart(2, "0")}:00`));
       }
-      for (const p of pts) {
+      pts.forEach((p, idx) => {
+        const hh = String(p.hour).padStart(2, "0");
         const bucket = {
-          from: `${String(p.hour).padStart(2, "0")}:00`,
-          to: `${String(p.hour).padStart(2, "0")}:59`,
+          from: p.date ? `${p.date.slice(5)} ${hh}:00` : `${hh}:00`,
+          to: `${hh}:59`,
           total: p.val,
           requests: 0,
           models: {},
@@ -2943,7 +2982,7 @@ module.exports = function createUsageDashboard(...args) {
         };
         const bar = svgEl("rect", { x: (p.x - wPlot / 46).toFixed(1), y: padT, width: (wPlot / 23).toFixed(1), height: hPlot, fill: "transparent", class: "hourly-hover", "data-h": p.hour, "data-v": p.val });
         bar.style.cursor = "pointer";
-        const circle = circles[p.hour];
+        const circle = circles[idx];
         bar.addEventListener("pointerenter", () => {
           crosshair.setAttribute("x1", p.x.toFixed(1));
           crosshair.setAttribute("x2", p.x.toFixed(1));
@@ -2963,7 +3002,7 @@ module.exports = function createUsageDashboard(...args) {
           tooltip.hide();
         });
         svg.append(bar);
-      }
+      });
       $("hourly-chart")?.replaceChildren(svg);
     }
 
@@ -3345,6 +3384,12 @@ module.exports = function createUsageDashboard(...args) {
       };
       $("custom-start")?.addEventListener("change", handleCustomChange);
       $("custom-end")?.addEventListener("change", handleCustomChange);
+      $("hourly-mode-rolling")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.hourlyMode = "rolling24h";
+        state.hourlyExpanded = true;
+        renderHourlySpline(ctx, dayIndex, tooltip);
+      });
       $("hourly-mode-combined")?.addEventListener("click", (e) => {
         e.stopPropagation();
         state.hourlyMode = "combined";
@@ -6691,7 +6736,7 @@ module.exports = function createUsageDashboard(...args) {
         activeConvId: null,
         modelViewMode: "simple",
         expandedModelGroups: /* @__PURE__ */ new Set(),
-        hourlyMode: "combined",
+        hourlyMode: "rolling24h",
         lastKey: "",
         busy: false,
         opener: null,

@@ -21,16 +21,16 @@ class UpdateWorkerTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.home = Path(self.temp.name)
-        self.target = self.home / '.gemini/config/plugins/antigravity-pulse'
+        self.target = self.home / '.gemini/config/plugins/antigravity-dashboard'
         self.target.mkdir(parents=True)
-        (self.target / 'plugin.json').write_text(json.dumps({'name': 'antigravity-pulse', 'version': '0.8.6'}))
+        (self.target / 'plugin.json').write_text(json.dumps({'name': 'antigravity-dashboard', 'version': '0.8.6'}))
 
     def archive(self, extras=(), version='0.8.7'):
         path = self.home / 'fixture.zip'
         with zipfile.ZipFile(path, 'w') as bundle:
             for name in worker.REQUIRED:
-                content = json.dumps({'name': 'antigravity-pulse', 'version': version}) if name == 'plugin.json' else 'fixture source'
-                bundle.writestr('antigrative-dashboard/' + name, content)
+                content = json.dumps({'name': 'antigravity-dashboard', 'version': version}) if name == 'plugin.json' else 'fixture source'
+                bundle.writestr('antigravity-dashboard/' + name, content)
             for name, content in extras:
                 entry = zipfile.ZipInfo(name)
                 entry.filename = name  # Preserve adversarial raw Windows names.
@@ -39,10 +39,10 @@ class UpdateWorkerTests(unittest.TestCase):
 
     def test_exact_app_package_and_checksum_are_required(self):
         release = {'tag_name': 'v0.8.7', 'assets': [
-            {'name': 'antigrative-dashboard-0.8.7.zip', 'size': 123,
-             'browser_download_url': f'https://github.com/{worker.REPO}/releases/download/v0.8.7/antigrative-dashboard-0.8.7.zip'},
-            {'name': 'antigrative-dashboard-0.8.7.zip.sha256',
-             'browser_download_url': f'https://github.com/{worker.REPO}/releases/download/v0.8.7/antigrative-dashboard-0.8.7.zip.sha256'}]}
+            {'name': 'antigravity-dashboard-0.8.7.zip', 'size': 123,
+             'browser_download_url': f'https://github.com/{worker.REPO}/releases/download/v0.8.7/antigravity-dashboard-0.8.7.zip'},
+            {'name': 'antigravity-dashboard-0.8.7.zip.sha256',
+             'browser_download_url': f'https://github.com/{worker.REPO}/releases/download/v0.8.7/antigravity-dashboard-0.8.7.zip.sha256'}]}
         self.assertTrue(worker.release_plan(release, '0.8.6')['hasUpdate'])
         with self.assertRaises(ValueError):
             worker.release_plan(release, '0.8.6', 'ide')
@@ -62,14 +62,14 @@ class UpdateWorkerTests(unittest.TestCase):
                 worker.checksum(text, 'correct.zip')
 
     def test_paths_links_and_private_data_are_rejected_before_install(self):
-        for index, name in enumerate(['antigrative-dashboard/compat/../../escape', '/absolute',
-                                     'antigrative-dashboard/compat\\evil', 'antigrative-dashboard/compat/C:evil',
-                                     'antigrative-dashboard/sidecars/panel/data/preferences.json']):
+        for index, name in enumerate(['antigravity-dashboard/compat/../../escape', '/absolute',
+                                     'antigravity-dashboard/compat\\evil', 'antigravity-dashboard/compat/C:evil',
+                                     'antigravity-dashboard/sidecars/panel/data/preferences.json']):
             with self.assertRaises(ValueError):
                 worker.stage_archive(self.archive([(name, 'bad')]), self.home / f'stage{index}', '0.8.7')
         path = self.archive()
         with zipfile.ZipFile(path, 'a') as bundle:
-            entry = zipfile.ZipInfo('antigrative-dashboard/compat/link')
+            entry = zipfile.ZipInfo('antigravity-dashboard/compat/link')
             entry.external_attr = (stat.S_IFLNK | 0o777) << 16
             bundle.writestr(entry, '../../escape')
         with self.assertRaises(ValueError):
@@ -81,7 +81,7 @@ class UpdateWorkerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             worker.stage_archive(self.archive(version='0.8.8'), self.home / 'stage-wrong', '0.8.7')
         with self.assertRaises(ValueError):
-            worker.stage_archive(self.archive([('antigrative-dashboard/compat/inline-widget.cjs', 'duplicate')]), self.home / 'stage-dupe', '0.8.7')
+            worker.stage_archive(self.archive([('antigravity-dashboard/compat/inline-widget.cjs', 'duplicate')]), self.home / 'stage-dupe', '0.8.7')
 
     def test_failed_swap_restores_every_old_file_and_preserves_private_data(self):
         (self.target / 'compat').mkdir()
@@ -223,7 +223,7 @@ except FileExistsError:sys.exit(29)
 
     def test_saved_helper_recovers_when_entry_manifest_is_missing(self):
         self.populate(); before = self.snapshot()
-        working, stage = self.prepare_stage('.antigravity-pulse-update-transaction')
+        working, stage = self.prepare_stage('.antigravity-dashboard-update-transaction')
         script = '''import importlib.util,os,sys
 from pathlib import Path
 s=importlib.util.spec_from_file_location('w',sys.argv[1]);w=importlib.util.module_from_spec(s);s.loader.exec_module(w)
@@ -244,7 +244,7 @@ with w.lifecycle_lock(Path(sys.argv[2])):w.install_staged(Path(sys.argv[3]),Path
 
     def test_corrupt_download_cannot_change_installed_files(self):
         self.populate(); before = self.snapshot(); archive=self.archive()
-        name = 'antigrative-dashboard-0.8.7.zip'; base=f'https://github.com/{worker.REPO}/releases/download/v0.8.7/'
+        name = 'antigravity-dashboard-0.8.7.zip'; base=f'https://github.com/{worker.REPO}/releases/download/v0.8.7/'
         plan={'currentVersion':'0.8.6','latestVersion':'0.8.7','host':'app','name':name,
               'url':base+name,'checksumUrl':base+name+'.sha256','size':archive.stat().st_size}
         def fetch(url,limit,destination=None):
@@ -254,10 +254,10 @@ with w.lifecycle_lock(Path(sys.argv[2])):w.install_staged(Path(sys.argv[3]),Path
         with patch.object(worker,'validate_target',side_effect=lambda target:validate(target,self.home)), patch.object(worker,'fetch',side_effect=fetch):
             with self.assertRaises(ValueError):worker.perform(plan,self.target,self.home/'updates')
         self.assertEqual(before,self.snapshot())
-        self.assertFalse((self.target.parent/'.antigravity-pulse-update-transaction').exists())
+        self.assertFalse((self.target.parent/'.antigravity-dashboard-update-transaction').exists())
 
     def test_noncanonical_duplicate_paths_and_expansion_budget(self):
-        path = self.archive([('antigrative-dashboard/compat/./inline-widget.cjs', 'duplicate')])
+        path = self.archive([('antigravity-dashboard/compat/./inline-widget.cjs', 'duplicate')])
         with self.assertRaises(ValueError):worker.stage_archive(path, self.home / 'duplicate-stage', '0.8.7')
         with patch.object(worker, 'MAX_EXPANDED', 1):
             with self.assertRaises(ValueError):worker.stage_archive(self.archive(), self.home / 'budget-stage', '0.8.7')
@@ -352,7 +352,7 @@ with w.lifecycle_lock(Path(sys.argv[2])):w.install_staged(Path(sys.argv[3]),Path
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 worker.version(invalid)
 
-        (self.target / 'plugin.json').write_text(json.dumps({'name': 'antigravity-pulse', 'version': '0.11.0-beta.2'}))
+        (self.target / 'plugin.json').write_text(json.dumps({'name': 'antigravity-dashboard', 'version': '0.11.0-beta.2'}))
         self.assertEqual(worker.validate_target(self.target, self.home), '0.11.0-beta.2')
 
         older_release = {'tag_name': 'v0.10.1', 'assets': []}
@@ -361,10 +361,10 @@ with w.lifecycle_lock(Path(sys.argv[2])):w.install_staged(Path(sys.argv[3]),Path
         stable_release = {
             'tag_name': 'v0.11.0',
             'assets': [
-                {'name': 'antigrative-dashboard-0.11.0.zip', 'size': 123,
-                 'browser_download_url': f'https://github.com/{worker.REPO}/releases/download/v0.11.0/antigrative-dashboard-0.11.0.zip'},
-                {'name': 'antigrative-dashboard-0.11.0.zip.sha256',
-                 'browser_download_url': f'https://github.com/{worker.REPO}/releases/download/v0.11.0/antigrative-dashboard-0.11.0.zip.sha256'},
+                {'name': 'antigravity-dashboard-0.11.0.zip', 'size': 123,
+                 'browser_download_url': f'https://github.com/{worker.REPO}/releases/download/v0.11.0/antigravity-dashboard-0.11.0.zip'},
+                {'name': 'antigravity-dashboard-0.11.0.zip.sha256',
+                 'browser_download_url': f'https://github.com/{worker.REPO}/releases/download/v0.11.0/antigravity-dashboard-0.11.0.zip.sha256'},
             ],
         }
         self.assertTrue(worker.release_plan(stable_release, '0.11.0-beta.2')['hasUpdate'])

@@ -1,4 +1,4 @@
-"""Dependency-free Antigrative Dashboard installer, switch, uninstaller and packager."""
+"""Dependency-free Antigravity Dashboard installer, switch, uninstaller and packager."""
 import argparse
 import hashlib
 import importlib.util
@@ -18,7 +18,7 @@ _path_spec.loader.exec_module(_paths_module)
 _paths = _paths_module.platform_paths()
 HOME = _paths['home']
 LOCAL = _paths['local']
-PLUGIN = HOME / '.gemini' / 'config' / 'plugins' / 'antigravity-pulse'
+PLUGIN = HOME / '.gemini' / 'config' / 'plugins' / 'antigravity-dashboard'
 CONFIG = HOME / '.gemini' / 'config' / 'config.json'
 SETTINGS = _paths['settings']
 APP = _paths['app']
@@ -43,7 +43,7 @@ def lifecycle_operation(function):
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         with module.lifecycle_lock(PLUGIN):
-            transaction = PLUGIN.parent / '.antigravity-pulse-update-transaction'
+            transaction = PLUGIN.parent / '.antigravity-dashboard-update-transaction'
             if (transaction / 'journal.json').exists():
                 raise RuntimeError('An interrupted update requires recovery. Run the saved recover.py helper before installing or uninstalling.')
             return function(*args, **kwargs)
@@ -70,9 +70,9 @@ def atomic_json(file, value):
 
 def vertex_paths():
     v_home = HOME / '.antigravity-vertex' / 'home'
-    v_plugin = v_home / '.gemini' / 'config' / 'plugins' / 'antigravity-pulse'
+    v_plugin = v_home / '.gemini' / 'config' / 'plugins' / 'antigravity-dashboard'
     v_config = v_home / '.gemini' / 'config' / 'config.json'
-    v_data = v_home / '.gemini' / 'antigravity' / 'sidecar_data' / 'antigravity-pulse' / 'panel' / 'data'
+    v_data = v_home / '.gemini' / 'antigravity' / 'sidecar_data' / 'antigravity-dashboard' / 'panel' / 'data'
     return {
         'home': v_home,
         'plugin': v_plugin,
@@ -103,8 +103,8 @@ def own_plugin(plugin_dir=None, home_dir=None):
         or (plugin.exists() and plugin.resolve().parent != plugins_root.resolve())
     ):
         raise RuntimeError('Plugin destination must be a regular directory inside the customization root.')
-    if plugin.exists() and json_read(plugin / 'plugin.json').get('name') != 'antigravity-pulse':
-        raise RuntimeError('Destination is not an Antigrative Dashboard installation; refusing to overwrite it.')
+    if plugin.exists() and json_read(plugin / 'plugin.json').get('name') != 'antigravity-dashboard':
+        raise RuntimeError('Destination is not an Antigravity Dashboard installation; refusing to overwrite it.')
 
 def guard_duplicate_plugins(plugin_dir, config_file):
     parent = plugin_dir.parent
@@ -118,7 +118,7 @@ def guard_duplicate_plugins(plugin_dir, config_file):
             meta = json_read(child / 'plugin.json', {})
         except Exception:
             continue
-        if isinstance(meta, dict) and meta.get('name') == 'antigravity-pulse':
+        if isinstance(meta, dict) and meta.get('name') == 'antigravity-dashboard':
             duplicates.append(child)
     if not duplicates:
         return
@@ -133,7 +133,7 @@ def guard_duplicate_plugins(plugin_dir, config_file):
             if changed:
                 atomic_json(config_file, conf)
     for dup in duplicates:
-        print(f'WARNING: Duplicate antigravity-pulse folder found in plugins directory (move backups out of {parent} to avoid sidecar hijacking): {dup}', file=sys.stderr)
+        print(f'WARNING: Duplicate antigravity-dashboard folder found in plugins directory (move backups out of {parent} to avoid sidecar hijacking): {dup}', file=sys.stderr)
 
 def adapter():
     spec = importlib.util.spec_from_file_location('pulse_adapter', SOURCE / 'compat' / 'patch-loader.py')
@@ -163,9 +163,9 @@ def _validate_instance(instance):
 def _update_instance_enabled(enabled, plugin_dir, home_dir, config_file, settings_file, settings_dir=None):
     own_plugin(plugin_dir, home_dir)
     if not (plugin_dir / 'plugin.json').exists():
-        raise RuntimeError('Install Antigrative Dashboard before changing its state.')
+        raise RuntimeError('Install Antigravity Dashboard before changing its state.')
     config = json_read(config_file)
-    entry = config.setdefault('plugins', {}).setdefault('antigravity-pulse', {})
+    entry = config.setdefault('plugins', {}).setdefault('antigravity-dashboard', {})
     entry['enabled'] = bool(enabled)
     atomic_json(config_file, config)
     if settings_dir is None or settings_dir.exists() or settings_file.exists():
@@ -184,7 +184,7 @@ def _remove_plugin_dir(plugin_dir, home_dir):
         or _is_reparse_or_symlink(expected_parent)
         or _is_reparse_or_symlink(plugin_dir)
         or resolved.parent != expected_parent.resolve()
-        or resolved.name != 'antigravity-pulse'
+        or resolved.name != 'antigravity-dashboard'
     ):
         raise RuntimeError('Plugin target is outside the expected directory; refusing to delete it.')
     shutil.rmtree(resolved)
@@ -197,7 +197,7 @@ def set_enabled(enabled, instance='all'):
         vp = vertex_paths()
         if (vp['plugin'] / 'plugin.json').exists() or instance == 'vertex':
             _update_instance_enabled(enabled, vp['plugin'], vp['home'], vp['config'], vp['settings'], vp['data'])
-    print('Antigrative Dashboard enabled.' if enabled else 'Antigrative Dashboard disabled; the toolbar hides on its next poll.')
+    print('Antigravity Dashboard enabled.' if enabled else 'Antigravity Dashboard disabled; the toolbar hides on its next poll.')
 
 def remove_verified_legacy_adapter():
     if not APP.is_file():
@@ -280,7 +280,7 @@ def install(panel_only=False, legacy_loader=False, instance='all'):
     if install_vertex:
         if vp['config'].parent.exists():
             v_conf = json_read(vp['config'])
-            v_entry = v_conf.setdefault('plugins', {}).setdefault('antigravity-pulse', {})
+            v_entry = v_conf.setdefault('plugins', {}).setdefault('antigravity-dashboard', {})
             v_entry['enabled'] = True
             atomic_json(vp['config'], v_conf)
             guard_duplicate_plugins(vp['plugin'], vp['config'])
@@ -326,14 +326,14 @@ def uninstall(instance='all'):
             _remove_plugin_dir(vp['plugin'], vp['home'])
         elif vp['settings'].exists():
             atomic_json(vp['settings'], {'enabled': False})
-    print('Antigrative Dashboard removed. Backups and diagnostic logs are retained for recovery.')
+    print('Antigravity Dashboard removed. Backups and diagnostic logs are retained for recovery.')
     print('Fully quit and reopen Antigravity to unload the UI adapter.')
 
 def status(instance='all'):
     _validate_instance(instance)
     pro_installed = (PLUGIN / 'plugin.json').is_file()
-    pro_enabled = pro_installed and json_read(CONFIG).get('plugins', {}).get('antigravity-pulse', {}).get('enabled', True)
-    pro_health_file = HOME / '.gemini' / 'antigravity' / 'sidecar_data' / 'antigravity-pulse' / 'panel' / 'data' / 'integration-state.json'
+    pro_enabled = pro_installed and json_read(CONFIG).get('plugins', {}).get('antigravity-dashboard', {}).get('enabled', True)
+    pro_health_file = HOME / '.gemini' / 'antigravity' / 'sidecar_data' / 'antigravity-dashboard' / 'panel' / 'data' / 'integration-state.json'
     pro_payload = {
         'installed': pro_installed,
         'enabled': bool(pro_enabled),
@@ -344,7 +344,7 @@ def status(instance='all'):
     }
     vp = vertex_paths()
     v_installed = (vp['plugin'] / 'plugin.json').is_file()
-    v_enabled = v_installed and json_read(vp['config']).get('plugins', {}).get('antigravity-pulse', {}).get('enabled', True)
+    v_enabled = v_installed and json_read(vp['config']).get('plugins', {}).get('antigravity-dashboard', {}).get('enabled', True)
     v_payload = {
         'installed': v_installed,
         'enabled': bool(v_enabled),
@@ -357,7 +357,7 @@ def status(instance='all'):
     return payload
 
 def _write_zip_entry(bundle, file, arc_rel):
-    arcname = (Path('antigrative-dashboard') / arc_rel).as_posix()
+    arcname = (Path('antigravity-dashboard') / arc_rel).as_posix()
     rel_posix = arc_rel.as_posix()
     if rel_posix.endswith('.sh') or (rel_posix in RELEASE_NATIVE_ALLOWED and rel_posix.startswith('cli/bin/') and not rel_posix.endswith('.exe')):
         info = zipfile.ZipInfo.from_file(file, arcname)
@@ -377,7 +377,7 @@ def package(output=None, require_native=None):
         if missing_native:
             raise RuntimeError('Missing required native release binaries: ' + ', '.join(missing_native))
     version = json_read(SOURCE / 'plugin.json')['version']
-    output = Path(output) if output else SOURCE / 'dist' / f'antigrative-dashboard-{version}.zip'
+    output = Path(output) if output else SOURCE / 'dist' / f'antigravity-dashboard-{version}.zip'
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as bundle:
         for name in DIST_FILES:
@@ -404,7 +404,7 @@ def package(output=None, require_native=None):
 
 def main():
     global APP
-    parser = argparse.ArgumentParser(description='Antigrative Dashboard lifecycle manager')
+    parser = argparse.ArgumentParser(description='Antigravity Dashboard lifecycle manager')
     sub = parser.add_subparsers(dest='action', required=True)
     p = sub.add_parser('install'); group = p.add_mutually_exclusive_group()
     group.add_argument('--panel-only', action='store_true')
@@ -437,7 +437,7 @@ def main():
         elif args.action == 'status': status(args.instance)
         elif args.action == 'package': package(args.output, True if args.require_native else None)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
-        print(f'Antigrative Dashboard: {error}', file=sys.stderr)
+        print(f'Antigravity Dashboard: {error}', file=sys.stderr)
         return 1
     return 0
 

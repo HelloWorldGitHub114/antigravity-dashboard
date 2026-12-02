@@ -32,8 +32,8 @@ The window uses a top-layer popover with dialog semantics, a backdrop, and expli
 
 The `usage-v1` directory is separate from `history-v1` (latest conversation statistics) and `timeline-v1` (opt-in structural call timeline). It stores request time, model, Token counters, and hashed request/conversation/account identifiers. Prompts, replies, and credentials are never stored. Personal account display labels can be configured locally in gitignored `.data/usage-accounts.local.json` and are never embedded in source code or release packages.
 
-- **Desktop path:** `~/.gemini/antigravity/sidecar_data/antigravity-pulse/panel/data/usage-v1/`
-- **IDE path:** `User/globalStorage/shzbz.antigrative-dashboard-ide/usage-v1/` under the IDE profile (see `ide/README.md` if migrating from `you-should-know-me.antigrative-dashboard-ide`).
+- **Desktop path:** `~/.gemini/antigravity/sidecar_data/antigravity-dashboard/panel/data/usage-v1/`
+- **IDE path:** `User/globalStorage/HelloWorldGitHub114.antigravity-dashboard-ide/usage-v1/` under the IDE profile (see `ide/README.md` if migrating from `you-should-know-me.antigrative-dashboard-ide`).
 
 ## Verification
 

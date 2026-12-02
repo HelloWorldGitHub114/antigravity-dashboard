@@ -160,7 +160,7 @@ class CliLifecycleTests(unittest.TestCase):
 
     def test_active_lifecycle_lock_blocks_overlapping_install(self):
         self.base.mkdir(parents=True)
-        (self.base / '.antigrative-dashboard.lock').write_text('fixture')
+        (self.base / '.antigravity-dashboard.lock').write_text('fixture')
         with self.assertRaises(RuntimeError): cli.install(ROOT, self.home)
         self.assertFalse(self.settings.exists())
 

@@ -19,7 +19,7 @@
   </defs>
   <rect x="0.5" y="0.5" width="1199" height="439" rx="18" fill="#17191d" stroke="#2d323b"/>
   <rect x="0.5" y="0.5" width="1199" height="439" rx="18" fill="url(#heroGlow)"/>
-  <text x="52" y="54" fill="#9fb9ee" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="600" letter-spacing="1.5">ANTIGRATIVE DASHBOARD · ENHANCED FORK</text>
+  <text x="52" y="54" fill="#9fb9ee" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="600" letter-spacing="1.5">ANTIGRAVITY DASHBOARD · ENHANCED FORK</text>
   <text x="52" y="108" fill="#f0f3f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="33" font-weight="650" letter-spacing="-0.6">Every request, quota cycle, and cost — right beside your input.</text>
   <text x="52" y="146" fill="#a6b1c2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="15.5">Weighted TPS, latest-turn cache hits, 4-part context breakdown, linear quota forecasts, and per-request logs.</text>
   <rect x="52" y="180" width="1096" height="148" rx="16" fill="#20242a" stroke="#363b44" stroke-width="1.2"/>

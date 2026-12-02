@@ -25,7 +25,7 @@ let activeStop: (() => void) | null = null;
  * Activates the Antigravity IDE dashboard collector extension.
  */
 export function activate(context: vscode.ExtensionContext): void {
-  output = vscode.window.createOutputChannel('Antigrative Dashboard IDE');
+  output = vscode.window.createOutputChannel('Antigravity Dashboard IDE');
   if (!supportedIde(vscode.env)) {
     output.appendLine('This adapter supports the standalone Antigravity IDE only.');
     context.subscriptions.push(output);
@@ -50,7 +50,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   function start(): void {
     stop();
-    if (!vscode.workspace.getConfiguration('antigrativeDashboard.ide').get('enabled', true)) return;
+    if (!vscode.workspace.getConfiguration('antigravityDashboard.ide').get('enabled', true)) return;
     if (!existsSync(join(profile, 'DevToolsActivePort'))) {
       output?.appendLine(
         'Renderer connection unavailable. Fully quit the IDE, then start with --remote-debugging-port=0 --remote-debugging-address=127.0.0.1. See the extension README.',
@@ -89,7 +89,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     output,
     { dispose: stop },
-    vscode.commands.registerCommand('antigrativeDashboard.ide.openHealth', () => {
+    vscode.commands.registerCommand('antigravityDashboard.ide.openHealth', () => {
       let status = 'Waiting for a fresh IDE renderer connection';
       try {
         const value = JSON.parse(
@@ -106,7 +106,7 @@ export function activate(context: vscode.ExtensionContext): void {
       output?.show(true);
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration('antigrativeDashboard.ide.enabled')) start();
+      if (e.affectsConfiguration('antigravityDashboard.ide.enabled')) start();
     }),
   );
 

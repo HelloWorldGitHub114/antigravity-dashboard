@@ -487,7 +487,7 @@ module.exports = function installAgPulseIpc(...args) {
           };
           const [settings, config] = await Promise.all([readJson(settingsFile), readJson(configFile)]);
           const plugins = config?.plugins;
-          const disabled = settings?.enabled === false || plugins?.["antigravity-pulse"]?.enabled === false;
+          const disabled = settings?.enabled === false || plugins?.["antigravity-dashboard"]?.enabled === false;
           disabledCache = { value: disabled, at: Date.now(), pending: null };
           return disabled;
         })().finally(() => {
@@ -559,7 +559,7 @@ module.exports = function installAgPulseIpc(...args) {
               ".gemini",
               "config",
               "plugins",
-              "antigravity-pulse",
+              "antigravity-dashboard",
               "sidecars",
               "panel",
               "usage.mjs"
@@ -657,7 +657,7 @@ module.exports = function installAgPulseIpc(...args) {
         ".gemini",
         "antigravity",
         "sidecar_data",
-        "antigravity-pulse",
+        "antigravity-dashboard",
         "panel",
         "logs"
       );
@@ -698,7 +698,7 @@ module.exports = function installAgPulseIpc(...args) {
                 ".gemini",
                 "config",
                 "plugins",
-                "antigravity-pulse",
+                "antigravity-dashboard",
                 "compat",
                 "preferences.mjs"
               );
@@ -751,21 +751,21 @@ module.exports = function installAgPulseIpc(...args) {
             return offline("\u4EC5\u5141\u8BB8 Antigravity \u672C\u5730\u754C\u9762");
           }
           if (await isDisabled2()) {
-            return { ...offline("Antigrative Dashboard \u5DF2\u505C\u7528"), enabled: false };
+            return { ...offline("Antigravity Dashboard \u5DF2\u505C\u7528"), enabled: false };
           }
           const input = rawInput ?? {};
           if (input.conversationId && !GUID_RE.test(input.conversationId)) {
             return offline("\u4F1A\u8BDD\u6807\u8BC6\u65E0\u6548");
           }
           let endpoint = [...authorities].find(
-            ([key]) => key.startsWith("antigravity-pulse--panel-")
+            ([key]) => key.startsWith("antigravity-dashboard--panel-")
           )?.[1];
           let usedFallback = false;
           if (!endpoint) {
             endpoint = await getFallbackEndpoint() ?? void 0;
             usedFallback = Boolean(endpoint);
           }
-          if (!endpoint) return offline("\u7B49\u5F85 Antigrative Dashboard \u540E\u53F0\u542F\u52A8");
+          if (!endpoint) return offline("\u7B49\u5F85 Antigravity Dashboard \u540E\u53F0\u542F\u52A8");
           const url = new URL(endpoint);
           if (!LOOPBACK_HOSTS.has(url.hostname) || url.protocol !== "http:") {
             return offline("\u63A7\u4EF6\u63A5\u53E3\u5730\u5740\u65E0\u6548");
@@ -810,7 +810,7 @@ module.exports = function installAgPulseIpc(...args) {
                 });
               }
             );
-            req.on("error", () => finish(offline("\u7B49\u5F85 Antigrative Dashboard \u91CD\u65B0\u8FDE\u63A5"), true));
+            req.on("error", () => finish(offline("\u7B49\u5F85 Antigravity Dashboard \u91CD\u65B0\u8FDE\u63A5"), true));
             req.setTimeout(15e3, () => req.destroy(new Error("Metrics timeout")));
           });
         }

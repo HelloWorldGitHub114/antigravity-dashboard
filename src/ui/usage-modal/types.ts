@@ -20,7 +20,7 @@ export type UsageHeatMode = 'day' | 'week';
 export type UsagePeriod = 'day' | 'week' | 'month' | 'cycle' | 'custom';
 export type UsageDimension = 'model' | 'user' | 'project';
 export type ModelViewMode = 'simple' | 'detailed';
-export type HourlyMode = 'combined' | 'today';
+export type HourlyMode = 'rolling24h' | 'today' | 'combined';
 export type UsageLogsRange = 'today' | '7d' | '30d' | 'all' | 'custom';
 
 export interface UsageDashboardLanguage {

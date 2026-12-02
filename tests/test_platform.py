@@ -27,7 +27,7 @@ class PlatformTests(unittest.TestCase):
             for platform in ['linux','darwin','win32']:
                 with self.subTest(platform=platform):
                     p=paths.platform_paths(platform,home,{'PATH':'','AG_PULSE_APP_ASAR':str(home/'host/app.asar')})
-                    plugin=home/'.gemini/config/plugins/antigravity-pulse'
+                    plugin=home/'.gemini/config/plugins/antigravity-dashboard'
                     with patch.multiple(manager,HOME=home,LOCAL=p['local'],APP=p['app'],SETTINGS=p['settings'],BACKUPS=p['backups'],PLUGIN=plugin,CONFIG=home/'.gemini/config/config.json'):
                         p['app'].parent.mkdir(parents=True,exist_ok=True);p['app'].write_bytes(b'original-app')
                         manager.install();manager.set_enabled(False);manager.set_enabled(True);manager.uninstall()

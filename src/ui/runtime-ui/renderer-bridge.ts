@@ -63,7 +63,7 @@ function rendererBridge(binding: string): void {
   let sequence = 0;
   const empty = () => ({
     connection: 'offline',
-    error: '等待 Antigrative Dashboard 重新连接',
+    error: '等待 Antigravity Dashboard 重新连接',
     speed: null,
     groups: [],
     enabled: false,
@@ -102,7 +102,7 @@ function rendererBridge(binding: string): void {
         clearTimeout(item.timer);
         item.resolve({
           connection: 'offline',
-          error: '等待 Antigrative Dashboard 重新连接',
+          error: '等待 Antigravity Dashboard 重新连接',
           speed: null,
           groups: [],
         });

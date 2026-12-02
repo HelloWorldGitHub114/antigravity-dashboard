@@ -259,7 +259,7 @@ test('compat/ipc-host.cjs CJS factory executes safely without import.meta.url or
     '.gemini',
     'antigravity',
     'sidecar_data',
-    'antigravity-pulse',
+    'antigravity-dashboard',
     'panel',
     'logs',
     'widget.log',

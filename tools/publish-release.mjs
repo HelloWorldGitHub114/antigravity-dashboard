@@ -7,9 +7,9 @@ import { basename as basename3, dirname as dirname4 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/platform/manifest.ts
-var UPDATE_REPO = "ShZbz/antigravity-dashboard";
-var IDE_PUBLISHER = "shzbz";
-var IDE_PACKAGE_NAME = "antigrative-dashboard-ide";
+var UPDATE_REPO = "HelloWorldGitHub114/antigravity-dashboard";
+var IDE_PUBLISHER = "HelloWorldGitHub114";
+var IDE_PACKAGE_NAME = "antigravity-dashboard-ide";
 var IDE_EXTENSION_ID = `${IDE_PUBLISHER}.${IDE_PACKAGE_NAME}`;
 var PRIVATE_RUNTIME_DIRS = [
   "data",
@@ -337,8 +337,8 @@ function verifyReleaseAssets(rootDir, tag, options) {
   if (tag !== `v${version}`) {
     throw new Error(`Tag ${tag} does not match manifest version ${version}.`);
   }
-  const zipPath = join2(root, "dist", `antigrative-dashboard-${version}.zip`);
-  const zipChecksum = join2(root, "dist", `antigrative-dashboard-${version}.zip.sha256`);
+  const zipPath = join2(root, "dist", `antigravity-dashboard-${version}.zip`);
+  const zipChecksum = join2(root, "dist", `antigravity-dashboard-${version}.zip.sha256`);
   const vsixPath = join2(root, "dist", `${String(ideMeta.name ?? IDE_PACKAGE_NAME)}-${version}.vsix`);
   const vsixChecksum = join2(root, "dist", `${String(ideMeta.name ?? IDE_PACKAGE_NAME)}-${version}.vsix.sha256`);
   const notesPath = join2(root, "GITHUB_RELEASE.md");
@@ -350,7 +350,7 @@ function verifyReleaseAssets(rootDir, tag, options) {
   verifyChecksumFile(zipPath, zipChecksum, "Package");
   verifyChecksumFile(vsixPath, vsixChecksum, "IDE package");
   const zipEntries = readZipArchive(readFileSync3(zipPath));
-  const prefix = "antigrative-dashboard/";
+  const prefix = "antigravity-dashboard/";
   const zippedManifestRaw = zipEntries.get(`${prefix}plugin.json`)?.readText("utf8");
   if (!zippedManifestRaw || JSON.parse(zippedManifestRaw).version !== version) {
     throw new Error("Packaged version differs");
@@ -438,7 +438,7 @@ async function publishRelease(client, tag, commit, notes, assets, repo = UPDATE_
   const draftPayload = {
     tag_name: tag,
     target_commitish: commit,
-    name: `Antigrative Dashboard ${tag}`,
+    name: `Antigravity Dashboard ${tag}`,
     body: notes,
     draft: true,
     prerelease: false

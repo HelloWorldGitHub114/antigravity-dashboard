@@ -43,7 +43,7 @@ export function registerUsageIpcHandlers({
           '.gemini',
           'config',
           'plugins',
-          'antigravity-pulse',
+          'antigravity-dashboard',
           'sidecars',
           'panel',
           'usage.mjs',

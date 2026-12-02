@@ -252,7 +252,7 @@ function rendererBridge(binding) {
   let sequence = 0;
   const empty = () => ({
     connection: "offline",
-    error: "\u7B49\u5F85 Antigrative Dashboard \u91CD\u65B0\u8FDE\u63A5",
+    error: "\u7B49\u5F85 Antigravity Dashboard \u91CD\u65B0\u8FDE\u63A5",
     speed: null,
     groups: [],
     enabled: false
@@ -290,7 +290,7 @@ function rendererBridge(binding) {
         clearTimeout(item.timer);
         item.resolve({
           connection: "offline",
-          error: "\u7B49\u5F85 Antigrative Dashboard \u91CD\u65B0\u8FDE\u63A5",
+          error: "\u7B49\u5F85 Antigravity Dashboard \u91CD\u65B0\u8FDE\u63A5",
           speed: null,
           groups: []
         });
@@ -513,7 +513,7 @@ async function dispatchBindingCall(host, connection, input) {
     if (await host.enabled()) {
       result = host.snapshot ? await host.snapshot(validatedInput(input.input)) : {};
     } else {
-      result = { ...offlineSnapshot("Antigrative Dashboard \u5DF2\u505C\u7528"), enabled: false };
+      result = { ...offlineSnapshot("Antigravity Dashboard \u5DF2\u505C\u7528"), enabled: false };
     }
   } else if (input.type === "update" && host.updater) {
     if (!await host.enabled()) throw Error("Plugin disabled");
@@ -742,7 +742,7 @@ function formatBindingError(type, error) {
   if (USAGE_OPERATIONS.has(type)) {
     return { error: message || "Operation failed" };
   }
-  return offlineSnapshot("\u7B49\u5F85 Antigrative Dashboard \u91CD\u65B0\u8FDE\u63A5");
+  return offlineSnapshot("\u7B49\u5F85 Antigravity Dashboard \u91CD\u65B0\u8FDE\u63A5");
 }
 
 // src/ui/runtime-ui/event-handler.ts

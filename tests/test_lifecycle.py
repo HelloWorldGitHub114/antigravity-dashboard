@@ -19,7 +19,7 @@ class LifecycleTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.home = Path(self.temp.name)
         self.local = self.home / 'AppData' / 'Local'
-        self.plugin = self.home / '.gemini' / 'config' / 'plugins' / 'antigravity-pulse'
+        self.plugin = self.home / '.gemini' / 'config' / 'plugins' / 'antigravity-dashboard'
         self.config = self.home / '.gemini' / 'config' / 'config.json'
         self.settings = self.local / 'AntigravityPulse' / 'settings.json'
         self.app = self.local / 'Programs' / 'antigravity' / 'resources' / 'app.asar'
@@ -50,7 +50,7 @@ class LifecycleTests(unittest.TestCase):
         with locks.lifecycle_lock(self.plugin):
             with self.assertRaises(FileExistsError):manager.install(panel_only=True)
             with self.assertRaises(FileExistsError):manager.uninstall()
-        journal=self.plugin.parent/'.antigravity-pulse-update-transaction/journal.json'
+        journal=self.plugin.parent/'.antigravity-dashboard-update-transaction/journal.json'
         journal.parent.mkdir();journal.write_text('{}')
         with self.assertRaisesRegex(RuntimeError,'recovery'):manager.install(panel_only=True)
         with self.assertRaisesRegex(RuntimeError,'recovery'):manager.uninstall()
@@ -64,7 +64,7 @@ class LifecycleTests(unittest.TestCase):
 
     def test_uninstall_restores_only_the_exact_verified_archive(self):
         self.plugin.mkdir(parents=True)
-        manager.atomic_json(self.plugin / 'plugin.json', {'name': 'antigravity-pulse'})
+        manager.atomic_json(self.plugin / 'plugin.json', {'name': 'antigravity-dashboard'})
         self.app.parent.mkdir(parents=True)
         self.app.write_bytes(b'patched-fixture')
         backup = self.backups / 'test-backup'
@@ -78,7 +78,7 @@ class LifecycleTests(unittest.TestCase):
 
     def test_unknown_app_changes_block_uninstall_before_deleting_plugin(self):
         self.plugin.mkdir(parents=True)
-        manager.atomic_json(self.plugin / 'plugin.json', {'name': 'antigravity-pulse'})
+        manager.atomic_json(self.plugin / 'plugin.json', {'name': 'antigravity-dashboard'})
         self.app.parent.mkdir(parents=True)
         changed = b'changed-by-another-application // AG_PULSE_INLINE_V1'
         self.app.write_bytes(changed)
@@ -115,8 +115,8 @@ class LifecycleTests(unittest.TestCase):
         manager.package(output)
         with zipfile.ZipFile(output) as bundle:
             names = bundle.namelist()
-            self.assertIn('antigrative-dashboard/manage.py', names)
-            self.assertIn('antigrative-dashboard/LICENSE', names)
+            self.assertIn('antigravity-dashboard/manage.py', names)
+            self.assertIn('antigravity-dashboard/LICENSE', names)
             self.assertFalse(any(name.endswith(('.log', '.asar', '.pyc')) for name in names))
             self.assertFalse(any('/.git/' in name or '/__pycache__/' in name for name in names))
         self.assertTrue(output.with_suffix('.zip.sha256').exists())
@@ -133,7 +133,7 @@ class LifecycleTests(unittest.TestCase):
         with patch.multiple(manager, SOURCE=source, DIST_FILES=('plugin.json', 'sidecars')):
             manager.package(output)
         with zipfile.ZipFile(output) as bundle:
-            self.assertEqual(set(bundle.namelist()), {'antigrative-dashboard/plugin.json', 'antigrative-dashboard/sidecars/panel/main.mjs'})
+            self.assertEqual(set(bundle.namelist()), {'antigravity-dashboard/plugin.json', 'antigravity-dashboard/sidecars/panel/main.mjs'})
 
     def test_symmetric_pro_and_vertex_lifecycle(self):
         vp = manager.vertex_paths()
@@ -144,8 +144,8 @@ class LifecycleTests(unittest.TestCase):
         manager.install(panel_only=True)
         self.assertTrue((self.plugin / 'sidecars' / 'panel' / 'main.mjs').is_file())
         self.assertTrue((vp['plugin'] / 'sidecars' / 'panel' / 'main.mjs').is_file())
-        self.assertTrue(manager.json_read(self.config)['plugins']['antigravity-pulse']['enabled'])
-        self.assertTrue(manager.json_read(vp['config'])['plugins']['antigravity-pulse']['enabled'])
+        self.assertTrue(manager.json_read(self.config)['plugins']['antigravity-dashboard']['enabled'])
+        self.assertTrue(manager.json_read(vp['config'])['plugins']['antigravity-dashboard']['enabled'])
         self.assertTrue(manager.json_read(vp['settings'])['enabled'])
 
         both_on = manager.status()
@@ -157,16 +157,16 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(both_on['vertex']['integrationMode'], 'runtime')
 
         manager.set_enabled(False)
-        self.assertFalse(manager.json_read(self.config)['plugins']['antigravity-pulse']['enabled'])
+        self.assertFalse(manager.json_read(self.config)['plugins']['antigravity-dashboard']['enabled'])
         self.assertFalse(manager.json_read(self.settings)['enabled'])
-        self.assertFalse(manager.json_read(vp['config'])['plugins']['antigravity-pulse']['enabled'])
+        self.assertFalse(manager.json_read(vp['config'])['plugins']['antigravity-dashboard']['enabled'])
         self.assertFalse(manager.json_read(vp['settings'])['enabled'])
         self.assertFalse(manager.status()['vertex']['enabled'])
 
         manager.set_enabled(True)
-        self.assertTrue(manager.json_read(self.config)['plugins']['antigravity-pulse']['enabled'])
+        self.assertTrue(manager.json_read(self.config)['plugins']['antigravity-dashboard']['enabled'])
         self.assertTrue(manager.json_read(self.settings)['enabled'])
-        self.assertTrue(manager.json_read(vp['config'])['plugins']['antigravity-pulse']['enabled'])
+        self.assertTrue(manager.json_read(vp['config'])['plugins']['antigravity-dashboard']['enabled'])
         self.assertTrue(manager.json_read(vp['settings'])['enabled'])
         vertex_only_status = manager.status(instance='vertex')
         self.assertTrue(vertex_only_status['installed'])
@@ -179,7 +179,7 @@ class LifecycleTests(unittest.TestCase):
         self.assertFalse(vp['plugin'].exists())
         self.assertFalse(manager.json_read(self.settings)['enabled'])
         self.assertFalse(manager.json_read(vp['settings'])['enabled'])
-        self.assertFalse(manager.json_read(vp['config'])['plugins']['antigravity-pulse']['enabled'])
+        self.assertFalse(manager.json_read(vp['config'])['plugins']['antigravity-dashboard']['enabled'])
         self.assertEqual(manager.json_read(vp['config'])['other'], {'keep': 2})
         self.assertTrue(manager.json_read(vp['config'])['plugins']['other-vertex']['enabled'])
 
@@ -189,7 +189,7 @@ class LifecycleTests(unittest.TestCase):
             (source / sub).mkdir(parents=True)
         (source / 'compat' / 'update-lock.py').write_text((ROOT / 'compat' / 'update-lock.py').read_text(encoding='utf-8'), encoding='utf-8')
         (source / 'sidecars' / 'panel' / 'main.mjs').write_text('// panel')
-        manager.atomic_json(source / 'plugin.json', {'name': 'antigravity-pulse', 'version': '0.10.1'})
+        manager.atomic_json(source / 'plugin.json', {'name': 'antigravity-dashboard', 'version': '0.10.1'})
         manager.atomic_json(source / '.data' / 'usage-accounts.local.json', {'hash1': {'email': 'a@example.test', 'primary': True}})
 
         vp = manager.vertex_paths()
@@ -200,8 +200,8 @@ class LifecycleTests(unittest.TestCase):
             self.assertEqual(manager.json_read(vp['plugin'] / '.data' / 'usage-accounts.local.json')['hash1']['email'], 'a@example.test')
 
         manager.set_enabled(False, instance='vertex')
-        self.assertTrue(manager.json_read(self.config)['plugins']['antigravity-pulse']['enabled'])
-        self.assertFalse(manager.json_read(vp['config'])['plugins']['antigravity-pulse']['enabled'])
+        self.assertTrue(manager.json_read(self.config)['plugins']['antigravity-dashboard']['enabled'])
+        self.assertFalse(manager.json_read(vp['config'])['plugins']['antigravity-dashboard']['enabled'])
 
         manager.uninstall(instance='vertex')
         self.assertTrue(self.plugin.exists())

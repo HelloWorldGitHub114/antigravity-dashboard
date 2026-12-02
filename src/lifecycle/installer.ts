@@ -110,7 +110,7 @@ function ownPlugin(pluginDir: string, homeDir: string): void {
   if (existsSync(pluginDir)) {
     const manifest = readJsonObjectSync<{ name?: string }>(join(pluginDir, 'plugin.json'));
     if (manifest.name !== PLUGIN_NAME) {
-      throw new Error('Destination is not an Antigrative Dashboard installation; refusing to overwrite it.');
+      throw new Error('Destination is not an Antigravity Dashboard installation; refusing to overwrite it.');
     }
   }
 }
@@ -152,18 +152,18 @@ function guardDuplicatePlugins(pluginDir: string, configFile: string): void {
   }
   for (const dup of duplicates) {
     console.error(
-      `WARNING: Duplicate antigravity-pulse folder found in plugins directory (move backups out of ${parent} to avoid sidecar hijacking): ${dup}`,
+      `WARNING: Duplicate antigravity-dashboard folder found in plugins directory (move backups out of ${parent} to avoid sidecar hijacking): ${dup}`,
     );
   }
 }
 
 function withLifecycleLock<T>(pluginDir: string, fn: () => T): T {
   const pluginsParent = dirname(pluginDir);
-  const lockPath = join(pluginsParent, '.antigravity-pulse-update.lock');
+  const lockPath = join(pluginsParent, '.antigravity-dashboard-update.lock');
   if (isReparseOrSymlink(lockPath)) {
     throw new Error('Linked lifecycle lock is unsupported');
   }
-  const transactionJournal = join(pluginsParent, '.antigravity-pulse-update-transaction', 'journal.json');
+  const transactionJournal = join(pluginsParent, '.antigravity-dashboard-update-transaction', 'journal.json');
   const assertNoInterruptedTx = () => {
     if (existsSync(transactionJournal)) {
       throw new Error(
@@ -172,7 +172,7 @@ function withLifecycleLock<T>(pluginDir: string, fn: () => T): T {
     }
   };
 
-  // If Python's update-lock.py holds an OS flock/msvcrt lock on '.antigravity-pulse-update.lock',
+  // If Python's update-lock.py holds an OS flock/msvcrt lock on '.antigravity-dashboard-update.lock',
   // file exists with non-JSON content '0' or raises read lock error.
   if (existsSync(lockPath)) {
     let content = '';
@@ -207,7 +207,7 @@ function updateInstanceEnabled(
 ): void {
   ownPlugin(inst.pluginDir, inst.home);
   if (!existsSync(join(inst.pluginDir, 'plugin.json'))) {
-    throw new Error('Install Antigrative Dashboard before changing its state.');
+    throw new Error('Install Antigravity Dashboard before changing its state.');
   }
   const config = readJsonObjectSync<PluginConfigFile>(inst.pluginConfig);
   if (!config.plugins || typeof config.plugins !== 'object' || Array.isArray(config.plugins)) {
@@ -390,8 +390,8 @@ export function setDesktopEnabled(
   }
   console.log(
     enabled
-      ? 'Antigrative Dashboard enabled.'
-      : 'Antigrative Dashboard disabled; the toolbar hides on its next poll.',
+      ? 'Antigravity Dashboard enabled.'
+      : 'Antigravity Dashboard disabled; the toolbar hides on its next poll.',
   );
 }
 
@@ -448,7 +448,7 @@ export function uninstallDesktop(
     }
   });
 
-  console.log('Antigrative Dashboard removed. Backups and diagnostic logs are retained for recovery.');
+  console.log('Antigravity Dashboard removed. Backups and diagnostic logs are retained for recovery.');
   console.log('Fully quit and reopen Antigravity to unload the UI adapter.');
 }
 
@@ -570,7 +570,7 @@ export function manageIde(options: IdeManageOptions): ChildProcess | void {
     let vsixPath = options.vsix;
     if (!vsixPath) {
       const pkg = readJsonObjectSync<{ version: string }>(join(options.sourceRoot, 'ide', 'package.json'));
-      vsixPath = join(options.sourceRoot, 'dist', `antigrative-dashboard-ide-${pkg.version}.vsix`);
+      vsixPath = join(options.sourceRoot, 'dist', `antigravity-dashboard-ide-${pkg.version}.vsix`);
     }
     const resolvedVsix = resolve(vsixPath);
     if (!existsSync(resolvedVsix)) {

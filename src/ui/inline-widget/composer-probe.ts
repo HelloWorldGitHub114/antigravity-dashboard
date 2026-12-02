@@ -28,8 +28,8 @@ export function openHostSidebar(
   openSidebarPanel({
     composer,
     conversationId,
-    sidecarId: 'antigravity-pulse/panel',
-    uri: 'sidecar://antigravity-pulse/panel/',
+    sidecarId: 'antigravity-dashboard/panel',
+    uri: 'sidecar://antigravity-dashboard/panel/',
     host: host ?? null,
   });
 }
