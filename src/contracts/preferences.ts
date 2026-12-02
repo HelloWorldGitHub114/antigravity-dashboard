@@ -243,6 +243,81 @@ export function validateMonitorPrefsInput(input: Record<string, unknown>): void 
   checkIntRange('contextDangerPct', 60, 99);
 }
 
+export const INLINE_BAR_PREFERENCE_KEYS = [
+  'inlineBarCollapsed',
+  'inlineShowSpeed',
+  'inlineShowCache',
+  'inlineShowContext',
+  'inlineShowAlert',
+] as const;
+
+export type InlineBarPreferenceKey = (typeof INLINE_BAR_PREFERENCE_KEYS)[number];
+
+/**
+ * Resolved visibility and collapse preferences for the composer-adjacent inline status bar.
+ */
+export interface ResolvedInlineBarPrefs {
+  inlineBarCollapsed: boolean;
+  inlineShowSpeed: boolean;
+  inlineShowCache: boolean;
+  inlineShowContext: boolean;
+  inlineShowAlert: boolean;
+}
+
+export const DEFAULT_INLINE_BAR_PREFS: Readonly<ResolvedInlineBarPrefs> = Object.freeze({
+  inlineBarCollapsed: false,
+  inlineShowSpeed: true,
+  inlineShowCache: true,
+  inlineShowContext: true,
+  inlineShowAlert: true,
+});
+
+/**
+ * Resolve inline status bar collapse and chip visibility flags with safe defaults.
+ */
+export function resolveInlineBarPrefs(
+  raw?: Partial<PreferencesState> | PreferencesSnapshot | Record<string, unknown> | null,
+): ResolvedInlineBarPrefs {
+  const src =
+    raw && typeof raw === 'object' && !('error' in raw) ? (raw as Record<string, unknown>) : {};
+  return {
+    inlineBarCollapsed: src.inlineBarCollapsed === true,
+    inlineShowSpeed: src.inlineShowSpeed !== false,
+    inlineShowCache: src.inlineShowCache !== false,
+    inlineShowContext: src.inlineShowContext !== false,
+    inlineShowAlert: src.inlineShowAlert !== false,
+  };
+}
+
+/**
+ * Extract only non-default inline bar booleans so minimal preferences stay compact on disk.
+ */
+export function extractInlineBarPrefOverrides(
+  raw: Record<string, unknown> | null | undefined,
+): Partial<ResolvedInlineBarPrefs> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Partial<ResolvedInlineBarPrefs> = {};
+  const resolved = resolveInlineBarPrefs(raw);
+  for (const key of INLINE_BAR_PREFERENCE_KEYS) {
+    if (Object.hasOwn(raw, key) && resolved[key] !== DEFAULT_INLINE_BAR_PREFS[key]) {
+      out[key] = resolved[key];
+    }
+  }
+  return out;
+}
+
+/**
+ * Validate inline bar boolean flags on an incoming preference update payload.
+ */
+export function validateInlineBarPrefsInput(input: Record<string, unknown>): void {
+  for (const key of INLINE_BAR_PREFERENCE_KEYS) {
+    if (!Object.hasOwn(input, key)) continue;
+    if (typeof input[key] !== 'boolean') {
+      throw new Error('Invalid inline bar preference');
+    }
+  }
+}
+
 export const PREFERENCE_KEYS = [
   'language',
   'languageGuideDismissed',
@@ -252,6 +327,7 @@ export const PREFERENCE_KEYS = [
   ...FONT_SCALE_KEYS,
   'modelPricingOverrides',
   ...MONITOR_PREFERENCE_KEYS,
+  ...INLINE_BAR_PREFERENCE_KEYS,
 ] as const;
 
 export type PreferenceKey = (typeof PREFERENCE_KEYS)[number];
@@ -273,6 +349,11 @@ export interface PreferencesState {
   firstTokenWaitSeconds?: number;
   contextWarnPct?: number;
   contextDangerPct?: number;
+  inlineBarCollapsed?: boolean;
+  inlineShowSpeed?: boolean;
+  inlineShowCache?: boolean;
+  inlineShowContext?: boolean;
+  inlineShowAlert?: boolean;
   revision: number;
 }
 
@@ -293,6 +374,11 @@ export interface PreferencesUpdateInput {
   firstTokenWaitSeconds?: number;
   contextWarnPct?: number;
   contextDangerPct?: number;
+  inlineBarCollapsed?: boolean;
+  inlineShowSpeed?: boolean;
+  inlineShowCache?: boolean;
+  inlineShowContext?: boolean;
+  inlineShowAlert?: boolean;
 }
 
 /**

@@ -9,13 +9,16 @@ import type {
   PreferencesUpdateInput,
 } from '../contracts/preferences.ts';
 import {
+  extractInlineBarPrefOverrides,
   extractMonitorPrefOverrides,
   FONT_SCALE_KEYS,
+  INLINE_BAR_PREFERENCE_KEYS,
   MONITOR_PREFERENCE_KEYS,
   PREFERENCE_KEYS,
   resolveFontScale,
   sanitizePricingOverrides,
   validateFontScaleInput,
+  validateInlineBarPrefsInput,
   validateMonitorPrefsInput,
   validatePricingOverridesInput,
 } from '../contracts/preferences.ts';
@@ -91,6 +94,7 @@ export class PreferencesStore {
       }
       const pricingOverrides = sanitizePricingOverrides(value.modelPricingOverrides);
       const monitorOverrides = extractMonitorPrefOverrides(value);
+      const inlineBarOverrides = extractInlineBarPrefOverrides(value);
       const parsed: PreferencesState = {
         language: value.language === null ? null : validateLanguage(value.language),
         languageGuideDismissed: value.languageGuideDismissed === true,
@@ -102,6 +106,7 @@ export class PreferencesStore {
         inlineFontScale: resolveFontScale(value.inlineFontScale),
         ...(Object.keys(pricingOverrides).length > 0 ? { modelPricingOverrides: pricingOverrides } : {}),
         ...monitorOverrides,
+        ...inlineBarOverrides,
         revision:
           typeof value.revision === 'number' &&
           Number.isSafeInteger(value.revision) &&
@@ -174,6 +179,7 @@ export class PreferencesStore {
     validateFontScaleInput(input as Record<string, unknown>);
     validatePricingOverridesInput(input as Record<string, unknown>);
     validateMonitorPrefsInput(input as Record<string, unknown>);
+    validateInlineBarPrefsInput(input as Record<string, unknown>);
 
     const operation = this.queue.then(async (): Promise<PreferencesState> => {
       const existing = await readJsonSafe<Record<string, unknown>>(this.file);
@@ -232,6 +238,15 @@ export class PreferencesStore {
         }
       }
       const monitorOverrides = extractMonitorPrefOverrides(mergedMonitorSource);
+      const mergedInlineSource: Record<string, unknown> = {
+        ...extractInlineBarPrefOverrides(validRecord),
+      };
+      for (const key of INLINE_BAR_PREFERENCE_KEYS) {
+        if (Object.hasOwn(input, key)) {
+          mergedInlineSource[key] = (input as Record<string, unknown>)[key];
+        }
+      }
+      const inlineBarOverrides = extractInlineBarPrefOverrides(mergedInlineSource);
       const revision = Math.max(Date.now(), prior + 1);
 
       const hasPricingOverrides = Object.keys(modelPricingOverrides).length > 0;
@@ -245,6 +260,7 @@ export class PreferencesStore {
         ...scales,
         ...(hasPricingOverrides ? { modelPricingOverrides } : {}),
         ...monitorOverrides,
+        ...inlineBarOverrides,
         revision,
       };
       this.cache = null;
@@ -259,6 +275,7 @@ export class PreferencesStore {
         ...scales,
         ...(hasPricingOverrides ? { modelPricingOverrides } : {}),
         ...monitorOverrides,
+        ...inlineBarOverrides,
         revision,
       };
       try {

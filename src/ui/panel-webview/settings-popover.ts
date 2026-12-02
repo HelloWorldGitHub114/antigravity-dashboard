@@ -1,10 +1,15 @@
 import type { UsageAccountInfo } from '../../contracts/index.ts';
 import {
+  DEFAULT_INLINE_BAR_PREFS,
   DEFAULT_MONITOR_PREFS,
+  INLINE_BAR_PREFERENCE_KEYS,
+  resolveInlineBarPrefs,
   resolveMonitorPrefs,
+  type InlineBarPreferenceKey,
   type LanguageCode,
   type PreferencesSnapshot,
   type PreferencesUpdateInput,
+  type ResolvedInlineBarPrefs,
   type ResolvedMonitorPrefs,
 } from '../../contracts/preferences.ts';
 import { setAttr, setHidden, setText } from '../../shared/dom.ts';
@@ -357,10 +362,42 @@ export function createSettingsPopover(options: SettingsPopoverOptions): Settings
 
   const waitSecField = makeNumberField('monitor-wait-sec', 0, 999);
 
+  let inlineBarState: ResolvedInlineBarPrefs = resolveInlineBarPrefs(options.initialPreferences);
+  const inlineBarRow = doc.createElement('div');
+  inlineBarRow.className = 'settings-monitor-field settings-inline-row';
+  const inlineBarLabel = doc.createElement('span');
+  const inlinePillsWrap = doc.createElement('div');
+  inlinePillsWrap.className = 'settings-inline-pills';
+  inlinePillsWrap.setAttribute('role', 'group');
+
+  const inlinePillButtons = new Map<InlineBarPreferenceKey, HTMLButtonElement>();
+  const syncInlineBarInputs = (): void => {
+    for (const [key, btn] of inlinePillButtons.entries()) {
+      setAttr(btn, 'aria-pressed', String(inlineBarState[key]));
+    }
+  };
+
+  for (const key of INLINE_BAR_PREFERENCE_KEYS) {
+    const btn = doc.createElement('button');
+    btn.type = 'button';
+    btn.className = 'settings-inline-pill';
+    btn.dataset.prefKey = key;
+    btn.addEventListener('click', () => {
+      const next = !inlineBarState[key];
+      inlineBarState = { ...inlineBarState, [key]: next };
+      syncInlineBarInputs();
+      void onMonitorPrefsChange?.({ [key]: next });
+    });
+    inlinePillButtons.set(key, btn);
+    inlinePillsWrap.append(btn);
+  }
+  inlineBarRow.append(inlineBarLabel, inlinePillsWrap);
+
   const syncMonitorInputs = (): void => {
     setAttr(btnScopeSession, 'aria-pressed', String(monitorState.cacheChipScope === 'session'));
     setAttr(btnScopeTurn, 'aria-pressed', String(monitorState.cacheChipScope === 'turn'));
     waitSecField.inputEl.value = String(monitorState.firstTokenWaitSeconds);
+    syncInlineBarInputs();
   };
 
   const commitMonitorChange = (patch: Partial<ResolvedMonitorPrefs>): void => {
@@ -387,10 +424,17 @@ export function createSettingsPopover(options: SettingsPopoverOptions): Settings
     commitMonitorChange({ firstTokenWaitSeconds: readIntInput(waitSecField.inputEl, monitorState.firstTokenWaitSeconds) });
   });
   monitorResetBtn.addEventListener('click', () => {
-    commitMonitorChange({ ...DEFAULT_MONITOR_PREFS });
+    monitorState = resolveMonitorPrefs(DEFAULT_MONITOR_PREFS);
+    inlineBarState = { ...DEFAULT_INLINE_BAR_PREFS };
+    syncMonitorInputs();
+    void onMonitorPrefsChange?.({
+      cacheChipScope: monitorState.cacheChipScope,
+      firstTokenWaitSeconds: monitorState.firstTokenWaitSeconds,
+      ...DEFAULT_INLINE_BAR_PREFS,
+    });
   });
 
-  monitorGrid.append(cacheScopeRow, waitSecField.row);
+  monitorGrid.append(cacheScopeRow, waitSecField.row, inlineBarRow);
   monitorSection.append(monitorHead, monitorGrid);
 
   popover.append(debugSection, div1, accountSection, divAccount, langSection, div2, fontSection, div3, monitorSection);
@@ -556,6 +600,11 @@ export function createSettingsPopover(options: SettingsPopoverOptions): Settings
     setText(btnScopeSession, t('settingsCacheScopeSession'));
     setText(btnScopeTurn, t('settingsCacheScopeTurn'));
     setText(waitSecField.labelEl, t('settingsWaitAlert'));
+    setText(inlineBarLabel, t('inlineBarSection'));
+    setAttr(inlinePillsWrap, 'aria-label', t('inlineBarSection'));
+    for (const [key, btn] of inlinePillButtons.entries()) {
+      setText(btn, t(key));
+    }
     syncMonitorInputs();
   };
 
@@ -579,11 +628,15 @@ export function createSettingsPopover(options: SettingsPopoverOptions): Settings
       }
     }
     const nextMonitor = resolveMonitorPrefs(prefs);
+    const nextInline = resolveInlineBarPrefs(prefs);
+    const inlineChanged = INLINE_BAR_PREFERENCE_KEYS.some((k) => nextInline[k] !== inlineBarState[k]);
     if (
       nextMonitor.cacheChipScope !== monitorState.cacheChipScope ||
-      nextMonitor.firstTokenWaitSeconds !== monitorState.firstTokenWaitSeconds
+      nextMonitor.firstTokenWaitSeconds !== monitorState.firstTokenWaitSeconds ||
+      inlineChanged
     ) {
       monitorState = nextMonitor;
+      inlineBarState = nextInline;
       syncMonitorInputs();
     }
   };

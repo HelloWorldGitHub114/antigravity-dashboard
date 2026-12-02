@@ -326,7 +326,9 @@ function rendererBridge(binding) {
     getProjectUsage: (input) => call("getProjectUsage", input ?? {}),
     getProjectDetail: (input) => call("getProjectDetail", input),
     getQuotaCycleUsage: (input) => call("getQuotaCycleUsage", input ?? {}),
-    getUsageRequestLogs: (input) => call("getUsageRequestLogs", input ?? {})
+    getUsageRequestLogs: (input) => call("getUsageRequestLogs", input ?? {}),
+    getClientSources: (input) => call("getClientSources", input ?? {}),
+    getSafetyAudit: () => call("getSafetyAudit", {})
   };
   win.agPulseHost = Object.assign(win.agPulseHost || {}, hostApi);
   win.agPulseBridge = Object.assign(win.agPulseBridge || {}, hostApi);
@@ -441,6 +443,28 @@ function validateMonitorPrefsInput(input) {
   checkIntRange("contextWarnPct", 50, 95);
   checkIntRange("contextDangerPct", 60, 99);
 }
+var INLINE_BAR_PREFERENCE_KEYS = [
+  "inlineBarCollapsed",
+  "inlineShowSpeed",
+  "inlineShowCache",
+  "inlineShowContext",
+  "inlineShowAlert"
+];
+var DEFAULT_INLINE_BAR_PREFS = Object.freeze({
+  inlineBarCollapsed: false,
+  inlineShowSpeed: true,
+  inlineShowCache: true,
+  inlineShowContext: true,
+  inlineShowAlert: true
+});
+function validateInlineBarPrefsInput(input) {
+  for (const key of INLINE_BAR_PREFERENCE_KEYS) {
+    if (!Object.hasOwn(input, key)) continue;
+    if (typeof input[key] !== "boolean") {
+      throw new Error("Invalid inline bar preference");
+    }
+  }
+}
 var PREFERENCE_KEYS = [
   "language",
   "languageGuideDismissed",
@@ -449,7 +473,8 @@ var PREFERENCE_KEYS = [
   "debugLaunchEnabled",
   ...FONT_SCALE_KEYS,
   "modelPricingOverrides",
-  ...MONITOR_PREFERENCE_KEYS
+  ...MONITOR_PREFERENCE_KEYS,
+  ...INLINE_BAR_PREFERENCE_KEYS
 ];
 
 // src/ui/runtime-ui/binding-dispatch.ts
@@ -469,6 +494,8 @@ var USAGE_OPERATIONS = /* @__PURE__ */ new Set([
   "getProjectDetail",
   "getQuotaCycleUsage",
   "getUsageRequestLogs",
+  "getClientSources",
+  "getSafetyAudit",
   "clearTimeline"
 ]);
 function offlineSnapshot(message) {
@@ -505,6 +532,7 @@ async function dispatchBindingCall(host, connection, input) {
     validateFontScaleInput(value);
     validatePricingOverridesInput(value);
     validateMonitorPrefsInput(value);
+    validateInlineBarPrefsInput(value);
     result = Object.keys(value).length ? await host.preferences.set(value) : await host.preferences.get();
   } else if (input.type === "diagnostic" && DIAGNOSTIC_STAGES.has(input.input?.stage)) {
     const diag = input.input;
@@ -656,6 +684,26 @@ async function dispatchBindingCall(host, connection, input) {
       const { UsageLedger, queryUsageRequestLogs } = await import("../sidecars/panel/usage.mjs");
       const ledger = new UsageLedger(join2(host.dataDir || platformPaths().data, "usage-v1"));
       result = await queryUsageRequestLogs({ ledger, input: req });
+    }
+  } else if (input.type === "getClientSources") {
+    if (!await host.enabled()) throw Error("Plugin disabled");
+    const req = input.input && typeof input.input === "object" && !Array.isArray(input.input) ? input.input : {};
+    if (typeof host.getClientSources === "function") {
+      result = await host.getClientSources(req);
+    } else {
+      const { UsageLedger, queryClientSourcesBreakdown } = await import("../sidecars/panel/usage.mjs");
+      const ledger = new UsageLedger(join2(host.dataDir || platformPaths().data, "usage-v1"));
+      result = await queryClientSourcesBreakdown({ ledger, input: req });
+    }
+  } else if (input.type === "getSafetyAudit") {
+    if (!await host.enabled()) throw Error("Plugin disabled");
+    if (typeof host.getSafetyAudit === "function") {
+      result = await host.getSafetyAudit();
+    } else {
+      const { createSafetyMonitorScanner } = await import("../sidecars/panel/usage.mjs");
+      result = createSafetyMonitorScanner({
+        stateFile: join2(host.dataDir || platformPaths().data, "safety-monitor-v1.json")
+      }).refresh();
     }
   } else if (input.type === "clearTimeline") {
     if (!await host.enabled()) throw Error("Plugin disabled");
@@ -929,6 +977,8 @@ var RuntimeUi = class {
   getProjectDetail;
   getQuotaCycleUsage;
   getUsageRequestLogs;
+  getClientSources;
+  getSafetyAudit;
   clearTimeline;
   constructor({
     snapshot,
@@ -956,6 +1006,8 @@ var RuntimeUi = class {
     getProjectDetail = null,
     getQuotaCycleUsage = null,
     getUsageRequestLogs = null,
+    getClientSources = null,
+    getSafetyAudit = null,
     clearTimeline = null
   } = {}) {
     this.snapshot = snapshot;
@@ -994,6 +1046,8 @@ var RuntimeUi = class {
     this.getProjectDetail = getProjectDetail;
     this.getQuotaCycleUsage = getQuotaCycleUsage;
     this.getUsageRequestLogs = getUsageRequestLogs;
+    this.getClientSources = getClientSources;
+    this.getSafetyAudit = getSafetyAudit;
     this.clearTimeline = clearTimeline;
   }
   lifecycleContext() {

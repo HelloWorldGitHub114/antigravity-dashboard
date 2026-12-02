@@ -90,6 +90,30 @@
       contextDangerPct
     };
   }
+  var INLINE_BAR_PREFERENCE_KEYS = [
+    "inlineBarCollapsed",
+    "inlineShowSpeed",
+    "inlineShowCache",
+    "inlineShowContext",
+    "inlineShowAlert"
+  ];
+  var DEFAULT_INLINE_BAR_PREFS = Object.freeze({
+    inlineBarCollapsed: false,
+    inlineShowSpeed: true,
+    inlineShowCache: true,
+    inlineShowContext: true,
+    inlineShowAlert: true
+  });
+  function resolveInlineBarPrefs(raw) {
+    const src = raw && typeof raw === "object" && !("error" in raw) ? raw : {};
+    return {
+      inlineBarCollapsed: src.inlineBarCollapsed === true,
+      inlineShowSpeed: src.inlineShowSpeed !== false,
+      inlineShowCache: src.inlineShowCache !== false,
+      inlineShowContext: src.inlineShowContext !== false,
+      inlineShowAlert: src.inlineShowAlert !== false
+    };
+  }
   var PREFERENCE_KEYS = [
     "language",
     "languageGuideDismissed",
@@ -98,7 +122,8 @@
     "debugLaunchEnabled",
     ...FONT_SCALE_KEYS,
     "modelPricingOverrides",
-    ...MONITOR_PREFERENCE_KEYS
+    ...MONITOR_PREFERENCE_KEYS,
+    ...INLINE_BAR_PREFERENCE_KEYS
   ];
 
   // src/shared/dom.ts
@@ -626,7 +651,15 @@
     settingsCacheScopeTurn: "Latest turn",
     settingsWaitAlert: "First-token wait (sec)",
     settingsMonitorReset: "Reset",
-    settingsMonitorSaved: "Saved monitor settings"
+    settingsMonitorSaved: "Saved monitor settings",
+    inlineBarSection: "Inline bar display",
+    inlineBarCollapsed: "Collapse chips",
+    inlineShowSpeed: "Speed",
+    inlineShowCache: "Cache",
+    inlineShowContext: "Context",
+    inlineShowAlert: "Alerts",
+    inlineCollapseTip: "Collapse inline status chips",
+    inlineExpandTip: "Expand inline status chips"
   };
 
   // src/ui/i18n/dictionary-zh.ts
@@ -922,7 +955,15 @@
     settingsCacheScopeTurn: "\u672C\u8F6E\u547D\u4E2D",
     settingsWaitAlert: "\u9996\u5B57\u7B49\u5F85\uFF08\u79D2\uFF09",
     settingsMonitorReset: "\u6062\u590D\u9ED8\u8BA4",
-    settingsMonitorSaved: "\u63D0\u9192\u9608\u503C\u5DF2\u4FDD\u5B58"
+    settingsMonitorSaved: "\u63D0\u9192\u9608\u503C\u5DF2\u4FDD\u5B58",
+    inlineBarSection: "\u72B6\u6001\u6761\u663E\u793A",
+    inlineBarCollapsed: "\u6536\u8D77\u80F6\u56CA",
+    inlineShowSpeed: "\u901F\u7387",
+    inlineShowCache: "\u7F13\u5B58",
+    inlineShowContext: "\u4E0A\u4E0B\u6587",
+    inlineShowAlert: "\u5F02\u5E38\u63D0\u793A",
+    inlineCollapseTip: "\u6536\u8D77\u8F93\u5165\u6846\u72B6\u6001\u80F6\u56CA",
+    inlineExpandTip: "\u5C55\u5F00\u8F93\u5165\u6846\u72B6\u6001\u80F6\u56CA"
   };
 
   // src/ui/i18n/index.ts
@@ -2933,6 +2974,40 @@ select { padding: 4px 8px; font-size: calc(11px * var(--pulse-usage-font-scale, 
   .top-controls { width: 100%; justify-content: space-between; flex-direction: row-reverse; }
   .tabs-bar { margin: 16px 0; gap: 10px; }
 }
+
+.overview-insights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+@media (max-width: 760px) { .overview-insights { grid-template-columns: 1fr; } }
+.insight-card { border: 1px solid var(--pulse-border); border-radius: 12px; padding: 15px 17px; background: color-mix(in srgb, var(--pulse-control) 55%, transparent); display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.insight-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.insight-title-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.insight-title-group h3 { margin: 0; font-size: calc(13px * var(--pulse-usage-font-scale, 1)); font-weight: 600; }
+.insight-empty { color: var(--pulse-muted); font-size: calc(11.5px * var(--pulse-usage-font-scale, 1)); padding: 12px 0; }
+.insight-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.insight-kpi { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.insight-kpi-label { font-size: calc(10.5px * var(--pulse-usage-font-scale, 1)); color: var(--pulse-muted); }
+.insight-kpi-val { font-size: calc(15px * var(--pulse-usage-font-scale, 1)); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.insight-kpi-sub { font-size: calc(10.5px * var(--pulse-usage-font-scale, 1)); color: var(--pulse-muted); font-variant-numeric: tabular-nums; }
+.source-list { display: flex; flex-direction: column; gap: 11px; }
+.source-item { display: flex; flex-direction: column; gap: 5px; }
+.source-row-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: calc(12px * var(--pulse-usage-font-scale, 1)); }
+.source-name { font-weight: 550; display: inline-flex; align-items: center; gap: 6px; }
+.source-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.source-nums { display: inline-flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.source-share { font-size: calc(11px * var(--pulse-usage-font-scale, 1)); color: var(--pulse-muted); }
+.source-cost { font-size: calc(11.5px * var(--pulse-usage-font-scale, 1)); color: var(--pulse-success, var(--pulse-accent)); font-weight: 550; }
+.source-track { height: 5px; border-radius: 3px; background: var(--pulse-hover); overflow: hidden; }
+.source-fill { display: block; height: 100%; border-radius: 3px; transition: width 220ms ease; }
+.source-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: calc(10.5px * var(--pulse-usage-font-scale, 1)); color: var(--pulse-muted); }
+.safety-seg-bar { display: flex; height: 6px; border-radius: 3px; background: var(--pulse-hover); overflow: hidden; gap: 1px; }
+.safety-seg-bar i { display: block; height: 100%; min-width: 0; transition: width 220ms ease; }
+.safety-seg-normal { background: var(--pulse-success); }
+.safety-seg-light { background: var(--pulse-warning); }
+.safety-seg-heavy { background: var(--pulse-danger); }
+.safety-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-size: calc(11px * var(--pulse-usage-font-scale, 1)); }
+.safety-legend-item { display: flex; align-items: center; gap: 5px; color: var(--pulse-muted); min-width: 0; }
+.safety-legend-item strong { margin-left: auto; color: var(--pulse-foreground); font-weight: 550; font-variant-numeric: tabular-nums; }
+.safety-swatch { width: 7px; height: 7px; border-radius: 2px; flex: none; }
+.insight-alert { font-size: calc(10.5px * var(--pulse-usage-font-scale, 1)); color: var(--pulse-warning); font-variant-numeric: tabular-nums; }
 `;
 
   // src/ui/usage-modal/dom-shell.ts
@@ -2941,7 +3016,7 @@ select { padding: 4px 8px; font-size: calc(11px * var(--pulse-usage-font-scale, 
   }
   var BACKDROP_STYLE = "#usage-dashboard{position:fixed;inset:0;margin:auto;width:min(1040px,calc(100vw - 40px));max-width:none;height:min(820px,calc(100dvh - 64px));max-height:none;border-radius:18px;pointer-events:none;opacity:0;transition:opacity 100ms ease,display 100ms,overlay 100ms;transition-behavior:allow-discrete}#usage-dashboard:is(:popover-open,.\\:popover-open,[open]){pointer-events:auto;opacity:1}@starting-style{#usage-dashboard:popover-open,#usage-dashboard[open]{opacity:0}}#usage-dashboard::backdrop{background:#0006;backdrop-filter:blur(3px);pointer-events:none;opacity:0;transition:opacity 100ms ease,display 100ms,overlay 100ms;transition-behavior:allow-discrete}#usage-dashboard:is(:popover-open,.\\:popover-open,[open])::backdrop{pointer-events:auto;opacity:1}@starting-style{#usage-dashboard:popover-open::backdrop,#usage-dashboard[open]::backdrop{opacity:0}}@media(prefers-reduced-motion:no-preference){#usage-dashboard{scale:.98;transition:opacity 140ms ease,scale 150ms cubic-bezier(.2,.9,.3,1),display 150ms,overlay 150ms;transition-behavior:allow-discrete}#usage-dashboard:is(:popover-open,.\\:popover-open,[open]){scale:1}@starting-style{#usage-dashboard:popover-open,#usage-dashboard[open]{opacity:0;scale:.975}}#usage-dashboard::backdrop{transition:opacity 140ms ease,display 140ms,overlay 140ms;transition-behavior:allow-discrete}}@media(max-width:640px){#usage-dashboard{width:calc(100vw - 12px);height:calc(100dvh - 12px);border-radius:12px}}@media(max-width:480px){#usage-dashboard{width:100vw;height:100dvh;border-radius:0;border-width:0}}";
   var DIALOG_STYLE = "box-sizing:border-box;overflow:hidden;visibility:visible;padding:0;border:1px solid var(--pulse-border);background:var(--pulse-background);color:var(--pulse-foreground);box-shadow:0 24px 100px #0006";
-  var PAGE_MARKUP = '<header class="top"><div><div class="eyebrow">ANTIGRAVITY DASHBOARD</div><h1 id="title"></h1><div class="sub"><span class="live-dot"></span><span id="subtitle"></span></div></div><div class="top-controls"><div class="actions"><button id="locale" type="button" aria-label="Language"><span id="locale-label" class="locale-label">\u4E2D</span></button><button id="refresh" type="button" aria-label="Refresh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 7a5 5 0 1 0-1.3 4.4M13 3v4H9"/></svg></button><button id="pricing-settings" type="button" class="pricing-trigger" aria-label="API pricing"><span>$</span></button><button id="font-settings" type="button" class="font-trigger" aria-label="Font size settings"><span>Aa</span></button><button id="close" type="button" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div><button id="add-manual" type="button" class="btn-manual" aria-label="Add manual usage"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span id="add-manual-label">\u5F55\u5165\u8FDC\u7A0B\u7528\u91CF</span></button></div></header><div class="tabs-bar"><nav class="tabs" role="tablist"><button id="overview-tab" role="tab" aria-controls="overview"></button><button id="details-tab" role="tab" aria-controls="details"></button><button id="logs-tab" role="tab" aria-controls="logs"></button></nav><span id="account-switcher-slot"></span></div><div class="totals" id="totals"></div><section id="usage-waiting" class="usage-waiting" role="status" hidden></section><section id="overview" role="tabpanel"><div class="section-head"><div><h2 id="activity-title"></h2><div class="muted" id="heat-sub"></div></div><div class="chart-controls"><div class="seg" id="heat-controls"><button data-heat="day"></button><button data-heat="week"></button></div><div class="year-picker"><button id="year" type="button" class="year-trigger" aria-label="Year" aria-haspopup="listbox" aria-controls="year-menu" aria-expanded="false"><span id="year-label"></span><svg class="year-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="year-menu" class="year-menu" role="listbox" aria-label="Year" popover="manual"></div></div></div></div><div class="heat-wrap"><div class="calendar"><div class="months" id="months"></div><div class="heat-row"><div class="weekdays" id="weekdays"></div><div class="heat" id="heat"></div></div></div></div><div class="heat-footer"><span id="heat-summary"></span><div class="scale"><span id="less"></span><i class="swatch"></i><i class="swatch" data-level="1"></i><i class="swatch" data-level="2"></i><i class="swatch" data-level="3"></i><i class="swatch" data-level="4"></i><span id="more"></span></div></div><div class="selected"><div><div class="title" id="selection-title"></div><span class="muted" id="selection-value"></span></div><button id="selection-details"></button></div></section><section id="details" role="tabpanel" hidden><div class="section-head"><div class="detail-heading-group"><div class="detail-picker-row"><div class="picker" id="dim-picker"><button id="dim-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="dim-menu" aria-expanded="false"><span id="dim-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="dim-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="picker" id="model-view-picker"><button id="model-view-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="model-view-menu" aria-expanded="false"><span id="model-view-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="model-view-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div id="cycle-controls" class="cycle-controls" hidden><div class="picker" id="cycle-group-picker"><button id="cycle-group-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="cycle-group-menu" aria-expanded="false"><span id="cycle-group-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="cycle-group-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="seg cycle-window-seg" id="cycle-window-controls"><button type="button" data-cycle-window="weekly"></button><button type="button" data-cycle-window="5h"></button></div><span id="cycle-status-note" class="project-scope-note cycle-status-note" hidden></span></div><span id="project-scope-note" class="project-scope-note" hidden></span></div><div id="detail-summary-row" class="detail-summary-row"></div></div><div class="chart-controls"><div class="range"><button id="previous" aria-label="Previous">\u2039</button><button id="range-label" type="button" class="range-picker-trigger" aria-haspopup="dialog" aria-expanded="false"></button><div id="range-picker-menu" class="range-picker-menu" role="dialog" popover="manual" hidden></div><button id="next" aria-label="Next">\u203A</button></div><div id="custom-range-controls" class="custom-range-controls" hidden></div><div class="seg" id="period-controls"><button data-period="day"></button><button data-period="week"></button><button data-period="month"></button><button data-period="cycle"></button><button data-period="custom"></button></div></div></div><div class="legend" id="legend"></div><div class="chart-wrap"><div class="chart"><div class="axis" id="axis"></div><div class="plot" id="plot"></div></div></div><div class="hourly-section" id="hourly-section"><div class="hourly-header"><button id="hourly-toggle" type="button" class="hourly-toggle" aria-expanded="true"><span id="hourly-toggle-title"></span><span id="hourly-title"></span><span id="hourly-subtitle" class="muted"></span><svg class="hourly-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="hourly-mode-seg" id="hourly-mode-controls"><button id="hourly-mode-combined" type="button" data-hourly-mode="combined"></button><button id="hourly-mode-today" type="button" data-hourly-mode="today"></button></div></div><div id="hourly-content" class="hourly-content"><div class="hourly-chart-wrap" id="hourly-chart"></div></div></div><section class="project-detail-section" id="project-detail-section" hidden></section><div class="table-wrap"><table class="table"><thead><tr id="table-head"></tr></thead><tbody id="table-body"></tbody></table></div><div class="manual-section" id="manual-section"><div class="section-head"><h2 id="manual-title"></h2></div><div class="table-wrap"><table class="table" id="manual-table"><thead><tr id="manual-table-head"></tr></thead><tbody id="manual-table-body"></tbody></table></div></div></section><section id="logs" role="tabpanel" hidden><div class="logs-toolbar"><div class="logs-toolbar-group"><div class="seg" id="logs-range-controls"><button type="button" data-logs-range="today"></button><button type="button" data-logs-range="7d"></button><button type="button" data-logs-range="30d"></button><button type="button" data-logs-range="all"></button><button type="button" data-logs-range="custom"></button></div><div id="logs-date-controls" class="custom-range-controls" hidden></div></div><div class="logs-toolbar-group logs-toolbar-filters"><div class="picker" id="logs-model-picker"><button id="logs-model-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="logs-model-menu" aria-expanded="false"><span id="logs-model-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="logs-model-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="picker" id="logs-cache-picker"><button id="logs-cache-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="logs-cache-menu" aria-expanded="false"><span id="logs-cache-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="logs-cache-menu" class="picker-menu" role="listbox" popover="manual"></div></div><button id="logs-reset" type="button" class="logs-reset-btn" hidden></button></div></div><div class="logs-summary-strip" id="logs-summary"></div><div class="table-wrap logs-table-wrap"><table class="table logs-table"><thead><tr id="logs-table-head"></tr></thead><tbody id="logs-table-body"></tbody></table></div><div class="logs-pagination" id="logs-pagination" hidden><span id="logs-page-info" class="muted"></span><div class="logs-page-actions"><button id="logs-first" type="button" aria-label="First page">\xAB</button><button id="logs-prev" type="button"></button><strong id="logs-page-label"></strong><button id="logs-next" type="button"></button><button id="logs-last" type="button" aria-label="Last page">\xBB</button></div></div></section><div id="manual-modal" class="modal-layer" hidden></div><div id="pricing-modal" class="modal-layer" hidden></div><div class="alert" id="alert" hidden></div><footer class="footer"><span id="coverage"></span><span id="timezone"></span></footer><div class="tip" id="tip" role="status" popover="manual" hidden></div>';
+  var PAGE_MARKUP = '<header class="top"><div><div class="eyebrow">ANTIGRAVITY DASHBOARD</div><h1 id="title"></h1><div class="sub"><span class="live-dot"></span><span id="subtitle"></span></div></div><div class="top-controls"><div class="actions"><button id="locale" type="button" aria-label="Language"><span id="locale-label" class="locale-label">\u4E2D</span></button><button id="refresh" type="button" aria-label="Refresh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 7a5 5 0 1 0-1.3 4.4M13 3v4H9"/></svg></button><button id="pricing-settings" type="button" class="pricing-trigger" aria-label="API pricing"><span>$</span></button><button id="font-settings" type="button" class="font-trigger" aria-label="Font size settings"><span>Aa</span></button><button id="close" type="button" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div><button id="add-manual" type="button" class="btn-manual" aria-label="Add manual usage"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span id="add-manual-label">\u5F55\u5165\u8FDC\u7A0B\u7528\u91CF</span></button></div></header><div class="tabs-bar"><nav class="tabs" role="tablist"><button id="overview-tab" role="tab" aria-controls="overview"></button><button id="details-tab" role="tab" aria-controls="details"></button><button id="logs-tab" role="tab" aria-controls="logs"></button></nav><span id="account-switcher-slot"></span></div><div class="totals" id="totals"></div><section id="usage-waiting" class="usage-waiting" role="status" hidden></section><section id="overview" role="tabpanel"><div class="section-head"><div><h2 id="activity-title"></h2><div class="muted" id="heat-sub"></div></div><div class="chart-controls"><div class="seg" id="heat-controls"><button data-heat="day"></button><button data-heat="week"></button></div><div class="year-picker"><button id="year" type="button" class="year-trigger" aria-label="Year" aria-haspopup="listbox" aria-controls="year-menu" aria-expanded="false"><span id="year-label"></span><svg class="year-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="year-menu" class="year-menu" role="listbox" aria-label="Year" popover="manual"></div></div></div></div><div class="heat-wrap"><div class="calendar"><div class="months" id="months"></div><div class="heat-row"><div class="weekdays" id="weekdays"></div><div class="heat" id="heat"></div></div></div></div><div class="heat-footer"><span id="heat-summary"></span><div class="scale"><span id="less"></span><i class="swatch"></i><i class="swatch" data-level="1"></i><i class="swatch" data-level="2"></i><i class="swatch" data-level="3"></i><i class="swatch" data-level="4"></i><span id="more"></span></div></div><div class="selected"><div><div class="title" id="selection-title"></div><span class="muted" id="selection-value"></span></div><button id="selection-details"></button></div><div id="overview-insights" class="overview-insights"></div></section><section id="details" role="tabpanel" hidden><div class="section-head"><div class="detail-heading-group"><div class="detail-picker-row"><div class="picker" id="dim-picker"><button id="dim-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="dim-menu" aria-expanded="false"><span id="dim-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="dim-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="picker" id="model-view-picker"><button id="model-view-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="model-view-menu" aria-expanded="false"><span id="model-view-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="model-view-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div id="cycle-controls" class="cycle-controls" hidden><div class="picker" id="cycle-group-picker"><button id="cycle-group-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="cycle-group-menu" aria-expanded="false"><span id="cycle-group-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="cycle-group-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="seg cycle-window-seg" id="cycle-window-controls"><button type="button" data-cycle-window="weekly"></button><button type="button" data-cycle-window="5h"></button></div><span id="cycle-status-note" class="project-scope-note cycle-status-note" hidden></span></div><span id="project-scope-note" class="project-scope-note" hidden></span></div><div id="detail-summary-row" class="detail-summary-row"></div></div><div class="chart-controls"><div class="range"><button id="previous" aria-label="Previous">\u2039</button><button id="range-label" type="button" class="range-picker-trigger" aria-haspopup="dialog" aria-expanded="false"></button><div id="range-picker-menu" class="range-picker-menu" role="dialog" popover="manual" hidden></div><button id="next" aria-label="Next">\u203A</button></div><div id="custom-range-controls" class="custom-range-controls" hidden></div><div class="seg" id="period-controls"><button data-period="day"></button><button data-period="week"></button><button data-period="month"></button><button data-period="cycle"></button><button data-period="custom"></button></div></div></div><div class="legend" id="legend"></div><div class="chart-wrap"><div class="chart"><div class="axis" id="axis"></div><div class="plot" id="plot"></div></div></div><div class="hourly-section" id="hourly-section"><div class="hourly-header"><button id="hourly-toggle" type="button" class="hourly-toggle" aria-expanded="true"><span id="hourly-toggle-title"></span><span id="hourly-title"></span><span id="hourly-subtitle" class="muted"></span><svg class="hourly-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="hourly-mode-seg" id="hourly-mode-controls"><button id="hourly-mode-combined" type="button" data-hourly-mode="combined"></button><button id="hourly-mode-today" type="button" data-hourly-mode="today"></button></div></div><div id="hourly-content" class="hourly-content"><div class="hourly-chart-wrap" id="hourly-chart"></div></div></div><section class="project-detail-section" id="project-detail-section" hidden></section><div class="table-wrap"><table class="table"><thead><tr id="table-head"></tr></thead><tbody id="table-body"></tbody></table></div><div class="manual-section" id="manual-section"><div class="section-head"><h2 id="manual-title"></h2></div><div class="table-wrap"><table class="table" id="manual-table"><thead><tr id="manual-table-head"></tr></thead><tbody id="manual-table-body"></tbody></table></div></div></section><section id="logs" role="tabpanel" hidden><div class="logs-toolbar"><div class="logs-toolbar-group"><div class="seg" id="logs-range-controls"><button type="button" data-logs-range="today"></button><button type="button" data-logs-range="7d"></button><button type="button" data-logs-range="30d"></button><button type="button" data-logs-range="all"></button><button type="button" data-logs-range="custom"></button></div><div id="logs-date-controls" class="custom-range-controls" hidden></div></div><div class="logs-toolbar-group logs-toolbar-filters"><div class="picker" id="logs-model-picker"><button id="logs-model-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="logs-model-menu" aria-expanded="false"><span id="logs-model-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="logs-model-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="picker" id="logs-cache-picker"><button id="logs-cache-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="logs-cache-menu" aria-expanded="false"><span id="logs-cache-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="logs-cache-menu" class="picker-menu" role="listbox" popover="manual"></div></div><button id="logs-reset" type="button" class="logs-reset-btn" hidden></button></div></div><div class="logs-summary-strip" id="logs-summary"></div><div class="table-wrap logs-table-wrap"><table class="table logs-table"><thead><tr id="logs-table-head"></tr></thead><tbody id="logs-table-body"></tbody></table></div><div class="logs-pagination" id="logs-pagination" hidden><span id="logs-page-info" class="muted"></span><div class="logs-page-actions"><button id="logs-first" type="button" aria-label="First page">\xAB</button><button id="logs-prev" type="button"></button><strong id="logs-page-label"></strong><button id="logs-next" type="button"></button><button id="logs-last" type="button" aria-label="Last page">\xBB</button></div></div></section><div id="manual-modal" class="modal-layer" hidden></div><div id="pricing-modal" class="modal-layer" hidden></div><div class="alert" id="alert" hidden></div><footer class="footer"><span id="coverage"></span><span id="timezone"></span></footer><div class="tip" id="tip" role="status" popover="manual" hidden></div>';
   var INTRO_MARKUP = '<div class="intro-heading"><span class="intro-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 2 10 2 10 0V4M3 8c0 2 10 2 10 0"/></svg></span><h2 id="usage-intro-title"></h2></div><div class="intro-copy"><p id="usage-intro-history"></p><p id="usage-intro-scope"></p><p id="usage-intro-storage"></p></div><div class="intro-bottom"><span id="usage-intro-error" role="status"></span><button id="usage-intro-done" type="button"></button></div>';
   function createDomNode(tag, className = "", content) {
     const n = document.createElement(tag);
@@ -5458,6 +5533,308 @@ ${FONT_POPOVER_CSS}`;
       }
     });
     return { closeManualModal };
+  }
+
+  // src/ui/usage-modal/overview-insights.ts
+  var SOURCE_COLORS = {
+    app: "var(--pulse-accent)",
+    ide: "#38bdf8",
+    cli: "var(--pulse-success)",
+    remote: "var(--pulse-warning)"
+  };
+  function formatBlockedMs(ms) {
+    if (!Number.isFinite(ms) || ms <= 0) return "0s";
+    if (ms < 1e3) return `${Math.round(ms)}ms`;
+    const totalSec = Math.round(ms / 1e3);
+    if (totalSec < 60) return `${totalSec}s`;
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return s > 0 ? `${m}m ${s}s` : `${m}m`;
+  }
+  function createOverviewInsightsController(ctx, options) {
+    const { $, state, w, compactNum, full } = ctx;
+    let disposed = false;
+    let sourceRange = "today";
+    let safetyWindow = "24h";
+    let sourceCacheKey = "";
+    let sourceData = null;
+    let sourceError = null;
+    let sourceLoading = false;
+    let sourceSeq = 0;
+    let safetyLoaded = false;
+    let safetyData = null;
+    let safetyError = null;
+    let safetyLoading = false;
+    let safetySeq = 0;
+    const ensureSourcesLoaded = () => {
+      const scope = state.value?.viewScope || state.value?.accountKey || "";
+      const key = `${scope}|${sourceRange}|${state.value?.updatedAt || ""}`;
+      if (key === sourceCacheKey && (sourceData || sourceLoading || sourceError)) return;
+      const bridge = resolveUsageBridge(options);
+      if (typeof bridge?.getClientSources !== "function") return;
+      sourceCacheKey = key;
+      sourceLoading = true;
+      sourceError = null;
+      const seq = ++sourceSeq;
+      void bridge.getClientSources({ scope: scope || null, range: sourceRange }).then((res) => {
+        if (disposed || seq !== sourceSeq) return;
+        sourceLoading = false;
+        if (!res || "error" in res) {
+          sourceError = res && "error" in res ? String(res.error) : "Unavailable";
+        } else {
+          sourceData = res;
+        }
+        if (state.tab === "overview") renderSourcesCard();
+      }).catch((err) => {
+        if (disposed || seq !== sourceSeq) return;
+        sourceLoading = false;
+        sourceError = err instanceof Error ? err.message : String(err);
+        if (state.tab === "overview") renderSourcesCard();
+      });
+    };
+    const ensureSafetyLoaded = () => {
+      if (safetyLoaded || safetyLoading || safetyError) return;
+      const bridge = resolveUsageBridge(options);
+      if (typeof bridge?.getSafetyAudit !== "function") return;
+      safetyLoading = true;
+      safetyError = null;
+      const seq = ++safetySeq;
+      void bridge.getSafetyAudit().then((res) => {
+        if (disposed || seq !== safetySeq) return;
+        safetyLoading = false;
+        safetyLoaded = true;
+        if (!res || "error" in res) {
+          safetyError = res && "error" in res ? String(res.error) : "Unavailable";
+        } else {
+          safetyData = res;
+        }
+        if (state.tab === "overview") renderSafetyCard();
+      }).catch((err) => {
+        if (disposed || seq !== safetySeq) return;
+        safetyLoading = false;
+        safetyLoaded = true;
+        safetyError = err instanceof Error ? err.message : String(err);
+        if (state.tab === "overview") renderSafetyCard();
+      });
+    };
+    const makeSegButtons = (items, active, onPick) => {
+      const seg = createDomNode("div", "seg");
+      for (const [key, label] of items) {
+        const btn = createDomNode("button", "", label);
+        btn.type = "button";
+        btn.setAttribute("aria-pressed", String(key === active));
+        btn.addEventListener("click", () => {
+          if (key !== active) onPick(key);
+        });
+        seg.append(btn);
+      }
+      return seg;
+    };
+    const renderSourcesCard = () => {
+      const container = $("overview-insights");
+      if (!container) return;
+      let card = $("insight-sources");
+      if (!card) {
+        card = createDomNode("section", "insight-card");
+        card.id = "insight-sources";
+        container.append(card);
+      }
+      const head = createDomNode("div", "insight-head");
+      const titleGroup = createDomNode("div", "insight-title-group");
+      titleGroup.append(createDomNode("h3", "", w("\u5BA2\u6237\u7AEF\u6765\u6E90", "Client Sources")));
+      const rangeSeg = makeSegButtons(
+        [
+          ["today", w("\u4ECA\u65E5", "Today")],
+          ["7d", w("7\u5929", "7d")],
+          ["30d", w("30\u5929", "30d")],
+          ["all", w("\u5168\u90E8", "All")]
+        ],
+        sourceRange,
+        (next) => {
+          sourceRange = next;
+          sourceCacheKey = "";
+          sourceData = null;
+          ensureSourcesLoaded();
+          renderSourcesCard();
+        }
+      );
+      head.append(titleGroup, rangeSeg);
+      const nodes = [head];
+      if (sourceLoading && !sourceData) {
+        nodes.push(createDomNode("div", "insight-empty", w("\u7EDF\u8BA1\u5BA2\u6237\u7AEF\u6765\u6E90\u4E2D\u2026", "Loading client sources\u2026")));
+      } else if (sourceError && !sourceData) {
+        nodes.push(createDomNode("div", "insight-empty", sourceError));
+      } else if (!sourceData || sourceData.sources.length === 0) {
+        nodes.push(createDomNode("div", "insight-empty", w("\u5F53\u524D\u65F6\u95F4\u6BB5\u6682\u65E0\u5BA2\u6237\u7AEF\u8C03\u7528\u8BB0\u5F55\u3002", "No requests recorded in this range.")));
+      } else {
+        const list = createDomNode("div", "source-list");
+        for (const s of sourceData.sources) {
+          const item = createDomNode("div", "source-item");
+          const rowTop = createDomNode("div", "source-row-top");
+          const nameWrap = createDomNode("span", "source-name");
+          const dot = createDomNode("span", "source-dot");
+          dot.style.background = SOURCE_COLORS[s.key] || SOURCE_COLORS.app;
+          nameWrap.append(dot, createDomNode("span", "", s.label));
+          const nums = createDomNode("span", "source-nums");
+          nums.append(
+            createDomNode("span", "source-share", percent(s.share)),
+            createDomNode("strong", "", `${compactNum(s.totalTokens)}`),
+            createDomNode("span", "source-cost", formatUsd(s.costUsd, { approx: true }))
+          );
+          rowTop.append(nameWrap, nums);
+          const track = createDomNode("div", "source-track");
+          const fill = createDomNode("i", "source-fill");
+          fill.style.width = `${Math.max(2, Math.round(s.share * 1e3) / 10)}%`;
+          fill.style.background = SOURCE_COLORS[s.key] || SOURCE_COLORS.app;
+          track.append(fill);
+          const topModels = s.models.slice(0, 3).map((m) => `${m.model} ${s.totalTokens > 0 ? Math.round(m.totalTokens / s.totalTokens * 100) : 0}%`).join(" \xB7 ");
+          const metaRow = createDomNode("div", "source-meta");
+          metaRow.append(
+            createDomNode("span", "", topModels || "\u2014"),
+            createDomNode(
+              "span",
+              "",
+              w(`${full(s.requests)} \u6B21 \xB7 ${full(s.conversations)} \u4F1A\u8BDD`, `${full(s.requests)} req \xB7 ${full(s.conversations)} chats`)
+            )
+          );
+          item.append(rowTop, track, metaRow);
+          list.append(item);
+        }
+        nodes.push(list);
+      }
+      card.replaceChildren(...nodes);
+    };
+    const renderSafetyCard = () => {
+      const container = $("overview-insights");
+      if (!container) return;
+      let card = $("insight-safety");
+      if (!card) {
+        card = createDomNode("section", "insight-card");
+        card.id = "insight-safety";
+        container.append(card);
+      }
+      const head = createDomNode("div", "insight-head");
+      const titleGroup = createDomNode("div", "insight-title-group");
+      titleGroup.append(createDomNode("h3", "", w("\u540E\u53F0\u5B89\u5168\u5BA1\u67E5", "Safety Audit")));
+      titleGroup.title = w(
+        "\u4EC5\u53EA\u8BFB\u626B\u63CF\u672C\u673A Antigravity \u65E5\u5FD7\u4E2D\u7684\u540E\u53F0\u5BA1\u67E5\u4E8B\u4EF6\uFF0C\u4E0D\u53D1\u8D77\u4EFB\u4F55\u7F51\u7EDC\u8BF7\u6C42",
+        "Read-only scan of local Antigravity logs; zero network traffic."
+      );
+      const winSeg = makeSegButtons(
+        [
+          ["5h", "5h"],
+          ["24h", w("1\u5929", "24h")],
+          ["7d", w("7\u5929", "7d")]
+        ],
+        safetyWindow,
+        (next) => {
+          safetyWindow = next;
+          renderSafetyCard();
+        }
+      );
+      head.append(titleGroup, winSeg);
+      const nodes = [head];
+      if (safetyLoading && !safetyData) {
+        nodes.push(createDomNode("div", "insight-empty", w("\u626B\u63CF\u672C\u5730\u5B89\u5168\u65E5\u5FD7\u4E2D\u2026", "Scanning local logs\u2026")));
+      } else if (safetyError && !safetyData) {
+        nodes.push(createDomNode("div", "insight-empty", safetyError));
+      } else if (!safetyData || !safetyData.hasActiveSources) {
+        nodes.push(createDomNode("div", "insight-empty", w("\u672A\u53D1\u73B0\u672C\u673A\u5B89\u5168\u5BA1\u67E5\u65E5\u5FD7\u6E90\u6587\u4EF6\u3002", "No local Antigravity log files detected.")));
+      } else {
+        const sum = safetyWindow === "5h" ? safetyData.window5h : safetyWindow === "7d" ? safetyData.window7d : safetyData.window24h;
+        const kpis = createDomNode("div", "insight-kpis");
+        const makeKpi = (label, val, sub) => {
+          const box = createDomNode("div", "insight-kpi");
+          box.append(
+            createDomNode("span", "insight-kpi-label", label),
+            createDomNode("span", "insight-kpi-val", val),
+            createDomNode("span", "insight-kpi-sub", sub)
+          );
+          return box;
+        };
+        const heavyEst = sum.heavyCalls > 0 ? `~${compactNum(sum.estInputTokensLower)}\u2013${compactNum(sum.estInputTokensUpper)}` : "0";
+        kpis.append(
+          makeKpi(
+            w("\u540E\u53F0\u5BA1\u67E5\u5360\u6BD4", "Hidden ratio"),
+            percent(sum.hiddenRatio),
+            w(`${full(sum.hiddenStreamGen)} / ${full(sum.totalStreamGen)} \u6B21\u6D41\u5F0F`, `${full(sum.hiddenStreamGen)} / ${full(sum.totalStreamGen)} streams`)
+          ),
+          makeKpi(
+            w("\u6DF1\u5EA6\u590D\u5BA1\u4F30\u7B97", "Deep review est."),
+            heavyEst,
+            w(`${full(sum.heavyTriggered)} \u6B21\u62E6\u622A`, `${full(sum.heavyTriggered)} triggered`)
+          ),
+          makeKpi(
+            w("\u5BA1\u67E5\u8017\u65F6", "Eval time"),
+            formatBlockedMs(sum.blockedMs),
+            w(`${safetyData.sourceCount} \u4EFD\u65E5\u5FD7`, `${safetyData.sourceCount} log source(s)`)
+          )
+        );
+        nodes.push(kpis);
+        const normalCount = Math.max(0, sum.totalStreamGen - sum.flashLiteCalls - sum.heavyCalls);
+        const totalParts = normalCount + sum.flashLiteCalls + sum.heavyCalls;
+        const segBar = createDomNode("div", "safety-seg-bar");
+        const segNormal = createDomNode("i", "safety-seg-normal");
+        const segLight = createDomNode("i", "safety-seg-light");
+        const segHeavy = createDomNode("i", "safety-seg-heavy");
+        if (totalParts > 0) {
+          segNormal.style.width = `${normalCount / totalParts * 100}%`;
+          segLight.style.width = `${sum.flashLiteCalls / totalParts * 100}%`;
+          segHeavy.style.width = `${sum.heavyCalls / totalParts * 100}%`;
+        } else {
+          segNormal.style.width = "100%";
+        }
+        segBar.append(segNormal, segLight, segHeavy);
+        nodes.push(segBar);
+        const legend = createDomNode("div", "safety-legend");
+        const makeLeg = (swatchCls, lbl, val) => {
+          const el2 = createDomNode("div", "safety-legend-item");
+          el2.append(
+            createDomNode("i", `safety-swatch ${swatchCls}`),
+            createDomNode("span", "", lbl),
+            createDomNode("strong", "", full(val))
+          );
+          return el2;
+        };
+        legend.append(
+          makeLeg("safety-seg-normal", w("\u6B63\u5E38\u5BF9\u8BDD", "Normal"), normalCount),
+          makeLeg("safety-seg-light", w("\u8F7B\u91CF\u9884\u68C0", "Flash Lite"), sum.flashLiteCalls),
+          makeLeg("safety-seg-heavy", w("\u6DF1\u5EA6\u590D\u5BA1", "Sonar"), sum.heavyCalls)
+        );
+        nodes.push(legend);
+        if (sum.rateLimit429Count > 0 || sum.fallbackCount > 0) {
+          nodes.push(
+            createDomNode(
+              "div",
+              "insight-alert",
+              w(
+                `\u68C0\u6D4B\u5230 429 \u9650\u6D41 ${sum.rateLimit429Count} \u6B21 \xB7 \u9884\u68C0\u5931\u8D25\u653E\u884C ${sum.fallbackCount} \u6B21`,
+                `Rate-limit 429: ${sum.rateLimit429Count} \xB7 Pre-check fallback: ${sum.fallbackCount}`
+              )
+            )
+          );
+        }
+      }
+      card.replaceChildren(...nodes);
+    };
+    return {
+      render() {
+        if (disposed) return;
+        ensureSourcesLoaded();
+        ensureSafetyLoaded();
+        renderSourcesCard();
+        renderSafetyCard();
+      },
+      invalidate() {
+        sourceCacheKey = "";
+        safetyLoaded = false;
+      },
+      dispose() {
+        disposed = true;
+        sourceSeq++;
+        safetySeq++;
+      }
+    };
   }
 
   // src/ui/usage-modal/pricing-modal.ts
@@ -8108,6 +8485,7 @@ ${FONT_POPOVER_CSS}`;
     });
     const manual = bindManualModal(ctx);
     const requestLogs = createRequestLogsController(ctx, palette, options);
+    const overviewInsights = createOverviewInsightsController(ctx, options);
     let pricingModal;
     bindAccountSwitcher(ctx);
     const focusTrap = createFocusTrap(ctx, {
@@ -8142,9 +8520,14 @@ ${FONT_POPOVER_CSS}`;
       renderKpiCards(ctx, value);
       void syncAccountSwitcher(ctx);
       renderManualEntries(ctx);
-      if (state.tab === "overview") heatmap.renderHeat();
-      else if (state.tab === "details") chart.renderChart();
-      else requestLogs.render();
+      if (state.tab === "overview") {
+        heatmap.renderHeat();
+        overviewInsights.render();
+      } else if (state.tab === "details") {
+        chart.renderChart();
+      } else {
+        requestLogs.render();
+      }
     };
     pricingModal = bindPricingModal(ctx, () => {
       state.lastKey = "";
@@ -8187,6 +8570,7 @@ ${FONT_POPOVER_CSS}`;
         state.anchor ||= data.today;
         state.cycleDataKey = "";
         state.logsDataKey = "";
+        overviewInsights.invalidate();
         state.lastKey = contentKey(data);
         dayIndex.rebuild(data);
         events.loadPreferencesIfNeeded();
@@ -8227,6 +8611,7 @@ ${FONT_POPOVER_CSS}`;
           state.logsData = null;
           state.logsDataKey = "";
           state.logsError = null;
+          overviewInsights.invalidate();
           state.lastAccQueryKey = "";
           state.year = data.today.slice(0, 4);
           state.anchor = data.today;
@@ -8257,6 +8642,7 @@ ${FONT_POPOVER_CSS}`;
         state.disposed = true;
         themeObserver.disconnect();
         events.dispose();
+        overviewInsights.dispose();
         requestLogs.dispose();
         projectDetail.dispose();
         heatmap.dispose();
@@ -11120,10 +11506,39 @@ ${FONT_POPOVER_CSS}`;
     cacheScopeGroup.append(btnScopeSession, btnScopeTurn);
     cacheScopeRow.append(cacheScopeLabel, cacheScopeGroup);
     const waitSecField = makeNumberField("monitor-wait-sec", 0, 999);
+    let inlineBarState = resolveInlineBarPrefs(options.initialPreferences);
+    const inlineBarRow = doc.createElement("div");
+    inlineBarRow.className = "settings-monitor-field settings-inline-row";
+    const inlineBarLabel = doc.createElement("span");
+    const inlinePillsWrap = doc.createElement("div");
+    inlinePillsWrap.className = "settings-inline-pills";
+    inlinePillsWrap.setAttribute("role", "group");
+    const inlinePillButtons = /* @__PURE__ */ new Map();
+    const syncInlineBarInputs = () => {
+      for (const [key, btn] of inlinePillButtons.entries()) {
+        setAttr(btn, "aria-pressed", String(inlineBarState[key]));
+      }
+    };
+    for (const key of INLINE_BAR_PREFERENCE_KEYS) {
+      const btn = doc.createElement("button");
+      btn.type = "button";
+      btn.className = "settings-inline-pill";
+      btn.dataset.prefKey = key;
+      btn.addEventListener("click", () => {
+        const next = !inlineBarState[key];
+        inlineBarState = { ...inlineBarState, [key]: next };
+        syncInlineBarInputs();
+        void onMonitorPrefsChange?.({ [key]: next });
+      });
+      inlinePillButtons.set(key, btn);
+      inlinePillsWrap.append(btn);
+    }
+    inlineBarRow.append(inlineBarLabel, inlinePillsWrap);
     const syncMonitorInputs = () => {
       setAttr(btnScopeSession, "aria-pressed", String(monitorState.cacheChipScope === "session"));
       setAttr(btnScopeTurn, "aria-pressed", String(monitorState.cacheChipScope === "turn"));
       waitSecField.inputEl.value = String(monitorState.firstTokenWaitSeconds);
+      syncInlineBarInputs();
     };
     const commitMonitorChange = (patch) => {
       monitorState = resolveMonitorPrefs({ ...monitorState, ...patch });
@@ -11147,9 +11562,16 @@ ${FONT_POPOVER_CSS}`;
       commitMonitorChange({ firstTokenWaitSeconds: readIntInput(waitSecField.inputEl, monitorState.firstTokenWaitSeconds) });
     });
     monitorResetBtn.addEventListener("click", () => {
-      commitMonitorChange({ ...DEFAULT_MONITOR_PREFS });
+      monitorState = resolveMonitorPrefs(DEFAULT_MONITOR_PREFS);
+      inlineBarState = { ...DEFAULT_INLINE_BAR_PREFS };
+      syncMonitorInputs();
+      void onMonitorPrefsChange?.({
+        cacheChipScope: monitorState.cacheChipScope,
+        firstTokenWaitSeconds: monitorState.firstTokenWaitSeconds,
+        ...DEFAULT_INLINE_BAR_PREFS
+      });
     });
-    monitorGrid.append(cacheScopeRow, waitSecField.row);
+    monitorGrid.append(cacheScopeRow, waitSecField.row, inlineBarRow);
     monitorSection.append(monitorHead, monitorGrid);
     popover.append(debugSection, div1, accountSection, divAccount, langSection, div2, fontSection, div3, monitorSection);
     mountRoot.append(popover);
@@ -11291,6 +11713,11 @@ ${FONT_POPOVER_CSS}`;
       setText(btnScopeSession, t("settingsCacheScopeSession"));
       setText(btnScopeTurn, t("settingsCacheScopeTurn"));
       setText(waitSecField.labelEl, t("settingsWaitAlert"));
+      setText(inlineBarLabel, t("inlineBarSection"));
+      setAttr(inlinePillsWrap, "aria-label", t("inlineBarSection"));
+      for (const [key, btn] of inlinePillButtons.entries()) {
+        setText(btn, t(key));
+      }
       syncMonitorInputs();
     };
     const syncPreferences = (prefs) => {
@@ -11308,8 +11735,11 @@ ${FONT_POPOVER_CSS}`;
         }
       }
       const nextMonitor = resolveMonitorPrefs(prefs);
-      if (nextMonitor.cacheChipScope !== monitorState.cacheChipScope || nextMonitor.firstTokenWaitSeconds !== monitorState.firstTokenWaitSeconds) {
+      const nextInline = resolveInlineBarPrefs(prefs);
+      const inlineChanged = INLINE_BAR_PREFERENCE_KEYS.some((k) => nextInline[k] !== inlineBarState[k]);
+      if (nextMonitor.cacheChipScope !== monitorState.cacheChipScope || nextMonitor.firstTokenWaitSeconds !== monitorState.firstTokenWaitSeconds || inlineChanged) {
         monitorState = nextMonitor;
+        inlineBarState = nextInline;
         syncMonitorInputs();
       }
     };
@@ -12281,7 +12711,9 @@ ${FONT_POPOVER_CSS}`;
         getProjectUsage: (input) => controller.apiJson("/api/usage/project-overview", input),
         getProjectDetail: (input) => controller.apiJson("/api/usage/project-detail", input),
         getQuotaCycleUsage: (input) => controller.apiJson("/api/usage/quota-cycle", input),
-        getUsageRequestLogs: (input) => controller.apiJson("/api/usage/request-logs", input)
+        getUsageRequestLogs: (input) => controller.apiJson("/api/usage/request-logs", input),
+        getClientSources: (input) => controller.apiJson("/api/usage/client-sources", input ?? {}),
+        getSafetyAudit: () => controller.apiJson("/api/usage/safety-audit")
       };
       const currentPrefs = state.snapshot?.preferences && !("error" in state.snapshot.preferences) ? state.snapshot.preferences : void 0;
       localUsage = createUsageDashboard({

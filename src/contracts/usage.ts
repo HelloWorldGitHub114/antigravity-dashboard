@@ -391,3 +391,83 @@ export interface UsageRequestLogSnapshot {
   items: UsageRequestLogItem[];
   updatedAt: string;
 }
+
+export interface SafetyMonitorWindowSummary {
+  totalStreamGen: number;
+  hiddenStreamGen: number;
+  hiddenRatio: number;
+  flashLiteCalls: number;
+  flashLiteTriggered: number;
+  heavyCalls: number;
+  heavyTriggered: number;
+  heavyTrajChars: number;
+  flashLiteTrajChars: number;
+  estInputTokensLower: number;
+  estInputTokensUpper: number;
+  blockedMs: number;
+  rateLimit429Count: number;
+  fallbackCount: number;
+}
+
+export interface SafetyMonitorSnapshot {
+  scannedAtMs: number;
+  hasActiveSources: boolean;
+  sourceCount: number;
+  window5h: SafetyMonitorWindowSummary;
+  window24h: SafetyMonitorWindowSummary;
+  window7d: SafetyMonitorWindowSummary;
+  lastHeavyEventAtMs: number | null;
+  lastAnyMonitorAtMs: number | null;
+  last429AtMs: number | null;
+  lastFallbackAtMs: number | null;
+  alerts: {
+    has429Fallback: boolean;
+    hasHeavyBurst: boolean;
+    nearFlashLiteLimit: boolean;
+  };
+}
+
+export type ClientSourceKind = 'app' | 'ide' | 'cli' | 'remote';
+
+export interface ClientSourceRequest {
+  scope?: string | null;
+  range?: 'today' | '7d' | '30d' | 'all';
+  from?: string | null;
+  to?: string | null;
+}
+
+export interface ClientSourceModelEntry {
+  model: string;
+  totalTokens: number;
+  requests: number;
+  uncached: number;
+  cacheRead: number;
+  cacheWrite: number;
+  output: number;
+  costUsd: number | null;
+}
+
+export interface ClientSourceBucket {
+  key: ClientSourceKind;
+  label: string;
+  requests: number;
+  conversations: number;
+  uncached: number;
+  cacheRead: number;
+  cacheWrite: number;
+  output: number;
+  totalTokens: number;
+  costUsd: number;
+  share: number;
+  models: ClientSourceModelEntry[];
+}
+
+export interface ClientSourceBreakdownSnapshot {
+  scope: string;
+  from: string | null;
+  to: string | null;
+  totalTokens: number;
+  totalRequests: number;
+  totalCostUsd: number;
+  sources: ClientSourceBucket[];
+}

@@ -1416,6 +1416,8 @@ var LazyVertexController = class {
 import {
   DesktopUsage,
   UsageLedger,
+  createSafetyMonitorScanner,
+  queryClientSourcesBreakdown,
   queryProjectConversationDetail,
   queryProjectUsageOverview,
   queryQuotaCycleUsage,
@@ -1502,6 +1504,10 @@ function startPreviewServer(options) {
         res.end(JSON.stringify(await usageBridge.getRecordingAccount()));
         return;
       }
+      if (url.pathname === "/api/usage/safety-audit" && req.method === "GET" && usageBridge?.getSafetyAudit) {
+        res.end(JSON.stringify(await usageBridge.getSafetyAudit()));
+        return;
+      }
       if (req.method === "POST" && sameOrigin) {
         const isJson = String(req.headers["content-type"]).startsWith("application/json");
         if (url.pathname === "/api/preferences" && !isJson) {
@@ -1533,6 +1539,8 @@ function startPreviewServer(options) {
             else if (url.pathname === "/api/usage/project-detail") res.end(JSON.stringify(await usageBridge.getProjectDetail(parsed)));
             else if (url.pathname === "/api/usage/quota-cycle" && usageBridge.getQuotaCycleUsage) res.end(JSON.stringify(await usageBridge.getQuotaCycleUsage(parsed)));
             else if (url.pathname === "/api/usage/request-logs" && usageBridge.getUsageRequestLogs) res.end(JSON.stringify(await usageBridge.getUsageRequestLogs(parsed)));
+            else if (url.pathname === "/api/usage/client-sources" && usageBridge.getClientSources) res.end(JSON.stringify(await usageBridge.getClientSources(parsed)));
+            else if (url.pathname === "/api/usage/safety-audit" && usageBridge.getSafetyAudit) res.end(JSON.stringify(await usageBridge.getSafetyAudit()));
             else {
               res.writeHead(404);
               res.end();
@@ -1706,6 +1714,9 @@ var createLocalIdentityResolver = (ledger, profileKey, isVertex = false) => asyn
   return createHash("sha256").update(`${prefix}${profileKey}`).digest("hex");
 };
 var proLedger = new UsageLedger(join6(paths.data, "usage-v1"));
+var proSafetyScanner = createSafetyMonitorScanner({
+  stateFile: join6(paths.data, "safety-monitor-v1.json")
+});
 var proConversationsDir = defaultConversationsDir("app", paths.home);
 var store = new MetricsStore(void 0, {
   dataDir: paths.data,
@@ -1858,7 +1869,14 @@ var proUsageBridge = {
     store,
     activeScope: store.identity ?? null,
     input
-  })
+  }),
+  getClientSources: (input) => queryClientSourcesBreakdown({
+    ledger: usage.ledger,
+    store,
+    activeScope: store.identity ?? null,
+    input
+  }),
+  getSafetyAudit: () => proSafetyScanner.refresh()
 };
 var integration = new RuntimeUi({
   snapshot: (input) => metrics(input),
@@ -1881,6 +1899,8 @@ var integration = new RuntimeUi({
   getProjectDetail: proUsageBridge.getProjectDetail,
   getQuotaCycleUsage: proUsageBridge.getQuotaCycleUsage,
   getUsageRequestLogs: proUsageBridge.getUsageRequestLogs,
+  getClientSources: proUsageBridge.getClientSources,
+  getSafetyAudit: proUsageBridge.getSafetyAudit,
   clearTimeline: (input) => store.clearTimeline(input?.conversationId || null)
 });
 var vertexRoot = join6(homedir2(), ".antigravity-vertex");
@@ -2004,6 +2024,19 @@ var createVertexInstance = () => {
         input
       });
     },
+    getClientSources: (input) => {
+      vertexController?.recordActivity("runtime-ui-usage");
+      return queryClientSourcesBreakdown({
+        ledger: vertexUsage.ledger,
+        store: vStore,
+        activeScope: vStore.identity ?? null,
+        input
+      });
+    },
+    getSafetyAudit: () => {
+      vertexController?.recordActivity("runtime-ui-usage");
+      return proSafetyScanner.refresh();
+    },
     clearTimeline: (input) => {
       vertexController?.recordActivity("runtime-ui-timeline");
       return vStore.clearTimeline(input?.conversationId || null);
@@ -2033,7 +2066,7 @@ var runVertexMetrics = async (input) => {
 var errorMessage2 = (error) => error instanceof Error ? error.message : String(error);
 var prefError2 = (error) => {
   const msg = errorMessage2(error);
-  return msg === "Invalid timeline preference" || msg === "Invalid font scale preference" || msg === "Invalid debug launch preference" || msg === "Invalid model pricing preference" ? msg : "Language preference could not be saved";
+  return msg === "Invalid timeline preference" || msg === "Invalid font scale preference" || msg === "Invalid debug launch preference" || msg === "Invalid model pricing preference" || msg === "Invalid monitor threshold preference" || msg === "Invalid inline bar preference" ? msg : "Language preference could not be saved";
 };
 if (isSidecar) {
   const { SidecarApp, Response } = await loadSidecarSdk();
@@ -2166,6 +2199,9 @@ if (isSidecar) {
   app.api("/api/usage/project-detail", (data) => proUsageBridge.getProjectDetail(data), "POST");
   app.api("/api/usage/quota-cycle", (data) => proUsageBridge.getQuotaCycleUsage(data), "POST");
   app.api("/api/usage/request-logs", (data) => proUsageBridge.getUsageRequestLogs(data), "POST");
+  app.api("/api/usage/client-sources", (data) => proUsageBridge.getClientSources(data), "POST");
+  app.api("/api/usage/safety-audit", () => proUsageBridge.getSafetyAudit(), "GET");
+  app.api("/api/usage/safety-audit", () => proUsageBridge.getSafetyAudit(), "POST");
   app.api("/api/preferences", () => livePreferences.snapshot(), "GET");
   app.api("/api/preferences", async (data) => {
     try {

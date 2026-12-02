@@ -1,5 +1,5 @@
 import type { QuotaGroup, RuntimeBridgeApi } from '../../contracts/index.ts';
-import { resolveFontScale } from '../../contracts/preferences.ts';
+import { resolveFontScale, resolveInlineBarPrefs } from '../../contracts/preferences.ts';
 import { setMarkup as sharedSetMarkup } from '../../shared/dom.ts';
 import { CardInteractionController } from './card-interactions.ts';
 import {
@@ -227,6 +227,23 @@ export default function installAgPulseInlineWidget(): void {
         guide.sync(prefs);
         preferences.sync(prefs);
         if (root) render();
+      },
+      onToggleCollapse: () => {
+        const basePrefs =
+          polling.data?.preferences && !('error' in polling.data.preferences)
+            ? polling.data.preferences
+            : undefined;
+        const nextCollapsed = !resolveInlineBarPrefs(basePrefs).inlineBarCollapsed;
+        if (polling.data) {
+          const prevObj =
+            polling.data.preferences && !('error' in polling.data.preferences)
+              ? polling.data.preferences
+              : ({} as Record<string, unknown>);
+          polling.data.preferences = { ...prevObj, inlineBarCollapsed: nextCollapsed } as typeof polling.data.preferences;
+        }
+        cards.hide();
+        render();
+        void polling.setPreferences({ inlineBarCollapsed: nextCollapsed }).catch(() => {});
       },
       onObserveComposer: observeComposer,
     });

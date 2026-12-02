@@ -8,6 +8,8 @@ import { SidecarOwner } from '../platform/sidecar-owner.ts';
 import {
   DesktopUsage as LocalUsage,
   UsageLedger,
+  createSafetyMonitorScanner,
+  queryClientSourcesBreakdown,
   queryProjectConversationDetail,
   queryProjectUsageOverview,
   queryQuotaCycleUsage,
@@ -50,6 +52,9 @@ const store = new MetricsStore(client, {
 const usage = new LocalUsage(store, new UsageLedger(join(data, 'usage-v1'), { source: 'ide-local' }), {
   host: 'ide',
   owns: () => ownership.running,
+});
+const ideSafetyScanner = createSafetyMonitorScanner({
+  stateFile: join(data, 'safety-monitor-v1.json'),
 });
 store.onTrajectory = (scope, id, raw) => usage.ingest(scope, id, raw);
 
@@ -168,6 +173,14 @@ const ui = new RuntimeUi({
       activeScope: store.identity ?? null,
       input,
     }),
+  getClientSources: (input) =>
+    queryClientSourcesBreakdown({
+      ledger: usage.ledger,
+      store,
+      activeScope: store.identity ?? null,
+      input,
+    }),
+  getSafetyAudit: () => ideSafetyScanner.refresh(),
   clearTimeline: (input) => store.clearTimeline(input?.conversationId || null),
   targetOrigin: () => 'vscode-file://vscode-app',
   discover: async () => {

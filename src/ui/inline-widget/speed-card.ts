@@ -1,5 +1,5 @@
 import type { SpeedMetrics, TokenSummary } from '../../contracts/index.ts';
-import { resolveMonitorPrefs } from '../../contracts/preferences.ts';
+import { resolveInlineBarPrefs, resolveMonitorPrefs } from '../../contracts/preferences.ts';
 import { setAttr, setStyle, setText } from '../../shared/dom.ts';
 import { compact, count, percent, rate } from '../../shared/format.ts';
 import {
@@ -31,13 +31,43 @@ export function renderSpeedContextCacheCards(params: {
   const $ = (id: string) => root.getElementById(id);
   const t = language.t;
   const speed = data.speed;
+  const inlinePrefs = resolveInlineBarPrefs(data.preferences);
+  const barEl = root.querySelector<HTMLElement>('.bar');
+  barEl?.classList.toggle('is-collapsed', inlinePrefs.inlineBarCollapsed);
+  const collapseBtn = $('inline-collapse-btn') as HTMLButtonElement | null;
+  if (collapseBtn) {
+    setAttr(collapseBtn, 'aria-expanded', String(!inlinePrefs.inlineBarCollapsed));
+    const tip = inlinePrefs.inlineBarCollapsed ? t('inlineExpandTip') : t('inlineCollapseTip');
+    collapseBtn.title = tip;
+    setAttr(collapseBtn, 'aria-label', tip);
+  }
 
-  toggleHidden(root.querySelector<HTMLElement>('[data-card="speed"]'), !lastConversation && !surface?.showEmpty);
-  toggleHidden(
-    root.querySelector<HTMLElement>('[data-card="cache"]'),
-    !lastConversation && !surface?.showEmpty && !data.usage,
-  );
-  toggleHidden(root.querySelector<HTMLElement>('[data-card="context"]'), false);
+  const closeHiddenCard = (cardId: string): void => {
+    const cardEl = $(cardId) as HTMLElement | null;
+    if (cardEl && !cardEl.hidden) {
+      if (cardEl.hasAttribute('popover') && cardEl.matches(':popover-open')) {
+        try { cardEl.hidePopover(); } catch {}
+      }
+      toggleHidden(cardEl, true);
+    }
+  };
+
+  const showSpeedChip =
+    !inlinePrefs.inlineBarCollapsed &&
+    inlinePrefs.inlineShowSpeed &&
+    Boolean(lastConversation || surface?.showEmpty);
+  const showCacheChip =
+    !inlinePrefs.inlineBarCollapsed &&
+    inlinePrefs.inlineShowCache &&
+    Boolean(lastConversation || surface?.showEmpty || data.usage);
+  const showContextChip = !inlinePrefs.inlineBarCollapsed && inlinePrefs.inlineShowContext;
+
+  toggleHidden(root.querySelector<HTMLElement>('[data-card="speed"]'), !showSpeedChip);
+  if (!showSpeedChip) closeHiddenCard('speed-card');
+  toggleHidden(root.querySelector<HTMLElement>('[data-card="cache"]'), !showCacheChip);
+  if (!showCacheChip) closeHiddenCard('cache-card');
+  toggleHidden(root.querySelector<HTMLElement>('[data-card="context"]'), !showContextChip);
+  if (!showContextChip) closeHiddenCard('context-card');
 
   const context = speed?.context;
   const hasCapacity = typeof context?.usedFraction === 'number';
@@ -322,13 +352,15 @@ export function tickInlineMonitorLive(
   const err = speed?.requestError ?? null;
   const waitAlert = summarizeActiveWaitAlert(speed?.turnQueue, nowMs, prefs.firstTokenWaitSeconds);
   const badge = resolveAlertBadge(err, waitAlert, t);
+  const inlinePrefs = resolveInlineBarPrefs(data.preferences);
+  const showAlertChip = badge.visible && !inlinePrefs.inlineBarCollapsed && inlinePrefs.inlineShowAlert;
   const alertChip = root.querySelector<HTMLElement>('[data-card="alert"]');
   if (alertChip) {
-    toggleHidden(alertChip, !badge.visible);
+    toggleHidden(alertChip, !showAlertChip);
     alertChip.dataset.severity = badge.severity;
-    if (badge.visible) setText($('alert-chip-text'), badge.label);
+    if (showAlertChip) setText($('alert-chip-text'), badge.label);
   }
-  if (!badge.visible) {
+  if (!showAlertChip) {
     const alertCard = $('alert-card') as HTMLElement | null;
     if (alertCard && !alertCard.hidden) {
       if (alertCard.hasAttribute('popover') && alertCard.matches(':popover-open')) {

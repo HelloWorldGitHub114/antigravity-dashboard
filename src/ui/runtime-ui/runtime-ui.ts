@@ -52,6 +52,8 @@ export class RuntimeUi {
   getProjectDetail: RuntimeUiOptions['getProjectDetail'];
   getQuotaCycleUsage: RuntimeUiOptions['getQuotaCycleUsage'];
   getUsageRequestLogs: RuntimeUiOptions['getUsageRequestLogs'];
+  getClientSources: RuntimeUiOptions['getClientSources'];
+  getSafetyAudit: RuntimeUiOptions['getSafetyAudit'];
   clearTimeline: RuntimeUiOptions['clearTimeline'];
 
   constructor({
@@ -80,6 +82,8 @@ export class RuntimeUi {
     getProjectDetail = null,
     getQuotaCycleUsage = null,
     getUsageRequestLogs = null,
+    getClientSources = null,
+    getSafetyAudit = null,
     clearTimeline = null,
   }: RuntimeUiOptions = {}) {
     this.snapshot = snapshot;
@@ -118,6 +122,8 @@ export class RuntimeUi {
     this.getProjectDetail = getProjectDetail;
     this.getQuotaCycleUsage = getQuotaCycleUsage;
     this.getUsageRequestLogs = getUsageRequestLogs;
+    this.getClientSources = getClientSources;
+    this.getSafetyAudit = getSafetyAudit;
     this.clearTimeline = clearTimeline;
   }
 

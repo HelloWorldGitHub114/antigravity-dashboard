@@ -34,6 +34,7 @@ export interface MountShadowDomOptions {
   polling: WidgetPollingState;
   onChooseLanguage: (next: LanguageCode) => Promise<void>;
   onFontScaleChange?: (prefs: PreferencesSnapshot) => void;
+  onToggleCollapse?: () => void;
   onObserveComposer: () => void;
 }
 
@@ -59,6 +60,7 @@ export function mountWidgetShadowDom(options: MountShadowDomOptions): MountedSha
     polling,
     onChooseLanguage,
     onFontScaleChange,
+    onToggleCollapse,
     onObserveComposer,
   } = options;
 
@@ -125,6 +127,10 @@ export function mountWidgetShadowDom(options: MountShadowDomOptions): MountedSha
   polling.report('mounted', { editorFound: true, composerFound: true });
   onObserveComposer();
   cards.bindShadowInteractions(root, node);
+  root.getElementById('inline-collapse-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onToggleCollapse?.();
+  });
 
   let usageDashboard: UsageDashboardHandle | null = null;
   if (win.__agPulseUsageFactory) {

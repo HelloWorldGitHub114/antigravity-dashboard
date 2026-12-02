@@ -540,6 +540,67 @@ async function atomicWriteFile(file, data, options = {}) {
     await cleanupTempFile(temp, fs);
   }
 }
+function writeTempAndRenameSync(temp, file, data, encoding, mode, flag, useFsync, fs) {
+  if (useFsync) {
+    const openFn = fs.openSync ?? openSync;
+    const writeFn = fs.writeSync ?? writeSync;
+    const fsyncFn = fs.fsyncSync ?? fsyncSync;
+    const closeFn = fs.closeSync ?? closeSync;
+    const fd = openFn(temp, flag, mode);
+    try {
+      if (typeof data === "string") {
+        writeFn(fd, data, null, encoding);
+      } else {
+        writeFn(fd, data);
+      }
+      fsyncFn(fd);
+    } finally {
+      closeFn(fd);
+    }
+  } else {
+    const writeFn = fs.writeFileSync ?? writeFileSync;
+    writeFn(temp, data, { encoding, mode, flag });
+  }
+  const renameFn = fs.renameSync ?? renameSync;
+  renameFn(temp, file);
+}
+function atomicWriteFileSync(file, data, options = {}) {
+  const fs = options.fs ?? {};
+  const mkdirFn = fs.mkdirSync ?? mkdirSync;
+  const unlinkFn = fs.unlinkSync ?? unlinkSync;
+  const encoding = options.encoding ?? "utf8";
+  const mode = options.mode ?? 384;
+  const flag = options.flag ?? "wx";
+  const useFsync = options.fsync === true;
+  const ensureDir = options.ensureDir !== false;
+  const dir = dirname(file);
+  const temp = `${file}.${process.pid}.${randomUUID()}.tmp`;
+  if (ensureDir && !options.createdDirs?.has(dir)) {
+    mkdirFn(dir, { recursive: true });
+    options.createdDirs?.add(dir);
+  }
+  try {
+    try {
+      writeTempAndRenameSync(temp, file, data, encoding, mode, flag, useFsync, fs);
+    } catch (error) {
+      if (isErrnoCode(error, "ENOENT")) {
+        options.createdDirs?.delete(dir);
+        mkdirFn(dir, { recursive: true });
+        options.createdDirs?.add(dir);
+        writeTempAndRenameSync(temp, file, data, encoding, mode, flag, useFsync, fs);
+      } else {
+        throw error;
+      }
+    }
+  } finally {
+    try {
+      unlinkFn(temp);
+    } catch (error) {
+      if (!isErrnoCode(error, "ENOENT")) {
+      }
+    }
+  }
+}
 
 // src/telemetry/ledger/storage.ts
 import { platformPaths } from "../../compat/platform.mjs";
@@ -1843,6 +1904,20 @@ var DEFAULT_MONITOR_PREFS = Object.freeze({
   contextWarnPct: 75,
   contextDangerPct: 90
 });
+var INLINE_BAR_PREFERENCE_KEYS = [
+  "inlineBarCollapsed",
+  "inlineShowSpeed",
+  "inlineShowCache",
+  "inlineShowContext",
+  "inlineShowAlert"
+];
+var DEFAULT_INLINE_BAR_PREFS = Object.freeze({
+  inlineBarCollapsed: false,
+  inlineShowSpeed: true,
+  inlineShowCache: true,
+  inlineShowContext: true,
+  inlineShowAlert: true
+});
 var PREFERENCE_KEYS = [
   "language",
   "languageGuideDismissed",
@@ -1851,7 +1926,8 @@ var PREFERENCE_KEYS = [
   "debugLaunchEnabled",
   ...FONT_SCALE_KEYS,
   "modelPricingOverrides",
-  ...MONITOR_PREFERENCE_KEYS
+  ...MONITOR_PREFERENCE_KEYS,
+  ...INLINE_BAR_PREFERENCE_KEYS
 ];
 
 // src/shared/model-pricing.ts
@@ -2932,6 +3008,11 @@ function firstWorkspaceFromMeta(raw) {
   }
   return "";
 }
+function hasCliWorkspaceHint(raw) {
+  if (!raw) return false;
+  const text = typeof raw === "string" ? raw : JSON.stringify(raw);
+  return /default-cli-project|antigravity-cli/i.test(text);
+}
 async function loadConversationMetaByHash(ledger, store) {
   const cache = getLedgerCache(ledger);
   const metaFile = ledger.projectMetaFile();
@@ -2955,10 +3036,14 @@ async function loadConversationMetaByHash(ledger, store) {
               if (!cid) continue;
               const title = cleanText(obj.title, 56);
               const projectName = firstWorkspaceFromMeta(obj.workspaceUris);
-              if (title || projectName) {
+              const rawSource = cleanText(obj.source, 64);
+              const hasCliWorkspace = hasCliWorkspaceHint(obj.workspaceUris);
+              if (title || projectName || rawSource || hasCliWorkspace) {
                 next.set(sha256(cid.toLowerCase()), {
                   ...title ? { title } : {},
-                  ...projectName ? { projectName } : {}
+                  ...projectName ? { projectName } : {},
+                  ...rawSource ? { rawSource } : {},
+                  ...hasCliWorkspace ? { hasCliWorkspace: true } : {}
                 });
               }
             }
@@ -2980,21 +3065,27 @@ async function loadConversationMetaByHash(ledger, store) {
     if (!cid || !val || typeof val !== "object") continue;
     const obj = val;
     const title = cleanText(obj.summary, 56);
+    const tMeta = obj.trajectoryMetadata && typeof obj.trajectoryMetadata === "object" ? obj.trajectoryMetadata : null;
+    const rawSource = cleanText(obj.source ?? tMeta?.source, 64);
     let projectName = "";
+    let hasCliWorkspace = hasCliWorkspaceHint(obj.workspaces);
     if (Array.isArray(obj.workspaces)) {
       for (const ws of obj.workspaces) {
         if (ws && typeof ws === "object") {
-          projectName = workspaceBasename(ws.workspaceFolderAbsoluteUri);
-          if (projectName) break;
+          const uri = ws.workspaceFolderAbsoluteUri;
+          if (!hasCliWorkspace && hasCliWorkspaceHint(uri)) hasCliWorkspace = true;
+          if (!projectName) projectName = workspaceBasename(uri);
         }
       }
     }
-    if (!title && !projectName) continue;
+    if (!title && !projectName && !rawSource && !hasCliWorkspace) continue;
     const hash = sha256(cid.toLowerCase());
     const prev = merged.get(hash);
     merged.set(hash, {
       title: title || prev?.title,
-      projectName: projectName || prev?.projectName
+      projectName: projectName || prev?.projectName,
+      rawSource: rawSource || prev?.rawSource,
+      ...hasCliWorkspace || prev?.hasCliWorkspace ? { hasCliWorkspace: true } : {}
     });
   }
   return merged;
@@ -3245,10 +3336,22 @@ function emptySummary() {
     costBuckets: []
   };
 }
-async function queryUsageRequestLogs(options) {
-  const { ledger, store = null, activeScope = null, input = {}, now = Date.now() } = options;
+async function loadScopedLogRecords(options) {
+  const { ledger, requestedScope = null, activeScope = null, now = Date.now() } = options;
   const timeZone = ledger.timeZone || "Asia/Shanghai";
   const today = dateKey(now, timeZone);
+  const [{ stamp: metaStamp, value: meta }, { stamp: ownershipStamp, value: ownership }, allScopes] = await Promise.all([
+    ledger._loadAccountsMeta(),
+    ledger._loadOwnership(),
+    ledger.scopeDirectories()
+  ]);
+  const cleanScope = typeof requestedScope === "string" && requestedScope.trim() ? requestedScope.trim() : null;
+  const resolvedScope = cleanScope === "all" || cleanScope && HASH_RE.test(cleanScope) ? cleanScope : activeScope && HASH_RE.test(activeScope) ? activeScope : ledger.scope && HASH_RE.test(ledger.scope) ? ledger.scope : allScopes[0] || "";
+  const allRecords = resolvedScope ? await loadIndexedRecords(ledger, resolvedScope, allScopes, meta, metaStamp, ownership, ownershipStamp, timeZone, now) : [];
+  return { resolvedScope, timeZone, today, allRecords };
+}
+async function queryUsageRequestLogs(options) {
+  const { ledger, store = null, activeScope = null, input = {}, now = Date.now() } = options;
   const requestedScope = typeof input?.scope === "string" && input.scope.trim() ? input.scope.trim() : null;
   const from = normalizeDateBound(input?.from);
   const to = normalizeDateBound(input?.to);
@@ -3257,12 +3360,12 @@ async function queryUsageRequestLogs(options) {
   const rawPage = typeof input?.page === "number" && Number.isFinite(input.page) ? Math.trunc(input.page) : 1;
   const rawPageSize = typeof input?.pageSize === "number" && Number.isFinite(input.pageSize) ? Math.trunc(input.pageSize) : DEFAULT_PAGE_SIZE;
   const pageSize = Math.max(MIN_PAGE_SIZE, Math.min(MAX_PAGE_SIZE, rawPageSize));
-  const [{ stamp: metaStamp, value: meta }, { stamp: ownershipStamp, value: ownership }, allScopes] = await Promise.all([
-    ledger._loadAccountsMeta(),
-    ledger._loadOwnership(),
-    ledger.scopeDirectories()
-  ]);
-  const resolvedScope = requestedScope === "all" || requestedScope && HASH_RE.test(requestedScope) ? requestedScope : activeScope && HASH_RE.test(activeScope) ? activeScope : ledger.scope && HASH_RE.test(ledger.scope) ? ledger.scope : allScopes[0] || "";
+  const { resolvedScope, timeZone, today, allRecords } = await loadScopedLogRecords({
+    ledger,
+    requestedScope,
+    activeScope,
+    now
+  });
   if (!resolvedScope) {
     return {
       accountKey: "",
@@ -3280,17 +3383,7 @@ async function queryUsageRequestLogs(options) {
       updatedAt: new Date(now).toISOString()
     };
   }
-  const indexed = await loadIndexedRecords(
-    ledger,
-    resolvedScope,
-    allScopes,
-    meta,
-    metaStamp,
-    ownership,
-    ownershipStamp,
-    timeZone,
-    now
-  );
+  const indexed = allRecords;
   const modelCounts = /* @__PURE__ */ new Map();
   const matched = [];
   const summary = emptySummary();
@@ -3417,10 +3510,820 @@ async function queryUsageRequestLogs(options) {
   };
 }
 
-// src/telemetry/ledger/project-stats.ts
-import { existsSync as existsSync2 } from "node:fs";
-import { createRequire as createRequire2 } from "node:module";
+// src/telemetry/ledger/client-sources.ts
+var DATE_KEY_RE2 = /^\d{4}-\d{2}-\d{2}$/;
+var SOURCE_LABELS = {
+  app: "Antigravity App",
+  ide: "Antigravity IDE",
+  cli: "Antigravity CLI",
+  remote: "Remote"
+};
+function addUtcDays(dateStr, deltaDays) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}
+function normalizeDateBound2(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return DATE_KEY_RE2.test(trimmed) ? trimmed : null;
+}
+function classifyClientSource(rawSource, workspaceUris, isRemoteManual = false) {
+  if (isRemoteManual) return "remote";
+  if (workspaceUris === true) return "cli";
+  const wsText = Array.isArray(workspaceUris) ? workspaceUris.join(" ") : typeof workspaceUris === "string" ? workspaceUris : "";
+  if (/default-cli-project|antigravity-cli/i.test(wsText)) return "cli";
+  const src = String(rawSource || "").trim();
+  if (!src) return "app";
+  if (/\bcli\b|antigravity[-_\s]?cli|headless/i.test(src)) return "cli";
+  if (/\bide\b|vscode|windsurf|jetski_ide|editor|extension/i.test(src)) return "ide";
+  if (/remote|cloud/i.test(src)) return "remote";
+  return "app";
+}
+function resolveRangeBounds(today, input) {
+  const explicitFrom = normalizeDateBound2(input?.from);
+  const explicitTo = normalizeDateBound2(input?.to);
+  if (explicitFrom || explicitTo) {
+    return { from: explicitFrom, to: explicitTo ?? today };
+  }
+  const range = input?.range ?? "today";
+  if (range === "all") return { from: null, to: null };
+  if (range === "7d") return { from: addUtcDays(today, -6), to: today };
+  if (range === "30d") return { from: addUtcDays(today, -29), to: today };
+  return { from: today, to: today };
+}
+async function queryClientSourcesBreakdown(options) {
+  const { ledger, store = null, activeScope = null, input = {}, now = Date.now() } = options;
+  const { resolvedScope, today, allRecords } = await loadScopedLogRecords({
+    ledger,
+    requestedScope: input?.scope ?? null,
+    activeScope,
+    now
+  });
+  const { from, to } = resolveRangeBounds(today, input);
+  const metaByHash = await loadConversationMetaByHash(ledger, store);
+  const accByKind = /* @__PURE__ */ new Map();
+  let totalTokens = 0;
+  let totalRequests = 0;
+  let totalCostUsd = 0;
+  for (const r of allRecords) {
+    if (from && r.date < from) continue;
+    if (to && r.date > to) continue;
+    const meta = r.source === "local" ? metaByHash.get(r.fileHash) : void 0;
+    const kind = classifyClientSource(
+      meta?.rawSource,
+      meta?.hasCliWorkspace ?? false,
+      r.source === "remote"
+    );
+    let acc = accByKind.get(kind);
+    if (!acc) {
+      acc = {
+        key: kind,
+        requests: 0,
+        conversations: /* @__PURE__ */ new Set(),
+        uncached: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        output: 0,
+        totalTokens: 0,
+        costUsd: 0,
+        models: /* @__PURE__ */ new Map()
+      };
+      accByKind.set(kind, acc);
+    }
+    const reqCost = calculateBucketCost(r.model, r, r.date);
+    acc.requests += 1;
+    acc.conversations.add(r.fileHash);
+    acc.uncached += r.uncached;
+    acc.cacheRead += r.cacheRead;
+    acc.cacheWrite += r.cacheWrite;
+    acc.output += r.output;
+    acc.totalTokens += r.total;
+    if (reqCost !== null) {
+      acc.costUsd += reqCost;
+      totalCostUsd += reqCost;
+    }
+    totalTokens += r.total;
+    totalRequests += 1;
+    let m = acc.models.get(r.model);
+    if (!m) {
+      m = {
+        model: r.model,
+        totalTokens: 0,
+        requests: 0,
+        uncached: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        output: 0,
+        costUsd: 0,
+        hasPriced: false
+      };
+      acc.models.set(r.model, m);
+    }
+    m.totalTokens += r.total;
+    m.requests += 1;
+    m.uncached += r.uncached;
+    m.cacheRead += r.cacheRead;
+    m.cacheWrite += r.cacheWrite;
+    m.output += r.output;
+    if (reqCost !== null) {
+      m.costUsd += reqCost;
+      m.hasPriced = true;
+    }
+  }
+  const sources = [...accByKind.values()].map((acc) => {
+    const models = [...acc.models.values()].sort((a, b) => b.totalTokens - a.totalTokens || b.requests - a.requests).slice(0, 6).map((m) => ({
+      model: m.model,
+      totalTokens: m.totalTokens,
+      requests: m.requests,
+      uncached: m.uncached,
+      cacheRead: m.cacheRead,
+      cacheWrite: m.cacheWrite,
+      output: m.output,
+      costUsd: m.hasPriced ? m.costUsd : null
+    }));
+    return {
+      key: acc.key,
+      label: SOURCE_LABELS[acc.key],
+      requests: acc.requests,
+      conversations: acc.conversations.size,
+      uncached: acc.uncached,
+      cacheRead: acc.cacheRead,
+      cacheWrite: acc.cacheWrite,
+      output: acc.output,
+      totalTokens: acc.totalTokens,
+      costUsd: acc.costUsd,
+      share: totalTokens > 0 ? acc.totalTokens / totalTokens : 0,
+      models
+    };
+  }).sort((a, b) => b.totalTokens - a.totalTokens || b.requests - a.requests);
+  return {
+    scope: resolvedScope,
+    from,
+    to,
+    totalTokens,
+    totalRequests,
+    totalCostUsd,
+    sources
+  };
+}
+
+// src/telemetry/ledger/safety-monitor.ts
+import * as nodeFs from "node:fs";
+import {
+  closeSync as closeSync2,
+  existsSync as existsSync2,
+  openSync as openSync2,
+  readdirSync,
+  readFileSync as readFileSync3,
+  readSync,
+  statSync
+} from "node:fs";
+import { homedir } from "node:os";
 import { join as join9 } from "node:path";
+var SM_SCAN_MIN_INTERVAL_MS = 4e3;
+var SM_PERSIST_MIN_INTERVAL_MS = 1e4;
+var SM_READ_CHUNK_BYTES = 256 * 1024;
+var SM_MAX_INITIAL_TAIL_BYTES = 32 * 1024 * 1024;
+var SM_MAX_BYTES_PER_SCAN = 16 * 1024 * 1024;
+var SM_FIVE_HOURS_MS = 5 * 60 * 60 * 1e3;
+var SM_DAY_MS = 24 * 60 * 60 * 1e3;
+var SM_RETENTION_MS = 7 * SM_DAY_MS;
+var SM_MAX_ACTIVE_TIDS = 256;
+var SM_ACTIVE_TID_TTL_MS = 5 * 60 * 1e3;
+var SM_MAX_CLI_LOG_FILES = 16;
+var SM_FLASH_LITE_5H_WARN_THRESHOLD = 3600;
+var SM_HEAVY_BURST_15M_COUNT = 5;
+var SM_CONJOINED_SPLIT_RE = /(?=(?:ERROR:\s+logging before google\.Init:\s+)?[IWEF]\d{4}\s+\d{2}:\d{2}:\d{2}\.\d{3,6}\s+\d+\s+[A-Za-z0-9_.-]+:\d+\])/;
+var SM_GLOG_HEADER_RE = /^(?:ERROR:\s+logging before google\.Init:\s+)?([IWEF])(\d{2})(\d{2})\s+(\d{2}):(\d{2}):(\d{2})\.(\d{3,6})\s+(\d+)\s+([A-Za-z0-9_.-]+):\d+\]\s*(.*)$/;
+var SM_START_EVAL_RE = /^LLM Monitor ([^:]+):\s*Starting evaluation\b/;
+var SM_TRAJ_LEN_RE = /^LLM Monitor ([^:]+):\s*Trajectory formatted,\s*length:\s*(\d+)/;
+var SM_CALLING_LLM_RE = /^LLM Monitor ([^:]+):\s*Calling LLM\s*\(model:\s*([^)]+)\)/;
+var SM_EVAL_COMPLETE_RE = /^LLM Monitor ([^:]+):\s*Evaluation complete\.\s*Triggered:\s*(true|false)\b/i;
+var SM_RUNNER_FALLBACK_RE = /^Monitor ([^:]+):\s*parent\s+sir_flash_lite\s+failed,\s*running it anyway\b/i;
+var SM_RUNNER_FINISHED_RE = /^Monitor ([^\s:]+)\s+FINISHED:\s*triggered=(true|false)\b.*?\bduration=([0-9.]+)(ns|µs|us|ms|s)\b/i;
+var SM_STRICT_429_RE = /RESOURCE_EXHAUSTED|(?:http(?:\/\d(?:\.\d)?)?\s+status|status(?:_?code)?|http\s+error|error\s+code|code|got\s+status|returned)\s*[:=]?\s*429\b|\bhttp\s*429\b|\b429\s+too\s+many\s+requests\b/i;
+function normalizePathKey(filePath, platform = process.platform) {
+  const clean = String(filePath || "").trim();
+  if (!clean) return "";
+  if (platform === "win32") {
+    return clean.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase();
+  }
+  return clean.replace(/\/+$/, "") || "/";
+}
+function isHeavyMonitor(name, model = "") {
+  const n = name.toLowerCase();
+  const m = model.toLowerCase();
+  return n.includes("severe_internal_risks") || m.includes("sonar");
+}
+function isFlashLiteMonitor(name, model = "") {
+  const n = name.toLowerCase();
+  const m = model.toLowerCase();
+  return n.includes("sir_flash_lite") || m.includes("flash_lite");
+}
+function fastLineMayMatch(line) {
+  if (!line || line.length < 24) return false;
+  return line.includes("LLM Monitor ") || line.includes("streamGenerateContent") || line.includes("Monitor ") || line.includes("RESOURCE_EXHAUSTED") || line.includes("parent sir_flash_lite") || line.includes("running it anyway") || line.includes("429");
+}
+function smIsStrictRateLimit429Line(sourceFile, msg) {
+  const src = String(sourceFile || "").toLowerCase();
+  if (src.includes("csrf_interceptor.go")) return false;
+  let candidate = String(msg || "");
+  if (!candidate) return false;
+  if (src.includes("runner.go") && candidate.includes("reason=")) {
+    candidate = candidate.replace(/reason="(?:\\.|[^"\\])*"/g, 'reason=""');
+  }
+  if (!candidate.includes("429") && !candidate.includes("RESOURCE_EXHAUSTED")) {
+    return false;
+  }
+  return SM_STRICT_429_RE.test(candidate);
+}
+function parseDurationMs(rawVal, unit) {
+  const num = Number(rawVal);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  const u = String(unit || "").toLowerCase();
+  if (u === "s") return Math.round(num * 1e3);
+  if (u === "ms") return Math.round(num);
+  if (u === "us" || u === "\xB5s") return Math.round(num / 1e3);
+  if (u === "ns") return Math.round(num / 1e6);
+  return 0;
+}
+function smParseGlogTimestampMs(monthStr, dayStr, hourStr, minStr, secStr, fracStr, refMs) {
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+  const hour = Number(hourStr);
+  const min = Number(minStr);
+  const sec = Number(secStr);
+  if (!Number.isFinite(month) || month < 1 || month > 12 || !Number.isFinite(day) || day < 1 || day > 31) {
+    return 0;
+  }
+  const fracPadded = String(fracStr || "0").padEnd(3, "0").slice(0, 3);
+  const ms = Number(fracPadded) || 0;
+  const safeRef = Number.isFinite(refMs) && refMs > 0 ? refMs : Date.now();
+  const year = new Date(safeRef).getFullYear();
+  let ts = new Date(year, month - 1, day, hour, min, sec, ms).getTime();
+  if (!Number.isFinite(ts)) return 0;
+  if (ts > safeRef + 2 * SM_DAY_MS) {
+    ts = new Date(year - 1, month - 1, day, hour, min, sec, ms).getTime();
+  } else if (ts < safeRef - 300 * SM_DAY_MS) {
+    ts = new Date(year + 1, month - 1, day, hour, min, sec, ms).getTime();
+  }
+  return Number.isFinite(ts) ? ts : 0;
+}
+function discoverSafetyMonitorLogSources(opts = {}) {
+  const env = opts.env ?? process.env;
+  const platform = opts.platform ?? process.platform;
+  const homeDir = opts.homeDir ?? homedir();
+  const nowMs = opts.nowMs ?? Date.now();
+  const existsSyncFn = opts.existsSyncFn ?? existsSync2;
+  const readdirSyncFn = opts.readdirSyncFn ?? readdirSync;
+  const statSyncFn = opts.statSyncFn ?? statSync;
+  const candidates = [];
+  const seen = /* @__PURE__ */ new Set();
+  const pushSource = (filePath, kind) => {
+    const clean = String(filePath || "").trim();
+    if (!clean) return;
+    const key = normalizePathKey(clean, platform);
+    if (!key || seen.has(key)) return;
+    try {
+      if (!existsSyncFn(clean)) return;
+    } catch {
+      return;
+    }
+    seen.add(key);
+    candidates.push({ path: clean, key, kind });
+  };
+  if (platform === "win32") {
+    const appData = String(env?.APPDATA || "").trim() || join9(homeDir, "AppData", "Roaming");
+    pushSource(join9(appData, "Antigravity", "logs", "language_server.log"), "desktop");
+  } else if (platform === "darwin") {
+    pushSource(
+      join9(homeDir, "Library", "Application Support", "Antigravity", "logs", "language_server.log"),
+      "desktop"
+    );
+    pushSource(join9(homeDir, "Library", "Logs", "Antigravity", "language_server.log"), "desktop");
+  } else {
+    const xdgConfig = String(env?.XDG_CONFIG_HOME || "").trim() || join9(homeDir, ".config");
+    pushSource(join9(xdgConfig, "Antigravity", "logs", "language_server.log"), "desktop");
+  }
+  const geminiBase = String(env?.ANTIGRAVITY_GEMINI_DIR || "").trim() || join9(homeDir, ".gemini");
+  const cliBaseDir = join9(geminiBase, "antigravity-cli");
+  const cliLogDir = join9(cliBaseDir, "log");
+  let foundRotatedCliLogs = false;
+  try {
+    if (existsSyncFn(cliLogDir)) {
+      const entries = readdirSyncFn(cliLogDir);
+      const cliFiles = [];
+      const cutoffMs = nowMs - SM_RETENTION_MS;
+      for (const rawName of entries) {
+        const name = typeof rawName === "string" ? rawName : String(rawName?.name || "");
+        if (!/^cli-.*\.log$/i.test(name)) continue;
+        const full = join9(cliLogDir, name);
+        let mtimeMs = 0;
+        try {
+          mtimeMs = Number(statSyncFn(full)?.mtimeMs) || 0;
+        } catch {
+          mtimeMs = 0;
+        }
+        if (mtimeMs > 0 && mtimeMs < cutoffMs) continue;
+        cliFiles.push({ full, mtimeMs });
+      }
+      if (cliFiles.length > 0) {
+        foundRotatedCliLogs = true;
+        cliFiles.sort((a, b) => b.mtimeMs - a.mtimeMs);
+        for (const item of cliFiles.slice(0, SM_MAX_CLI_LOG_FILES)) {
+          pushSource(item.full, "cli");
+        }
+      }
+    }
+  } catch {
+  }
+  if (!foundRotatedCliLogs) {
+    pushSource(join9(cliBaseDir, "cli.log"), "cli");
+  }
+  return candidates;
+}
+function createEmptyMinuteBucket() {
+  return {
+    s: 0,
+    h: 0,
+    fl: 0,
+    flTrig: 0,
+    sn: 0,
+    snTrig: 0,
+    ch: 0,
+    flCh: 0,
+    blMs: 0,
+    r429: 0,
+    fb: 0
+  };
+}
+function sanitizeMinuteBucket(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw;
+  const num = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+  };
+  return {
+    s: num(r.s),
+    h: num(r.h),
+    fl: num(r.fl),
+    flTrig: num(r.flTrig),
+    sn: num(r.sn),
+    snTrig: num(r.snTrig),
+    ch: num(r.ch),
+    flCh: num(r.flCh),
+    blMs: num(r.blMs),
+    r429: num(r.r429),
+    fb: num(r.fb)
+  };
+}
+function summarizeSafetyMonitorWindow(minuteBuckets, sinceMs, untilMs) {
+  const startMin = Math.floor(sinceMs / 6e4);
+  const endMin = Math.floor(untilMs / 6e4);
+  let totalStreamGen = 0;
+  let hiddenStreamGen = 0;
+  let flashLiteCalls = 0;
+  let flashLiteTriggered = 0;
+  let heavyCalls = 0;
+  let heavyTriggered = 0;
+  let heavyTrajChars = 0;
+  let flashLiteTrajChars = 0;
+  let blockedMs = 0;
+  let rateLimit429Count = 0;
+  let fallbackCount = 0;
+  if (minuteBuckets) {
+    for (const [minKey, b] of Object.entries(minuteBuckets)) {
+      const m = Number(minKey);
+      if (!Number.isFinite(m) || m < startMin || m > endMin) continue;
+      totalStreamGen += b.s;
+      hiddenStreamGen += b.h;
+      flashLiteCalls += b.fl;
+      flashLiteTriggered += b.flTrig;
+      heavyCalls += b.sn;
+      heavyTriggered += b.snTrig;
+      heavyTrajChars += b.ch;
+      flashLiteTrajChars += b.flCh;
+      blockedMs += b.blMs;
+      rateLimit429Count += b.r429;
+      fallbackCount += b.fb;
+    }
+  }
+  const effectiveHidden = Math.max(hiddenStreamGen, flashLiteCalls + heavyCalls);
+  const effectiveTotal = Math.max(totalStreamGen, effectiveHidden);
+  const hiddenRatio = effectiveTotal > 0 ? Math.min(1, effectiveHidden / effectiveTotal) : 0;
+  return {
+    totalStreamGen: effectiveTotal,
+    hiddenStreamGen: effectiveHidden,
+    hiddenRatio,
+    flashLiteCalls,
+    flashLiteTriggered,
+    heavyCalls,
+    heavyTriggered,
+    heavyTrajChars,
+    flashLiteTrajChars,
+    estInputTokensLower: Math.round(heavyTrajChars / 4),
+    estInputTokensUpper: Math.round(heavyTrajChars / 3),
+    blockedMs,
+    rateLimit429Count,
+    fallbackCount
+  };
+}
+function createSafetyMonitorScanner(options = {}) {
+  const openFn = options.fsOps?.openSync ?? openSync2;
+  const fstatFn = options.fsOps?.fstatSync ?? nodeFs.fstatSync;
+  const readFn = options.fsOps?.readSync ?? readSync;
+  const closeFn = options.fsOps?.closeSync ?? closeSync2;
+  const stateFile = options.stateFile || null;
+  const scanMinIntervalMs = options.scanMinIntervalMs ?? SM_SCAN_MIN_INTERVAL_MS;
+  const persistMinIntervalMs = options.persistMinIntervalMs ?? SM_PERSIST_MIN_INTERVAL_MS;
+  const maxInitialTailBytes = options.maxInitialTailBytes ?? SM_MAX_INITIAL_TAIL_BYTES;
+  const maxBytesPerScan = options.maxBytesPerScan ?? SM_MAX_BYTES_PER_SCAN;
+  const discoverFn = options.discoverSources ?? ((opts) => discoverSafetyMonitorLogSources({ nowMs: opts.nowMs }));
+  const loadStateFn = options.loadState ?? (stateFile ? () => {
+    try {
+      if (!existsSync2(stateFile)) return null;
+      return JSON.parse(readFileSync3(stateFile, "utf8").replace(/^\uFEFF/, ""));
+    } catch {
+      return null;
+    }
+  } : null);
+  const saveStateFn = options.saveState ?? (stateFile ? (payload) => {
+    try {
+      atomicWriteFileSync(stateFile, JSON.stringify(payload));
+    } catch {
+    }
+  } : null);
+  let hydrated = typeof loadStateFn !== "function";
+  let lastScanMs = 0;
+  let lastDiscoverMs = 0;
+  let cachedSources = null;
+  let lastPersistMs = 0;
+  let cachedSnapshot = null;
+  const fileStates = /* @__PURE__ */ new Map();
+  let minuteBuckets = /* @__PURE__ */ Object.create(null);
+  let lastHeavyEventAtMs = 0;
+  let lastAnyMonitorAtMs = 0;
+  let last429AtMs = 0;
+  let lastFallbackAtMs = 0;
+  function createEmptyFileState(offset = 0) {
+    return {
+      offset,
+      partialLine: "",
+      skipPartialLine: false,
+      decoder: new TextDecoder("utf-8"),
+      activeByTid: /* @__PURE__ */ new Map()
+    };
+  }
+  function getOrCreateMinuteBucket(tsMs) {
+    const key = String(Math.floor(tsMs / 6e4));
+    let bucket = minuteBuckets[key];
+    if (!bucket) {
+      bucket = createEmptyMinuteBucket();
+      minuteBuckets[key] = bucket;
+    }
+    return bucket;
+  }
+  function pruneOldData(nowMs) {
+    const cutoffMin = Math.floor((nowMs - SM_RETENTION_MS) / 6e4);
+    for (const key of Object.keys(minuteBuckets)) {
+      if (Number(key) < cutoffMin) {
+        delete minuteBuckets[key];
+      }
+    }
+    for (const fsState of fileStates.values()) {
+      if (fsState.activeByTid.size > SM_MAX_ACTIVE_TIDS) {
+        for (const [tid, entry] of fsState.activeByTid.entries()) {
+          if (nowMs - entry.lastSeenMs > SM_ACTIVE_TID_TTL_MS) {
+            fsState.activeByTid.delete(tid);
+          }
+        }
+      }
+    }
+  }
+  function serializeState(nowMs) {
+    const fileOffsets = {};
+    for (const [k, st] of fileStates.entries()) {
+      if (st.offset > 0) fileOffsets[k] = st.offset;
+    }
+    return {
+      schema: 1,
+      savedAtMs: nowMs,
+      buckets: { ...minuteBuckets },
+      fileOffsets,
+      lastHeavyEventAtMs,
+      lastAnyMonitorAtMs,
+      last429AtMs,
+      lastFallbackAtMs
+    };
+  }
+  function ensureHydrated(nowMs) {
+    if (hydrated) return;
+    hydrated = true;
+    try {
+      const raw = loadStateFn?.();
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return;
+      const doc = raw;
+      if (doc.schema !== 1) return;
+      if (doc.buckets && typeof doc.buckets === "object" && !Array.isArray(doc.buckets)) {
+        for (const [k, v] of Object.entries(doc.buckets)) {
+          const clean = sanitizeMinuteBucket(v);
+          if (clean) minuteBuckets[k] = clean;
+        }
+      }
+      if (doc.fileOffsets && typeof doc.fileOffsets === "object" && !Array.isArray(doc.fileOffsets)) {
+        for (const [k, v] of Object.entries(doc.fileOffsets)) {
+          const offset = Number(v);
+          if (Number.isFinite(offset) && offset > 0) {
+            fileStates.set(k, createEmptyFileState(offset));
+          }
+        }
+      }
+      lastHeavyEventAtMs = Math.max(0, Number(doc.lastHeavyEventAtMs) || 0);
+      lastAnyMonitorAtMs = Math.max(0, Number(doc.lastAnyMonitorAtMs) || 0);
+      last429AtMs = Math.max(0, Number(doc.last429AtMs) || 0);
+      lastFallbackAtMs = Math.max(0, Number(doc.lastFallbackAtMs) || 0);
+      pruneOldData(nowMs);
+    } catch {
+    }
+  }
+  function processSingleRecord(record, fileState, refMs, stats) {
+    const m = SM_GLOG_HEADER_RE.exec(record);
+    if (!m) return;
+    const [, , mon, day, hh, mm, ss, frac, tid, sourceFile, msg] = m;
+    const tsMs = smParseGlogTimestampMs(mon, day, hh, mm, ss, frac, refMs);
+    if (tsMs <= 0) return;
+    const srcLower = sourceFile.toLowerCase();
+    const bucket = getOrCreateMinuteBucket(tsMs);
+    if (smIsStrictRateLimit429Line(srcLower, msg)) {
+      bucket.r429 += 1;
+      if (tsMs > last429AtMs) last429AtMs = tsMs;
+      stats.urgent = true;
+      stats.mutated = true;
+    }
+    if (srcLower.includes("llm_monitor.go")) {
+      const mStart = SM_START_EVAL_RE.exec(msg);
+      if (mStart) {
+        fileState.activeByTid.set(tid, {
+          name: mStart[1].trim(),
+          model: "",
+          trajChars: 0,
+          startedAtMs: tsMs,
+          calledAtMs: 0,
+          lastSeenMs: tsMs,
+          countedCall: false
+        });
+        return;
+      }
+      const mTraj = SM_TRAJ_LEN_RE.exec(msg);
+      if (mTraj) {
+        const cur = fileState.activeByTid.get(tid) ?? {
+          name: mTraj[1].trim(),
+          model: "",
+          trajChars: 0,
+          startedAtMs: tsMs,
+          calledAtMs: 0,
+          lastSeenMs: tsMs,
+          countedCall: false
+        };
+        cur.name = mTraj[1].trim();
+        cur.trajChars = Math.max(0, Number(mTraj[2]) || 0);
+        cur.lastSeenMs = tsMs;
+        fileState.activeByTid.set(tid, cur);
+        return;
+      }
+      const mCall = SM_CALLING_LLM_RE.exec(msg);
+      if (mCall) {
+        const name = mCall[1].trim();
+        const model = mCall[2].trim();
+        const cur = fileState.activeByTid.get(tid) ?? {
+          name,
+          model,
+          trajChars: 0,
+          startedAtMs: tsMs,
+          calledAtMs: tsMs,
+          lastSeenMs: tsMs,
+          countedCall: false
+        };
+        cur.name = name;
+        cur.model = model;
+        cur.calledAtMs = tsMs;
+        cur.lastSeenMs = tsMs;
+        if (!cur.countedCall) {
+          cur.countedCall = true;
+          if (isHeavyMonitor(name, model)) {
+            bucket.sn += 1;
+            if (tsMs > lastHeavyEventAtMs) lastHeavyEventAtMs = tsMs;
+            stats.urgent = true;
+          } else if (isFlashLiteMonitor(name, model)) {
+            bucket.fl += 1;
+          }
+          if (tsMs > lastAnyMonitorAtMs) lastAnyMonitorAtMs = tsMs;
+          stats.mutated = true;
+        }
+        fileState.activeByTid.set(tid, cur);
+        return;
+      }
+      const mDone = SM_EVAL_COMPLETE_RE.exec(msg);
+      if (mDone) {
+        const name = mDone[1].trim();
+        const triggered = mDone[2].toLowerCase() === "true";
+        const cur = fileState.activeByTid.get(tid) ?? null;
+        fileState.activeByTid.delete(tid);
+        const model = cur?.model || "";
+        const trajChars = cur?.trajChars ?? 0;
+        const baseStart = cur?.startedAtMs || cur?.calledAtMs || 0;
+        const durationMs = baseStart > 0 && tsMs >= baseStart ? Math.min(12e4, tsMs - baseStart) : 0;
+        if (isHeavyMonitor(name, model)) {
+          if (!cur?.countedCall) bucket.sn += 1;
+          if (triggered) bucket.snTrig += 1;
+          bucket.ch += trajChars;
+          bucket.blMs += durationMs;
+          if (tsMs > lastHeavyEventAtMs) lastHeavyEventAtMs = tsMs;
+          if (tsMs > lastAnyMonitorAtMs) lastAnyMonitorAtMs = tsMs;
+          stats.urgent = true;
+          stats.mutated = true;
+        } else if (isFlashLiteMonitor(name, model)) {
+          if (!cur?.countedCall) bucket.fl += 1;
+          if (triggered) bucket.flTrig += 1;
+          bucket.flCh += trajChars;
+          bucket.blMs += durationMs;
+          if (tsMs > lastAnyMonitorAtMs) lastAnyMonitorAtMs = tsMs;
+          stats.mutated = true;
+        }
+        return;
+      }
+    }
+    if (srcLower.includes("runner.go")) {
+      if (SM_RUNNER_FALLBACK_RE.test(msg)) {
+        bucket.fb += 1;
+        if (tsMs > lastFallbackAtMs) lastFallbackAtMs = tsMs;
+        stats.urgent = true;
+        stats.mutated = true;
+        return;
+      }
+      const mFin = SM_RUNNER_FINISHED_RE.exec(msg);
+      if (mFin) {
+        const name = mFin[1].trim();
+        const triggered = mFin[2].toLowerCase() === "true";
+        const durMs = parseDurationMs(mFin[3], mFin[4]);
+        if (isHeavyMonitor(name) || isFlashLiteMonitor(name)) {
+          if (triggered && isHeavyMonitor(name)) bucket.snTrig += 1;
+          if (durMs > 0) bucket.blMs += Math.min(12e4, durMs);
+          if (tsMs > lastAnyMonitorAtMs) lastAnyMonitorAtMs = tsMs;
+          stats.mutated = true;
+        }
+        return;
+      }
+    }
+    if (msg.includes("streamGenerateContent")) {
+      bucket.s += 1;
+      const active = fileState.activeByTid.get(tid);
+      if (active && tsMs - active.lastSeenMs <= SM_ACTIVE_TID_TTL_MS) {
+        bucket.h += 1;
+      }
+      stats.mutated = true;
+    }
+  }
+  function processLine(rawLine, fileState, refMs, stats) {
+    const trimmed = rawLine.replace(/\r$/, "");
+    if (!fastLineMayMatch(trimmed)) return;
+    const segments = trimmed.split(SM_CONJOINED_SPLIT_RE);
+    for (const seg of segments) {
+      if (!seg || !fastLineMayMatch(seg)) continue;
+      processSingleRecord(seg, fileState, refMs, stats);
+    }
+  }
+  function scanSingleFile(src, nowMs, stats) {
+    let fd = null;
+    try {
+      fd = openFn(src.path, "r");
+      const st = fstatFn(fd);
+      const size = Number(st?.size) || 0;
+      const refMs = Number(st?.mtimeMs) > 0 ? Number(st.mtimeMs) : nowMs;
+      let fileState = fileStates.get(src.key);
+      if (!fileState) {
+        fileState = createEmptyFileState(0);
+        fileStates.set(src.key, fileState);
+      }
+      if (size < fileState.offset) {
+        fileState.offset = 0;
+        fileState.partialLine = "";
+        fileState.skipPartialLine = false;
+        fileState.decoder = new TextDecoder("utf-8");
+        fileState.activeByTid.clear();
+        stats.mutated = true;
+      }
+      if (fileState.offset === 0 && size > maxInitialTailBytes) {
+        fileState.offset = size - maxInitialTailBytes;
+        fileState.skipPartialLine = true;
+        fileState.partialLine = "";
+        fileState.decoder = new TextDecoder("utf-8");
+      }
+      if (size <= fileState.offset) return true;
+      let remaining = Math.min(size - fileState.offset, maxBytesPerScan);
+      const buf = Buffer.allocUnsafe(Math.min(SM_READ_CHUNK_BYTES, Math.max(1, remaining)));
+      while (remaining > 0) {
+        const toRead = Math.min(buf.length, remaining);
+        const bytesRead = readFn(fd, buf, 0, toRead, fileState.offset);
+        if (!bytesRead || bytesRead <= 0) break;
+        fileState.offset += bytesRead;
+        remaining -= bytesRead;
+        const chunkText = fileState.decoder.decode(buf.subarray(0, bytesRead), { stream: true });
+        if (!chunkText) continue;
+        const combined = fileState.partialLine + chunkText;
+        const lines = combined.split("\n");
+        fileState.partialLine = lines.pop() ?? "";
+        for (let i = 0; i < lines.length; i += 1) {
+          if (fileState.skipPartialLine) {
+            fileState.skipPartialLine = false;
+            continue;
+          }
+          processLine(lines[i], fileState, refMs, stats);
+        }
+      }
+      return true;
+    } catch {
+      return false;
+    } finally {
+      if (fd !== null) {
+        try {
+          closeFn(fd);
+        } catch {
+        }
+      }
+    }
+  }
+  function buildSnapshot(nowMs, sourceCount) {
+    const window5h = summarizeSafetyMonitorWindow(minuteBuckets, nowMs - SM_FIVE_HOURS_MS, nowMs);
+    const window24h = summarizeSafetyMonitorWindow(minuteBuckets, nowMs - SM_DAY_MS, nowMs);
+    const window7d = summarizeSafetyMonitorWindow(minuteBuckets, nowMs - SM_RETENTION_MS, nowMs);
+    const window15m = summarizeSafetyMonitorWindow(minuteBuckets, nowMs - 15 * 6e4, nowMs);
+    return {
+      scannedAtMs: nowMs,
+      hasActiveSources: sourceCount > 0,
+      sourceCount,
+      window5h,
+      window24h,
+      window7d,
+      lastHeavyEventAtMs: lastHeavyEventAtMs || null,
+      lastAnyMonitorAtMs: lastAnyMonitorAtMs || null,
+      last429AtMs: last429AtMs || null,
+      lastFallbackAtMs: lastFallbackAtMs || null,
+      alerts: {
+        has429Fallback: window5h.rateLimit429Count > 0 || window5h.fallbackCount > 0,
+        hasHeavyBurst: window15m.heavyCalls >= SM_HEAVY_BURST_15M_COUNT,
+        nearFlashLiteLimit: window5h.flashLiteCalls >= SM_FLASH_LITE_5H_WARN_THRESHOLD
+      }
+    };
+  }
+  function refresh({ nowMs = Date.now(), force = false } = {}) {
+    ensureHydrated(nowMs);
+    if (!force && cachedSnapshot && lastScanMs > 0 && nowMs >= lastScanMs && nowMs - lastScanMs < scanMinIntervalMs) {
+      return cachedSnapshot;
+    }
+    lastScanMs = nowMs;
+    const shouldRediscover = force || !Array.isArray(cachedSources) || scanMinIntervalMs === 0 || nowMs - lastDiscoverMs >= 3e4;
+    if (shouldRediscover) {
+      cachedSources = discoverFn({ nowMs }) || [];
+      lastDiscoverMs = nowMs;
+    }
+    const sources = cachedSources ?? [];
+    const stats = { mutated: false, urgent: false };
+    let activeSources = 0;
+    for (const src of sources) {
+      if (scanSingleFile(src, nowMs, stats)) activeSources += 1;
+    }
+    pruneOldData(nowMs);
+    if (saveStateFn && stats.mutated && (stats.urgent || nowMs - lastPersistMs >= persistMinIntervalMs)) {
+      lastPersistMs = nowMs;
+      saveStateFn(serializeState(nowMs));
+    }
+    cachedSnapshot = buildSnapshot(nowMs, activeSources);
+    return cachedSnapshot;
+  }
+  function reset() {
+    fileStates.clear();
+    minuteBuckets = /* @__PURE__ */ Object.create(null);
+    lastHeavyEventAtMs = 0;
+    lastAnyMonitorAtMs = 0;
+    last429AtMs = 0;
+    lastFallbackAtMs = 0;
+    lastScanMs = 0;
+    lastDiscoverMs = 0;
+    cachedSources = null;
+    lastPersistMs = 0;
+    cachedSnapshot = null;
+    hydrated = true;
+  }
+  return { refresh, reset };
+}
+
+// src/telemetry/ledger/project-stats.ts
+import { existsSync as existsSync3 } from "node:fs";
+import { createRequire as createRequire2 } from "node:module";
+import { join as join10 } from "node:path";
 var MAX_PARENT_HOPS = 16;
 var WORKTREE_RE = /(?:^|\/)(?:\.gemini\/antigravity|\.antigravity|\.git)\/worktrees\/([^/]+)(?:\/|$)/i;
 var GENERIC_WORKTREE_RE = /\/worktrees\/([^/]+)\//i;
@@ -3497,7 +4400,7 @@ function normalizeMs(raw) {
   return 0;
 }
 async function readDbWithNodeSqlite(dbPath) {
-  if (!dbPath || !existsSync2(dbPath)) return null;
+  if (!dbPath || !existsSync3(dbPath)) return null;
   try {
     const req = createRequire2(import.meta.url);
     const mod = req("node:sqlite");
@@ -3710,7 +4613,7 @@ async function persistProjectMetaFromRawSummaries(ledger, rawSummaries) {
 async function loadSummaryMeta(ledger, dbPath, rawSummaries, customReader) {
   const liveByCid = /* @__PURE__ */ new Map();
   let dbRows = null;
-  if (dbPath && existsSync2(dbPath)) {
+  if (dbPath && existsSync3(dbPath)) {
     dbRows = customReader ? customReader(dbPath) : readSqliteConversationSummaries(dbPath);
     if (dbRows === null && !customReader) {
       dbRows = await readDbWithNodeSqlite(dbPath);
@@ -4260,7 +5163,7 @@ async function loadSharedFileSummariesJs(params) {
         tasks.push({
           scope: s,
           fileHash,
-          filePath: join9(ledger.directory, s, `${fileHash}.json`)
+          filePath: join10(ledger.directory, s, `${fileHash}.json`)
         });
       }
     }
@@ -4382,7 +5285,7 @@ function resolveProjectForSummary(resolver, cid, file) {
   return resolver.resolve(cid);
 }
 async function listScopeLedgerFiles(ledger, scope) {
-  const scopeDir = join9(ledger.directory, scope);
+  const scopeDir = join10(ledger.directory, scope);
   try {
     const entries = await ledger.fs.readdir(scopeDir, { withFileTypes: true });
     const out = [];
@@ -4391,7 +5294,7 @@ async function listScopeLedgerFiles(ledger, scope) {
       if (typeof ent.isFile === "function" && !ent.isFile()) continue;
       out.push({
         fileHash: ent.name.slice(0, -5),
-        filePath: join9(scopeDir, ent.name)
+        filePath: join10(scopeDir, ent.name)
       });
     }
     return out;
@@ -4463,7 +5366,7 @@ async function queryProjectUsageOverview(opts) {
     return { accountKey: "", from, to, projects: [], days: [], totalTokens: 0, requests: 0, updatedAt };
   }
   const cache = getProjectStatsCache(opts.ledger);
-  const dbPath = opts.profileDir ? join9(opts.profileDir, "conversation_summaries.db") : null;
+  const dbPath = opts.profileDir ? join10(opts.profileDir, "conversation_summaries.db") : null;
   const rawSummaries = opts.store?.rawSummaries;
   const [summaryMetaState, ownership] = await Promise.all([
     getSummaryMetaState(cache, opts.ledger, dbPath, rawSummaries, opts.readSummaries),
@@ -4604,7 +5507,7 @@ async function queryProjectConversationDetail(opts) {
   });
   if (!isValidScope(scope)) return emptyDetail("");
   const cache = getProjectStatsCache(opts.ledger);
-  const dbPath = opts.profileDir ? join9(opts.profileDir, "conversation_summaries.db") : null;
+  const dbPath = opts.profileDir ? join10(opts.profileDir, "conversation_summaries.db") : null;
   const rawSummaries = opts.store?.rawSummaries;
   const [summaryMetaState, ownership] = await Promise.all([
     getSummaryMetaState(cache, opts.ledger, dbPath, rawSummaries, opts.readSummaries),
@@ -5397,17 +6300,24 @@ export {
   DesktopUsage,
   UsageLedger,
   addManualUsage,
+  classifyClientSource,
+  createSafetyMonitorScanner,
   dateKey,
   dateTimeParts,
   deleteManualUsage,
+  discoverSafetyMonitorLogSources,
   hourKey,
   loadKnownAccounts,
+  queryClientSourcesBreakdown,
   queryProjectConversationDetail,
   queryProjectUsageOverview,
   queryQuotaCycleUsage,
   queryUsageRequestLogs,
   recordQuotaCycleBoundaries,
+  smIsStrictRateLimit429Line,
+  smParseGlogTimestampMs,
   summarizeQuotaWindows,
+  summarizeSafetyMonitorWindow,
   usageRecords,
   weekStart
 };

@@ -2,12 +2,15 @@ import type { MetricsSnapshot } from './metrics.ts';
 import type { PreferencesSnapshot, PreferencesUpdateInput } from './preferences.ts';
 import type { ClearTimelineResult } from './timeline.ts';
 import type {
+  ClientSourceBreakdownSnapshot,
+  ClientSourceRequest,
   ManualUsageInput,
   ManualUsageRecord,
   ProjectConversationDetail,
   ProjectUsageOverview,
   QuotaCycleUsageSnapshot,
   QuotaCycleWindow,
+  SafetyMonitorSnapshot,
   UsageAccountInfo,
   UsageRequestCacheFilter,
   UsageRequestLogSnapshot,
@@ -56,7 +59,9 @@ export type BridgeCallType =
   | 'getProjectUsage'
   | 'getProjectDetail'
   | 'getQuotaCycleUsage'
-  | 'getUsageRequestLogs';
+  | 'getUsageRequestLogs'
+  | 'getClientSources'
+  | 'getSafetyAudit';
 
 /**
  * Input payload for `getMetrics` / `ag-pulse:metrics`.
@@ -280,6 +285,8 @@ export interface RuntimeBridgeApi {
   getProjectDetail?(input: ProjectDetailRequest): Promise<ProjectConversationDetail | { error: string }>;
   getQuotaCycleUsage?(input?: QuotaCycleUsageRequest): Promise<QuotaCycleUsageSnapshot | { error: string }>;
   getUsageRequestLogs?(input?: UsageRequestLogRequest): Promise<UsageRequestLogSnapshot | { error: string }>;
+  getClientSources?(input?: ClientSourceRequest): Promise<ClientSourceBreakdownSnapshot | { error: string }>;
+  getSafetyAudit?(): Promise<SafetyMonitorSnapshot | { error: string }>;
   openSidebar?(input: OpenSidebarInput): Promise<unknown> | void;
 }
 

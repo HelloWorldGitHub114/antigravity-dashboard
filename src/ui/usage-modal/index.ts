@@ -9,6 +9,7 @@ import { createFocusTrap } from './focus-trap.ts';
 import { createHeatmapController } from './heatmap.ts';
 import { renderHeaderAndLabels, renderWaitingState } from './localize-modal.ts';
 import { bindManualModal, renderManualEntries } from './manual-modal.ts';
+import { createOverviewInsightsController } from './overview-insights.ts';
 import { UsagePalette } from './palette.ts';
 import { bindPricingModal } from './pricing-modal.ts';
 import { createProjectDetailController, type ProjectDetailController } from './project-detail.ts';
@@ -284,6 +285,7 @@ export default function createUsageDashboard(options: UsageDashboardOptions): Us
   });
   const manual = bindManualModal(ctx);
   const requestLogs = createRequestLogsController(ctx, palette, options);
+  const overviewInsights = createOverviewInsightsController(ctx, options);
   let pricingModal!: ReturnType<typeof bindPricingModal>;
   bindAccountSwitcher(ctx);
   const focusTrap = createFocusTrap(ctx, {
@@ -322,9 +324,14 @@ export default function createUsageDashboard(options: UsageDashboardOptions): Us
     void syncAccountSwitcher(ctx);
     renderManualEntries(ctx);
 
-    if (state.tab === 'overview') heatmap.renderHeat();
-    else if (state.tab === 'details') chart.renderChart();
-    else requestLogs.render();
+    if (state.tab === 'overview') {
+      heatmap.renderHeat();
+      overviewInsights.render();
+    } else if (state.tab === 'details') {
+      chart.renderChart();
+    } else {
+      requestLogs.render();
+    }
   };
 
   pricingModal = bindPricingModal(ctx, () => {
@@ -373,6 +380,7 @@ export default function createUsageDashboard(options: UsageDashboardOptions): Us
       state.anchor ||= data.today;
       state.cycleDataKey = '';
       state.logsDataKey = '';
+      overviewInsights.invalidate();
       state.lastKey = contentKey(data);
       dayIndex.rebuild(data);
       events.loadPreferencesIfNeeded();
@@ -416,6 +424,7 @@ export default function createUsageDashboard(options: UsageDashboardOptions): Us
         state.logsData = null;
         state.logsDataKey = '';
         state.logsError = null;
+        overviewInsights.invalidate();
         state.lastAccQueryKey = '';
         state.year = data.today.slice(0, 4);
         state.anchor = data.today;
@@ -446,6 +455,7 @@ export default function createUsageDashboard(options: UsageDashboardOptions): Us
       state.disposed = true;
       themeObserver.disconnect();
       events.dispose();
+      overviewInsights.dispose();
       requestLogs.dispose();
       projectDetail.dispose();
       heatmap.dispose();

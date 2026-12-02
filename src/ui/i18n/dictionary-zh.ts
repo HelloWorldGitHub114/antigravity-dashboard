@@ -296,4 +296,12 @@ export const ZH_DICTIONARY: I18nDictionary = {
   settingsWaitAlert: '首字等待（秒）',
   settingsMonitorReset: '恢复默认',
   settingsMonitorSaved: '提醒阈值已保存',
+  inlineBarSection: '状态条显示',
+  inlineBarCollapsed: '收起胶囊',
+  inlineShowSpeed: '速率',
+  inlineShowCache: '缓存',
+  inlineShowContext: '上下文',
+  inlineShowAlert: '异常提示',
+  inlineCollapseTip: '收起输入框状态胶囊',
+  inlineExpandTip: '展开输入框状态胶囊',
 };

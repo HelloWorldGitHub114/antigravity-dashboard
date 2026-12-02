@@ -1525,3 +1525,18 @@ select {
   max-height: 110px;
   overflow-y: auto;
 }
+
+.chip-collapse {
+  padding: 3px 4px;
+  color: var(--pulse-muted);
+}
+
+.chip-collapse svg {
+  width: 12px;
+  height: 12px;
+  transition: transform 140ms ease;
+}
+
+.bar.is-collapsed .chip-collapse svg {
+  transform: rotate(180deg);
+}

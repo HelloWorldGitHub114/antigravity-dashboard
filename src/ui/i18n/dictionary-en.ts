@@ -300,6 +300,14 @@ export const EN_DICTIONARY = {
   settingsWaitAlert: 'First-token wait (sec)',
   settingsMonitorReset: 'Reset',
   settingsMonitorSaved: 'Saved monitor settings',
+  inlineBarSection: 'Inline bar display',
+  inlineBarCollapsed: 'Collapse chips',
+  inlineShowSpeed: 'Speed',
+  inlineShowCache: 'Cache',
+  inlineShowContext: 'Context',
+  inlineShowAlert: 'Alerts',
+  inlineCollapseTip: 'Collapse inline status chips',
+  inlineExpandTip: 'Expand inline status chips',
 } as const;
 
 export type I18nKey = keyof typeof EN_DICTIONARY;

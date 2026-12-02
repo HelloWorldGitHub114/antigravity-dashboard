@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import type {
   AddAccountRequest,
+  ClientSourceRequest,
   DeleteManualUsageRequest,
   IntegrationHealth,
   ManualUsageInput,
@@ -32,6 +33,8 @@ export interface PreviewUsageBridge {
   getProjectDetail: (input: { projectKey: string; scope?: string | null; from?: string; to?: string }) => Promise<unknown>;
   getQuotaCycleUsage?: (input?: QuotaCycleUsageRequest) => Promise<unknown>;
   getUsageRequestLogs?: (input?: UsageRequestLogRequest) => Promise<unknown>;
+  getClientSources?: (input?: ClientSourceRequest) => Promise<unknown>;
+  getSafetyAudit?: () => Promise<unknown> | unknown;
 }
 
 export type PreviewMetricsRequestInput = MetricsRequestInput & { includeUsage?: boolean };
@@ -124,6 +127,10 @@ export function startPreviewServer(options: PreviewServerOptions): void {
         res.end(JSON.stringify(await usageBridge.getRecordingAccount()));
         return;
       }
+      if (url.pathname === '/api/usage/safety-audit' && req.method === 'GET' && usageBridge?.getSafetyAudit) {
+        res.end(JSON.stringify(await usageBridge.getSafetyAudit()));
+        return;
+      }
       if (req.method === 'POST' && sameOrigin) {
         const isJson = String(req.headers['content-type']).startsWith('application/json');
         if (url.pathname === '/api/preferences' && !isJson) { res.writeHead(405); res.end(); return; }
@@ -151,6 +158,8 @@ export function startPreviewServer(options: PreviewServerOptions): void {
             else if (url.pathname === '/api/usage/project-detail') res.end(JSON.stringify(await usageBridge.getProjectDetail(parsed)));
             else if (url.pathname === '/api/usage/quota-cycle' && usageBridge.getQuotaCycleUsage) res.end(JSON.stringify(await usageBridge.getQuotaCycleUsage(parsed)));
             else if (url.pathname === '/api/usage/request-logs' && usageBridge.getUsageRequestLogs) res.end(JSON.stringify(await usageBridge.getUsageRequestLogs(parsed)));
+            else if (url.pathname === '/api/usage/client-sources' && usageBridge.getClientSources) res.end(JSON.stringify(await usageBridge.getClientSources(parsed)));
+            else if (url.pathname === '/api/usage/safety-audit' && usageBridge.getSafetyAudit) res.end(JSON.stringify(await usageBridge.getSafetyAudit()));
             else { res.writeHead(404); res.end(); }
           } else if (url.pathname === '/api/timeline/clear') {
             let parsed: unknown = {};

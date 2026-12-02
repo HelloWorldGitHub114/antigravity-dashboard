@@ -4,6 +4,7 @@ import type {
   AddManualUsageRequest,
   ClearTimelineRequest,
   ClearTimelineResult,
+  ClientSourceRequest,
   DeleteManualUsageRequest,
   DiagnosticReportInput,
   DiagnosticStage,
@@ -22,6 +23,7 @@ import type {
 import {
   PREFERENCE_KEYS,
   validateFontScaleInput,
+  validateInlineBarPrefsInput,
   validateMonitorPrefsInput,
   validatePricingOverridesInput,
 } from '../../contracts/preferences.ts';
@@ -44,6 +46,8 @@ const USAGE_OPERATIONS = new Set([
   'getProjectDetail',
   'getQuotaCycleUsage',
   'getUsageRequestLogs',
+  'getClientSources',
+  'getSafetyAudit',
   'clearTimeline',
 ]);
 
@@ -81,6 +85,8 @@ export interface RuntimeDispatchHost {
   getProjectDetail?: RuntimeUiOptions['getProjectDetail'];
   getQuotaCycleUsage?: RuntimeUiOptions['getQuotaCycleUsage'];
   getUsageRequestLogs?: RuntimeUiOptions['getUsageRequestLogs'];
+  getClientSources?: RuntimeUiOptions['getClientSources'];
+  getSafetyAudit?: RuntimeUiOptions['getSafetyAudit'];
   clearTimeline?: RuntimeUiOptions['clearTimeline'];
 }
 
@@ -124,6 +130,7 @@ export async function dispatchBindingCall(
     validateFontScaleInput(value);
     validatePricingOverridesInput(value);
     validateMonitorPrefsInput(value);
+    validateInlineBarPrefsInput(value);
     result = Object.keys(value).length
       ? await host.preferences.set(value as PreferencesUpdateInput)
       : await host.preferences.get();
@@ -294,6 +301,28 @@ export async function dispatchBindingCall(
       const { UsageLedger, queryUsageRequestLogs } = await import('../../telemetry/ledger/index.ts');
       const ledger = new UsageLedger(join(host.dataDir || platformPaths().data, 'usage-v1'));
       result = await queryUsageRequestLogs({ ledger, input: req });
+    }
+  } else if (input.type === 'getClientSources') {
+    if (!(await host.enabled())) throw Error('Plugin disabled');
+    const req = (input.input && typeof input.input === 'object' && !Array.isArray(input.input)
+      ? input.input
+      : {}) as ClientSourceRequest;
+    if (typeof host.getClientSources === 'function') {
+      result = await host.getClientSources(req);
+    } else {
+      const { UsageLedger, queryClientSourcesBreakdown } = await import('../../telemetry/ledger/index.ts');
+      const ledger = new UsageLedger(join(host.dataDir || platformPaths().data, 'usage-v1'));
+      result = await queryClientSourcesBreakdown({ ledger, input: req });
+    }
+  } else if (input.type === 'getSafetyAudit') {
+    if (!(await host.enabled())) throw Error('Plugin disabled');
+    if (typeof host.getSafetyAudit === 'function') {
+      result = await host.getSafetyAudit();
+    } else {
+      const { createSafetyMonitorScanner } = await import('../../telemetry/ledger/index.ts');
+      result = createSafetyMonitorScanner({
+        stateFile: join(host.dataDir || platformPaths().data, 'safety-monitor-v1.json'),
+      }).refresh();
     }
   } else if (input.type === 'clearTimeline') {
     if (!(await host.enabled())) throw Error('Plugin disabled');

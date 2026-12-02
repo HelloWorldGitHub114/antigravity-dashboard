@@ -161,6 +161,49 @@ function validateMonitorPrefsInput(input) {
   checkIntRange("contextWarnPct", 50, 95);
   checkIntRange("contextDangerPct", 60, 99);
 }
+var INLINE_BAR_PREFERENCE_KEYS = [
+  "inlineBarCollapsed",
+  "inlineShowSpeed",
+  "inlineShowCache",
+  "inlineShowContext",
+  "inlineShowAlert"
+];
+var DEFAULT_INLINE_BAR_PREFS = Object.freeze({
+  inlineBarCollapsed: false,
+  inlineShowSpeed: true,
+  inlineShowCache: true,
+  inlineShowContext: true,
+  inlineShowAlert: true
+});
+function resolveInlineBarPrefs(raw) {
+  const src = raw && typeof raw === "object" && !("error" in raw) ? raw : {};
+  return {
+    inlineBarCollapsed: src.inlineBarCollapsed === true,
+    inlineShowSpeed: src.inlineShowSpeed !== false,
+    inlineShowCache: src.inlineShowCache !== false,
+    inlineShowContext: src.inlineShowContext !== false,
+    inlineShowAlert: src.inlineShowAlert !== false
+  };
+}
+function extractInlineBarPrefOverrides(raw) {
+  if (!raw || typeof raw !== "object") return {};
+  const out = {};
+  const resolved = resolveInlineBarPrefs(raw);
+  for (const key of INLINE_BAR_PREFERENCE_KEYS) {
+    if (Object.hasOwn(raw, key) && resolved[key] !== DEFAULT_INLINE_BAR_PREFS[key]) {
+      out[key] = resolved[key];
+    }
+  }
+  return out;
+}
+function validateInlineBarPrefsInput(input) {
+  for (const key of INLINE_BAR_PREFERENCE_KEYS) {
+    if (!Object.hasOwn(input, key)) continue;
+    if (typeof input[key] !== "boolean") {
+      throw new Error("Invalid inline bar preference");
+    }
+  }
+}
 var PREFERENCE_KEYS = [
   "language",
   "languageGuideDismissed",
@@ -169,7 +212,8 @@ var PREFERENCE_KEYS = [
   "debugLaunchEnabled",
   ...FONT_SCALE_KEYS,
   "modelPricingOverrides",
-  ...MONITOR_PREFERENCE_KEYS
+  ...MONITOR_PREFERENCE_KEYS,
+  ...INLINE_BAR_PREFERENCE_KEYS
 ];
 
 // src/shared/atomic-fs.ts
@@ -458,6 +502,7 @@ var PreferencesStore = class {
       }
       const pricingOverrides = sanitizePricingOverrides(value.modelPricingOverrides);
       const monitorOverrides = extractMonitorPrefOverrides(value);
+      const inlineBarOverrides = extractInlineBarPrefOverrides(value);
       const parsed = {
         language: value.language === null ? null : validateLanguage(value.language),
         languageGuideDismissed: value.languageGuideDismissed === true,
@@ -469,6 +514,7 @@ var PreferencesStore = class {
         inlineFontScale: resolveFontScale(value.inlineFontScale),
         ...Object.keys(pricingOverrides).length > 0 ? { modelPricingOverrides: pricingOverrides } : {},
         ...monitorOverrides,
+        ...inlineBarOverrides,
         revision: typeof value.revision === "number" && Number.isSafeInteger(value.revision) && value.revision >= 0 ? value.revision : 0
       };
       this.cache = {
@@ -527,6 +573,7 @@ var PreferencesStore = class {
     validateFontScaleInput(input);
     validatePricingOverridesInput(input);
     validateMonitorPrefsInput(input);
+    validateInlineBarPrefsInput(input);
     const operation = this.queue.then(async () => {
       const existing = await readJsonSafe(this.file);
       const validRecord = existing && typeof existing === "object" && !Array.isArray(existing) ? existing : null;
@@ -564,6 +611,15 @@ var PreferencesStore = class {
         }
       }
       const monitorOverrides = extractMonitorPrefOverrides(mergedMonitorSource);
+      const mergedInlineSource = {
+        ...extractInlineBarPrefOverrides(validRecord)
+      };
+      for (const key of INLINE_BAR_PREFERENCE_KEYS) {
+        if (Object.hasOwn(input, key)) {
+          mergedInlineSource[key] = input[key];
+        }
+      }
+      const inlineBarOverrides = extractInlineBarPrefOverrides(mergedInlineSource);
       const revision = Math.max(Date.now(), prior + 1);
       const hasPricingOverrides = Object.keys(modelPricingOverrides).length > 0;
       const diskRecord = {
@@ -576,6 +632,7 @@ var PreferencesStore = class {
         ...scales,
         ...hasPricingOverrides ? { modelPricingOverrides } : {},
         ...monitorOverrides,
+        ...inlineBarOverrides,
         revision
       };
       this.cache = null;
@@ -589,6 +646,7 @@ var PreferencesStore = class {
         ...scales,
         ...hasPricingOverrides ? { modelPricingOverrides } : {},
         ...monitorOverrides,
+        ...inlineBarOverrides,
         revision
       };
       try {

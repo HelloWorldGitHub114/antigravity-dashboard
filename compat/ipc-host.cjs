@@ -108,6 +108,20 @@ module.exports = function installAgPulseIpc(...args) {
       checkIntRange("contextWarnPct", 50, 95);
       checkIntRange("contextDangerPct", 60, 99);
     }
+    var INLINE_BAR_PREFERENCE_KEYS = [
+      "inlineBarCollapsed",
+      "inlineShowSpeed",
+      "inlineShowCache",
+      "inlineShowContext",
+      "inlineShowAlert"
+    ];
+    var DEFAULT_INLINE_BAR_PREFS = Object.freeze({
+      inlineBarCollapsed: false,
+      inlineShowSpeed: true,
+      inlineShowCache: true,
+      inlineShowContext: true,
+      inlineShowAlert: true
+    });
     var PREFERENCE_KEYS = [
       "language",
       "languageGuideDismissed",
@@ -116,7 +130,8 @@ module.exports = function installAgPulseIpc(...args) {
       "debugLaunchEnabled",
       ...FONT_SCALE_KEYS,
       "modelPricingOverrides",
-      ...MONITOR_PREFERENCE_KEYS
+      ...MONITOR_PREFERENCE_KEYS,
+      ...INLINE_BAR_PREFERENCE_KEYS
     ];
 
     // src/shared/logger.ts

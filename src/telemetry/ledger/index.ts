@@ -14,6 +14,19 @@ export {
   type RequestLogStoreLike,
 } from './request-logs.ts';
 export {
+  classifyClientSource,
+  queryClientSourcesBreakdown,
+  type QueryClientSourcesOptions,
+} from './client-sources.ts';
+export {
+  createSafetyMonitorScanner,
+  discoverSafetyMonitorLogSources,
+  smIsStrictRateLimit429Line,
+  smParseGlogTimestampMs,
+  summarizeSafetyMonitorWindow,
+  type SafetyMonitorScannerOptions,
+} from './safety-monitor.ts';
+export {
   queryProjectUsageOverview,
   queryProjectConversationDetail,
   type ProjectStatsStoreLike,

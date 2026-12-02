@@ -42,12 +42,14 @@ export interface QueryUsageRequestLogsOptions {
   now?: number;
 }
 
-interface ConversationMetaSnippet {
+export interface ConversationMetaSnippet {
   title?: string;
   projectName?: string;
+  rawSource?: string;
+  hasCliWorkspace?: boolean;
 }
 
-interface IndexedLogRecord {
+export interface IndexedLogRecord {
   id: string;
   at: number;
   date: string;
@@ -197,7 +199,13 @@ function firstWorkspaceFromMeta(raw: unknown): string {
   return '';
 }
 
-async function loadConversationMetaByHash(
+function hasCliWorkspaceHint(raw: unknown): boolean {
+  if (!raw) return false;
+  const text = typeof raw === 'string' ? raw : JSON.stringify(raw);
+  return /default-cli-project|antigravity-cli/i.test(text);
+}
+
+export async function loadConversationMetaByHash(
   ledger: UsageLedger,
   store?: RequestLogStoreLike | null,
 ): Promise<Map<string, ConversationMetaSnippet>> {
@@ -224,10 +232,14 @@ async function loadConversationMetaByHash(
               if (!cid) continue;
               const title = cleanText(obj.title, 56);
               const projectName = firstWorkspaceFromMeta(obj.workspaceUris);
-              if (title || projectName) {
+              const rawSource = cleanText(obj.source, 64);
+              const hasCliWorkspace = hasCliWorkspaceHint(obj.workspaceUris);
+              if (title || projectName || rawSource || hasCliWorkspace) {
                 next.set(sha256(cid.toLowerCase()), {
                   ...(title ? { title } : {}),
                   ...(projectName ? { projectName } : {}),
+                  ...(rawSource ? { rawSource } : {}),
+                  ...(hasCliWorkspace ? { hasCliWorkspace: true } : {}),
                 });
               }
             }
@@ -252,21 +264,30 @@ async function loadConversationMetaByHash(
     if (!cid || !val || typeof val !== 'object') continue;
     const obj = val as Record<string, unknown>;
     const title = cleanText(obj.summary, 56);
+    const tMeta =
+      obj.trajectoryMetadata && typeof obj.trajectoryMetadata === 'object'
+        ? (obj.trajectoryMetadata as Record<string, unknown>)
+        : null;
+    const rawSource = cleanText(obj.source ?? tMeta?.source, 64);
     let projectName = '';
+    let hasCliWorkspace = hasCliWorkspaceHint(obj.workspaces);
     if (Array.isArray(obj.workspaces)) {
       for (const ws of obj.workspaces) {
         if (ws && typeof ws === 'object') {
-          projectName = workspaceBasename((ws as Record<string, unknown>).workspaceFolderAbsoluteUri);
-          if (projectName) break;
+          const uri = (ws as Record<string, unknown>).workspaceFolderAbsoluteUri;
+          if (!hasCliWorkspace && hasCliWorkspaceHint(uri)) hasCliWorkspace = true;
+          if (!projectName) projectName = workspaceBasename(uri);
         }
       }
     }
-    if (!title && !projectName) continue;
+    if (!title && !projectName && !rawSource && !hasCliWorkspace) continue;
     const hash = sha256(cid.toLowerCase());
     const prev = merged.get(hash);
     merged.set(hash, {
       title: title || prev?.title,
       projectName: projectName || prev?.projectName,
+      rawSource: rawSource || prev?.rawSource,
+      ...(hasCliWorkspace || prev?.hasCliWorkspace ? { hasCliWorkspace: true } : {}),
     });
   }
   return merged;
@@ -591,6 +612,45 @@ function emptySummary(): UsageRequestLogSummary {
   };
 }
 
+export async function loadScopedLogRecords(options: {
+  ledger: UsageLedger;
+  requestedScope?: string | null;
+  activeScope?: string | null;
+  now?: number;
+}): Promise<{
+  resolvedScope: string;
+  timeZone: string;
+  today: string;
+  allRecords: IndexedLogRecord[];
+}> {
+  const { ledger, requestedScope = null, activeScope = null, now = Date.now() } = options;
+  const timeZone = ledger.timeZone || 'Asia/Shanghai';
+  const today = dateKey(now, timeZone);
+
+  const [{ stamp: metaStamp, value: meta }, { stamp: ownershipStamp, value: ownership }, allScopes] =
+    await Promise.all([
+      ledger._loadAccountsMeta(),
+      ledger._loadOwnership(),
+      ledger.scopeDirectories(),
+    ]);
+
+  const cleanScope = typeof requestedScope === 'string' && requestedScope.trim() ? requestedScope.trim() : null;
+  const resolvedScope =
+    cleanScope === 'all' || (cleanScope && HASH_RE.test(cleanScope))
+      ? cleanScope
+      : activeScope && HASH_RE.test(activeScope)
+        ? activeScope
+        : ledger.scope && HASH_RE.test(ledger.scope)
+          ? ledger.scope
+          : allScopes[0] || '';
+
+  const allRecords = resolvedScope
+    ? await loadIndexedRecords(ledger, resolvedScope, allScopes, meta, metaStamp, ownership, ownershipStamp, timeZone, now)
+    : [];
+
+  return { resolvedScope, timeZone, today, allRecords };
+}
+
 /**
  * 分页查询本机请求级账本日志，支持日期范围、模型、缓存命中状态筛选与多账号聚合，
  * 并返回匹配全集的汇总统计与按日-模型分桶的成本计算基础数据。
@@ -599,8 +659,6 @@ export async function queryUsageRequestLogs(
   options: QueryUsageRequestLogsOptions,
 ): Promise<UsageRequestLogSnapshot> {
   const { ledger, store = null, activeScope = null, input = {}, now = Date.now() } = options;
-  const timeZone = ledger.timeZone || 'Asia/Shanghai';
-  const today = dateKey(now, timeZone);
 
   const requestedScope = typeof input?.scope === 'string' && input.scope.trim() ? input.scope.trim() : null;
   const from = normalizeDateBound(input?.from);
@@ -614,20 +672,12 @@ export async function queryUsageRequestLogs(
       : DEFAULT_PAGE_SIZE;
   const pageSize = Math.max(MIN_PAGE_SIZE, Math.min(MAX_PAGE_SIZE, rawPageSize));
 
-  const [{ stamp: metaStamp, value: meta }, { stamp: ownershipStamp, value: ownership }, allScopes] = await Promise.all([
-    ledger._loadAccountsMeta(),
-    ledger._loadOwnership(),
-    ledger.scopeDirectories(),
-  ]);
-
-  const resolvedScope =
-    requestedScope === 'all' || (requestedScope && HASH_RE.test(requestedScope))
-      ? requestedScope
-      : activeScope && HASH_RE.test(activeScope)
-        ? activeScope
-        : ledger.scope && HASH_RE.test(ledger.scope)
-          ? ledger.scope
-          : allScopes[0] || '';
+  const { resolvedScope, timeZone, today, allRecords } = await loadScopedLogRecords({
+    ledger,
+    requestedScope,
+    activeScope,
+    now,
+  });
 
   if (!resolvedScope) {
     return {
@@ -647,17 +697,7 @@ export async function queryUsageRequestLogs(
     };
   }
 
-  const indexed = await loadIndexedRecords(
-    ledger,
-    resolvedScope,
-    allScopes,
-    meta,
-    metaStamp,
-    ownership,
-    ownershipStamp,
-    timeZone,
-    now,
-  );
+  const indexed = allRecords;
 
   // 先按日期范围过滤，以生成当前日期范围内的可用模型下拉选项
   const modelCounts = new Map<string, number>();

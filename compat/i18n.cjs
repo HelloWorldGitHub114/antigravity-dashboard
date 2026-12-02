@@ -371,7 +371,15 @@ module.exports = function createDashboardI18n(...args) {
       settingsCacheScopeTurn: "Latest turn",
       settingsWaitAlert: "First-token wait (sec)",
       settingsMonitorReset: "Reset",
-      settingsMonitorSaved: "Saved monitor settings"
+      settingsMonitorSaved: "Saved monitor settings",
+      inlineBarSection: "Inline bar display",
+      inlineBarCollapsed: "Collapse chips",
+      inlineShowSpeed: "Speed",
+      inlineShowCache: "Cache",
+      inlineShowContext: "Context",
+      inlineShowAlert: "Alerts",
+      inlineCollapseTip: "Collapse inline status chips",
+      inlineExpandTip: "Expand inline status chips"
     };
 
     // src/ui/i18n/dictionary-zh.ts
@@ -667,7 +675,15 @@ module.exports = function createDashboardI18n(...args) {
       settingsCacheScopeTurn: "\u672C\u8F6E\u547D\u4E2D",
       settingsWaitAlert: "\u9996\u5B57\u7B49\u5F85\uFF08\u79D2\uFF09",
       settingsMonitorReset: "\u6062\u590D\u9ED8\u8BA4",
-      settingsMonitorSaved: "\u63D0\u9192\u9608\u503C\u5DF2\u4FDD\u5B58"
+      settingsMonitorSaved: "\u63D0\u9192\u9608\u503C\u5DF2\u4FDD\u5B58",
+      inlineBarSection: "\u72B6\u6001\u6761\u663E\u793A",
+      inlineBarCollapsed: "\u6536\u8D77\u80F6\u56CA",
+      inlineShowSpeed: "\u901F\u7387",
+      inlineShowCache: "\u7F13\u5B58",
+      inlineShowContext: "\u4E0A\u4E0B\u6587",
+      inlineShowAlert: "\u5F02\u5E38\u63D0\u793A",
+      inlineCollapseTip: "\u6536\u8D77\u8F93\u5165\u6846\u72B6\u6001\u80F6\u56CA",
+      inlineExpandTip: "\u5C55\u5F00\u8F93\u5165\u6846\u72B6\u6001\u80F6\u56CA"
     };
 
     // src/ui/i18n/index.ts

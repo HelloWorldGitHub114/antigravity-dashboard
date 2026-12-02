@@ -140,6 +140,8 @@ function rendererBridge(binding: string): void {
     getProjectDetail: (input: unknown) => call('getProjectDetail', input),
     getQuotaCycleUsage: (input?: unknown) => call('getQuotaCycleUsage', input ?? {}),
     getUsageRequestLogs: (input?: unknown) => call('getUsageRequestLogs', input ?? {}),
+    getClientSources: (input?: unknown) => call('getClientSources', input ?? {}),
+    getSafetyAudit: () => call('getSafetyAudit', {}),
   };
   win.agPulseHost = Object.assign(win.agPulseHost || {}, hostApi);
   win.agPulseBridge = Object.assign(win.agPulseBridge || {}, hostApi);

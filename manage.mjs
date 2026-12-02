@@ -32,6 +32,20 @@ var DEFAULT_MONITOR_PREFS = Object.freeze({
   contextWarnPct: 75,
   contextDangerPct: 90
 });
+var INLINE_BAR_PREFERENCE_KEYS = [
+  "inlineBarCollapsed",
+  "inlineShowSpeed",
+  "inlineShowCache",
+  "inlineShowContext",
+  "inlineShowAlert"
+];
+var DEFAULT_INLINE_BAR_PREFS = Object.freeze({
+  inlineBarCollapsed: false,
+  inlineShowSpeed: true,
+  inlineShowCache: true,
+  inlineShowContext: true,
+  inlineShowAlert: true
+});
 var PREFERENCE_KEYS = [
   "language",
   "languageGuideDismissed",
@@ -40,7 +54,8 @@ var PREFERENCE_KEYS = [
   "debugLaunchEnabled",
   ...FONT_SCALE_KEYS,
   "modelPricingOverrides",
-  ...MONITOR_PREFERENCE_KEYS
+  ...MONITOR_PREFERENCE_KEYS,
+  ...INLINE_BAR_PREFERENCE_KEYS
 ];
 
 // src/platform/paths.ts

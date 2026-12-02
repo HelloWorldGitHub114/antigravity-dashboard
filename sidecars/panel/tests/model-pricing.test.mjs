@@ -166,3 +166,34 @@ test('expanded built-in USD pricing catalog covers additional Gemini, Claude, GP
   // 0.50 + 0.10 + 0.50 = 1.10
   assert.ok(Math.abs((opus46Cost ?? 0) - 1.1) < 1e-6);
 });
+
+test('PreferencesStore validates, persists, and resets inlineBar visibility preferences', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'ag-pulse-pref-inline-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const store = new PreferencesStore({ file: join(dir, 'preferences.json') });
+  const saved = await store.set({ inlineBarCollapsed: true, inlineShowSpeed: false, inlineShowAlert: false });
+  assert.equal(saved.inlineBarCollapsed, true);
+  assert.equal(saved.inlineShowSpeed, false);
+  assert.equal(saved.inlineShowAlert, false);
+
+  const reloaded = await new PreferencesStore({ file: join(dir, 'preferences.json') }).get();
+  assert.equal(reloaded.inlineBarCollapsed, true);
+  assert.equal(reloaded.inlineShowSpeed, false);
+  assert.equal(reloaded.inlineShowAlert, false);
+
+  await assert.rejects(
+    () => store.set({ inlineBarCollapsed: 'yes' }),
+    /Invalid inline bar preference/,
+  );
+
+  const reset = await store.set({
+    inlineBarCollapsed: false,
+    inlineShowSpeed: true,
+    inlineShowCache: true,
+    inlineShowContext: true,
+    inlineShowAlert: true,
+  });
+  assert.equal(reset.inlineBarCollapsed, undefined);
+  assert.equal(reset.inlineShowSpeed, undefined);
+});

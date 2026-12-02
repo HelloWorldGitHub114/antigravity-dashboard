@@ -5,6 +5,8 @@ import type {
   AddManualUsageRequest,
   ClearTimelineRequest,
   ClearTimelineResult,
+  ClientSourceBreakdownSnapshot,
+  ClientSourceRequest,
   DeleteManualUsageRequest,
   ManualUsageInput,
   ManualUsageRecord,
@@ -22,6 +24,7 @@ import type {
   ReassignConversationRequest,
   ReassignConversationResponse,
   RecordingAccountState,
+  SafetyMonitorSnapshot,
   SetRecordingAccountRequest,
   SwitchAccountRequest,
   SwitchAccountResponse,
@@ -139,5 +142,9 @@ export interface RuntimeUiOptions {
   getUsageRequestLogs?:
     | ((input?: UsageRequestLogRequest) => Promise<UsageRequestLogSnapshot | { error: string }>)
     | null;
+  getClientSources?:
+    | ((input?: ClientSourceRequest) => Promise<ClientSourceBreakdownSnapshot | { error: string }>)
+    | null;
+  getSafetyAudit?: (() => Promise<SafetyMonitorSnapshot | { error: string }> | SafetyMonitorSnapshot) | null;
   clearTimeline?: ((input?: ClearTimelineRequest) => Promise<ClearTimelineResult>) | null;
 }

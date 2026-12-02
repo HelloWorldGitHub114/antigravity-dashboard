@@ -542,6 +542,8 @@ function initPanel(): void {
       getProjectDetail: (input) => controller.apiJson('/api/usage/project-detail', input),
       getQuotaCycleUsage: (input) => controller.apiJson('/api/usage/quota-cycle', input),
       getUsageRequestLogs: (input) => controller.apiJson('/api/usage/request-logs', input),
+      getClientSources: (input) => controller.apiJson('/api/usage/client-sources', input ?? {}),
+      getSafetyAudit: () => controller.apiJson('/api/usage/safety-audit'),
     };
     const currentPrefs =
       state.snapshot?.preferences && !('error' in state.snapshot.preferences)

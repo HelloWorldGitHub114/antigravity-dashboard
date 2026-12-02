@@ -80,6 +80,30 @@ module.exports = function installAgPulseInlineWidget(...args) {
         contextDangerPct
       };
     }
+    var INLINE_BAR_PREFERENCE_KEYS = [
+      "inlineBarCollapsed",
+      "inlineShowSpeed",
+      "inlineShowCache",
+      "inlineShowContext",
+      "inlineShowAlert"
+    ];
+    var DEFAULT_INLINE_BAR_PREFS = Object.freeze({
+      inlineBarCollapsed: false,
+      inlineShowSpeed: true,
+      inlineShowCache: true,
+      inlineShowContext: true,
+      inlineShowAlert: true
+    });
+    function resolveInlineBarPrefs(raw) {
+      const src = raw && typeof raw === "object" && !("error" in raw) ? raw : {};
+      return {
+        inlineBarCollapsed: src.inlineBarCollapsed === true,
+        inlineShowSpeed: src.inlineShowSpeed !== false,
+        inlineShowCache: src.inlineShowCache !== false,
+        inlineShowContext: src.inlineShowContext !== false,
+        inlineShowAlert: src.inlineShowAlert !== false
+      };
+    }
     var PREFERENCE_KEYS = [
       "language",
       "languageGuideDismissed",
@@ -88,7 +112,8 @@ module.exports = function installAgPulseInlineWidget(...args) {
       "debugLaunchEnabled",
       ...FONT_SCALE_KEYS,
       "modelPricingOverrides",
-      ...MONITOR_PREFERENCE_KEYS
+      ...MONITOR_PREFERENCE_KEYS,
+      ...INLINE_BAR_PREFERENCE_KEYS
     ];
 
     // src/shared/dom.ts
@@ -253,6 +278,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
         <button class="chip" data-card="cache" data-i18n-aria="cacheTitle" hidden aria-controls="cache-card" aria-expanded="false">${svg("cache")}<span class="cache-total" id="cache-total">\u2014 tok</span><span class="dim">\xB7</span><span id="cache-chip-label" data-i18n="cache">Cache hit</span><strong id="cache-rate">\u2014</strong></button>
         <button class="chip" data-card="context" data-i18n-aria="context" hidden aria-controls="context-card" aria-expanded="false"><span class="context-ring" id="context-ring" aria-hidden="true"></span><span class="context-label" data-i18n="contextShort">Ctx</span><strong id="context-percent">\u2014</strong></button>
         <button class="chip alert-chip" data-card="alert" data-i18n-aria="alertChipTitle" hidden aria-controls="alert-card" aria-expanded="false">${svg("alert")}<strong id="alert-chip-text">\u2014</strong></button>
+        <button type="button" class="chip chip-collapse" id="inline-collapse-btn" aria-expanded="true" title="${t("inlineCollapseTip")}" aria-label="${t("inlineCollapseTip")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4 6 8l4 4"/></svg></button>
       </div><section class="card" id="speed-card" role="region" data-i18n-aria="session" aria-label="Session statistics" hidden>
         <div class="heading"><span>${svg("speed")}<span data-i18n="session">Session statistics</span></span><span class="tag" id="samples">\u2014</span></div>
         <dl>${speedRows}</dl><div class="turn-section" id="turn-section" hidden><div class="sub-heading"><span data-i18n="turnSectionTitle">${t("turnSectionTitle")}</span><span class="tag" id="turn-state"></span></div><dl><div><dt data-i18n="turnDuration">${t("turnDuration")}</dt><dd id="turn-duration">\u2014</dd></div><div><dt data-i18n="turnRequests">${t("turnRequests")}</dt><dd id="turn-requests">\u2014</dd></div><div><dt data-i18n="turnThinkWrite">${t("turnThinkWrite")}</dt><dd id="turn-tokens">\u2014</dd></div></dl></div><p class="footnote" id="rate-note" hidden>${t("responseBasis")}</p><div id="sidebar-entry"><button type="button" id="open-sidebar"><span id="sidebar-open-label"></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button></div>
@@ -3577,6 +3603,21 @@ module.exports = function installAgPulseInlineWidget(...args) {
     max-height: 110px;
     overflow-y: auto;
   }
+
+  .chip-collapse {
+    padding: 3px 4px;
+    color: var(--pulse-muted);
+  }
+
+  .chip-collapse svg {
+    width: 12px;
+    height: 12px;
+    transition: transform 140ms ease;
+  }
+
+  .bar.is-collapsed .chip-collapse svg {
+    transform: rotate(180deg);
+  }
   `;
 
     // src/shared/quota-forecast.ts
@@ -4259,12 +4300,37 @@ module.exports = function installAgPulseInlineWidget(...args) {
       const $ = (id) => root.getElementById(id);
       const t = language.t;
       const speed = data.speed;
-      toggleHidden(root.querySelector('[data-card="speed"]'), !lastConversation && !surface?.showEmpty);
-      toggleHidden(
-        root.querySelector('[data-card="cache"]'),
-        !lastConversation && !surface?.showEmpty && !data.usage
-      );
-      toggleHidden(root.querySelector('[data-card="context"]'), false);
+      const inlinePrefs = resolveInlineBarPrefs(data.preferences);
+      const barEl = root.querySelector(".bar");
+      barEl?.classList.toggle("is-collapsed", inlinePrefs.inlineBarCollapsed);
+      const collapseBtn = $("inline-collapse-btn");
+      if (collapseBtn) {
+        setAttr(collapseBtn, "aria-expanded", String(!inlinePrefs.inlineBarCollapsed));
+        const tip = inlinePrefs.inlineBarCollapsed ? t("inlineExpandTip") : t("inlineCollapseTip");
+        collapseBtn.title = tip;
+        setAttr(collapseBtn, "aria-label", tip);
+      }
+      const closeHiddenCard = (cardId) => {
+        const cardEl = $(cardId);
+        if (cardEl && !cardEl.hidden) {
+          if (cardEl.hasAttribute("popover") && cardEl.matches(":popover-open")) {
+            try {
+              cardEl.hidePopover();
+            } catch {
+            }
+          }
+          toggleHidden(cardEl, true);
+        }
+      };
+      const showSpeedChip = !inlinePrefs.inlineBarCollapsed && inlinePrefs.inlineShowSpeed && Boolean(lastConversation || surface?.showEmpty);
+      const showCacheChip = !inlinePrefs.inlineBarCollapsed && inlinePrefs.inlineShowCache && Boolean(lastConversation || surface?.showEmpty || data.usage);
+      const showContextChip = !inlinePrefs.inlineBarCollapsed && inlinePrefs.inlineShowContext;
+      toggleHidden(root.querySelector('[data-card="speed"]'), !showSpeedChip);
+      if (!showSpeedChip) closeHiddenCard("speed-card");
+      toggleHidden(root.querySelector('[data-card="cache"]'), !showCacheChip);
+      if (!showCacheChip) closeHiddenCard("cache-card");
+      toggleHidden(root.querySelector('[data-card="context"]'), !showContextChip);
+      if (!showContextChip) closeHiddenCard("context-card");
       const context = speed?.context;
       const hasCapacity = typeof context?.usedFraction === "number";
       const isCompacted = context?.compacted === true;
@@ -4475,13 +4541,15 @@ module.exports = function installAgPulseInlineWidget(...args) {
       const err = speed?.requestError ?? null;
       const waitAlert = summarizeActiveWaitAlert(speed?.turnQueue, nowMs, prefs.firstTokenWaitSeconds);
       const badge = resolveAlertBadge(err, waitAlert, t);
+      const inlinePrefs = resolveInlineBarPrefs(data.preferences);
+      const showAlertChip = badge.visible && !inlinePrefs.inlineBarCollapsed && inlinePrefs.inlineShowAlert;
       const alertChip = root.querySelector('[data-card="alert"]');
       if (alertChip) {
-        toggleHidden(alertChip, !badge.visible);
+        toggleHidden(alertChip, !showAlertChip);
         alertChip.dataset.severity = badge.severity;
-        if (badge.visible) setText($("alert-chip-text"), badge.label);
+        if (showAlertChip) setText($("alert-chip-text"), badge.label);
       }
-      if (!badge.visible) {
+      if (!showAlertChip) {
         const alertCard = $("alert-card");
         if (alertCard && !alertCard.hidden) {
           if (alertCard.hasAttribute("popover") && alertCard.matches(":popover-open")) {
@@ -4545,6 +4613,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
         polling,
         onChooseLanguage,
         onFontScaleChange,
+        onToggleCollapse,
         onObserveComposer
       } = options;
       const node = document.createElement("div");
@@ -4601,6 +4670,10 @@ module.exports = function installAgPulseInlineWidget(...args) {
       polling.report("mounted", { editorFound: true, composerFound: true });
       onObserveComposer();
       cards.bindShadowInteractions(root, node);
+      root.getElementById("inline-collapse-btn")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onToggleCollapse?.();
+      });
       let usageDashboard = null;
       if (win.__agPulseUsageFactory) {
         const section = document.createElement("div");
@@ -5159,6 +5232,18 @@ module.exports = function installAgPulseInlineWidget(...args) {
             guide.sync(prefs);
             preferences.sync(prefs);
             if (root) render();
+          },
+          onToggleCollapse: () => {
+            const basePrefs = polling.data?.preferences && !("error" in polling.data.preferences) ? polling.data.preferences : void 0;
+            const nextCollapsed = !resolveInlineBarPrefs(basePrefs).inlineBarCollapsed;
+            if (polling.data) {
+              const prevObj = polling.data.preferences && !("error" in polling.data.preferences) ? polling.data.preferences : {};
+              polling.data.preferences = { ...prevObj, inlineBarCollapsed: nextCollapsed };
+            }
+            cards.hide();
+            render();
+            void polling.setPreferences({ inlineBarCollapsed: nextCollapsed }).catch(() => {
+            });
           },
           onObserveComposer: observeComposer
         });
