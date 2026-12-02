@@ -485,3 +485,61 @@ test('usageRecords extracts TTFT, duration, and quality-checked TPS, and upgrade
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('markMissingReverted retains rolled-back requests with reverted badge and clears when restored', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ag-request-logs-revert-'));
+  try {
+    const scope = hash('revert-test@example.com');
+    const ledger = new UsageLedger(dir, { timeZone: 'Asia/Shanghai' });
+    const convId = '55555555-5555-4555-8555-555555555555';
+    const r1 = {
+      id: hash('req-keep'),
+      at: Date.parse('2026-12-01T10:00:00+08:00'),
+      model: 'gemini-4-neon',
+      uncached: 1000,
+      cacheRead: 4000,
+      cacheWrite: 0,
+      output: 200,
+      partial: false,
+      timeBasis: 'request-start',
+    };
+    const r2 = {
+      id: hash('req-reverted'),
+      at: Date.parse('2026-12-01T10:05:00+08:00'),
+      model: 'gemini-4-neon',
+      uncached: 1200,
+      cacheRead: 3800,
+      cacheWrite: 0,
+      output: 150,
+      partial: false,
+      timeBasis: 'request-start',
+    };
+
+    await ledger.ingestRows(scope, convId, [r1, r2]);
+    await ledger.ingestRows(scope, convId, [r1], { markMissingReverted: true });
+
+    const afterRevert = await queryUsageRequestLogs({
+      ledger,
+      activeScope: scope,
+      now: Date.parse('2026-12-01T12:00:00+08:00'),
+      input: { scope, from: '2026-12-01', to: '2026-12-01' },
+    });
+    assert.equal(afterRevert.totalCount, 2);
+    assert.equal(afterRevert.items[0].id, r2.id);
+    assert.equal(afterRevert.items[0].reverted, true);
+    assert.equal(afterRevert.items[1].id, r1.id);
+    assert.equal(afterRevert.items[1].reverted, undefined);
+
+    await ledger.ingestRows(scope, convId, [r1, r2], { markMissingReverted: true });
+    const afterRestore = await queryUsageRequestLogs({
+      ledger,
+      activeScope: scope,
+      now: Date.parse('2026-12-01T12:00:00+08:00'),
+      input: { scope, from: '2026-12-01', to: '2026-12-01' },
+    });
+    assert.equal(afterRestore.totalCount, 2);
+    assert.equal(afterRestore.items[0].reverted, undefined);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

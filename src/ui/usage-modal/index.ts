@@ -56,7 +56,7 @@ export default function createUsageDashboard(options: UsageDashboardOptions): Us
     opener: null,
     showAllModels: false,
     selectedBar: null,
-    hourlyExpanded: false,
+    hourlyExpanded: true,
     customStart: '',
     customEnd: '',
     disposed: false,

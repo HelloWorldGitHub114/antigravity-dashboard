@@ -47,6 +47,7 @@ export interface QuotaWindowGroupInfo {
 
 export interface QuotaWindowRawCount {
   observedTokens: number;
+  observedCostUsd?: number;
   requests: number;
 }
 
@@ -358,6 +359,7 @@ export function finalizeQuotaWindows(
     const usedFraction = typeof spec.remaining === 'number' ? Math.max(0, Math.min(1, 1 - spec.remaining)) : null;
     out[spec.id] = {
       observedTokens: c.observedTokens,
+      ...(typeof c.observedCostUsd === 'number' && c.observedCostUsd > 0 ? { observedCostUsd: c.observedCostUsd } : {}),
       requests: c.requests,
       usedFraction,
     };

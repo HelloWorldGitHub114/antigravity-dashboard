@@ -141,3 +141,28 @@ test('PreferencesStore validates, persists, and resets modelPricingOverrides', a
   const cleared = await store.set({ modelPricingOverrides: {} });
   assert.equal(cleared.modelPricingOverrides, undefined);
 });
+
+test('expanded built-in USD pricing catalog covers additional Gemini, Claude, GPT and worker aliases', () => {
+  assert.equal(resolvePricingKey('Gemini 4 Helix (Low)'), 'gemini-4-helix');
+  assert.equal(resolvePricingKey('gemini-3.8-flash-low'), 'gemini-3.8-flash-low');
+  assert.equal(resolvePricingKey('Claude Opus 4.6 (Thinking)'), 'claude-opus-4.6');
+  assert.equal(resolvePricingKey('GPT-5.4 (High)'), 'gpt-5.4');
+  assert.equal(resolvePricingKey('gemini-flash-worker-agy'), 'gemini-4-hydrogen');
+  assert.equal(resolvePricingKey('gemini-pro-orchestrator'), 'gemini-4-carbon');
+
+  const helixCost = calculateBucketCost(
+    'Gemini 4 Helix (Low)',
+    { uncached: 1_000_000, cacheRead: 2_000_000, cacheWrite: 0, output: 100_000 },
+    '2026-12-01',
+  );
+  // 0.30 + 0.03 + 0.25 = 0.58
+  assert.ok(Math.abs((helixCost ?? 0) - 0.58) < 1e-6);
+
+  const opus46Cost = calculateBucketCost(
+    'Claude Opus 4.6',
+    { uncached: 100_000, cacheRead: 200_000, cacheWrite: 0, output: 20_000 },
+    '2026-12-01',
+  );
+  // 0.50 + 0.10 + 0.50 = 1.10
+  assert.ok(Math.abs((opus46Cost ?? 0) - 1.1) < 1e-6);
+});

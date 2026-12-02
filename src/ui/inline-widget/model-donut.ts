@@ -7,6 +7,7 @@ import {
   SVG_NS,
   createDonutSegment,
   formatQuotaGroupLabel,
+  formatQuotaWindowUsageText,
   partitionModelSlices,
   selectPreferredQuotaGroup,
 } from '../shared/model-donut.ts';
@@ -279,7 +280,7 @@ export function renderQuotaSection(
       const showUsage = Boolean(winUsage && winUsage.observedTokens > 0);
       toggleHidden(usageRow, !showUsage);
       if (showUsage && winUsage) {
-        setText($(`${name}-usage-value`), `${compact(winUsage.observedTokens)} tok`);
+        setText($(`${name}-usage-value`), formatQuotaWindowUsageText(winUsage));
         setAttr(usageRow, 'title', language.t('quotaWindowBasis'));
       } else {
         setAttr(usageRow, 'title', null);

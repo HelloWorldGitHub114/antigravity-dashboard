@@ -6,8 +6,10 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   statSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { atomicWriteFileSync, readJsonSyncSafe } from '../shared/atomic-fs.ts';
 
@@ -91,7 +93,27 @@ function copyFileIfChangedSync(src: string, dst: string): void {
       // Fall through to normal copy when stat/read check cannot confirm identical contents.
     }
   }
-  copyFileSync(src, dst);
+  try {
+    copyFileSync(src, dst);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | null)?.code;
+    if (process.platform === 'win32' && (code === 'EBUSY' || code === 'EPERM' || code === 'EACCES') && existsSync(dst)) {
+      const stagedPath = join(tmpdir(), `${basename(dst)}.stale.${process.pid}.${Date.now()}`);
+      try {
+        renameSync(dst, stagedPath);
+      } catch (renameErr) {
+        const renameCode = (renameErr as NodeJS.ErrnoException | null)?.code;
+        if (renameCode === 'EXDEV') {
+          renameSync(dst, `${dst}.old.${Date.now()}`);
+        } else {
+          throw err;
+        }
+      }
+      copyFileSync(src, dst);
+      return;
+    }
+    throw err;
+  }
 }
 
 /**

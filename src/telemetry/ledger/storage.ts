@@ -252,7 +252,12 @@ export class LedgerStorage {
     return scopes;
   }
 
-  ingestRows(scope: string, id: string, rows: readonly UsageRecord[]): Promise<void> {
+  ingestRows(
+    scope: string,
+    id: string,
+    rows: readonly UsageRecord[],
+    options?: { markMissingReverted?: boolean },
+  ): Promise<void> {
     if (!scope) return Promise.resolve();
     const file = this.file(scope, id);
     const fileName = basename(file);
@@ -283,8 +288,18 @@ export class LedgerStorage {
         else delete record.streamMs;
         if (tps != null) record.tps = tps;
         else delete record.tps;
+        if (row.reverted === true) record.reverted = true;
+        else delete record.reverted;
         for (const key of RECORD_KEYS) record[key] = row[key] ?? old?.[key] ?? null;
         merged.set(row.id, record);
+      }
+      if (options?.markMissingReverted && rows.length > 0 && previous?.records?.length) {
+        const incomingIds = new Set(rows.map((r) => r.id));
+        for (const [recId, rec] of merged) {
+          if (!incomingIds.has(recId) && !rec.reverted) {
+            merged.set(recId, { ...rec, reverted: true });
+          }
+        }
       }
       const records = [...merged.values()].sort((a, b) => a.id.localeCompare(b.id));
       if (previous && JSON.stringify(previous.records) === JSON.stringify(records)) return;

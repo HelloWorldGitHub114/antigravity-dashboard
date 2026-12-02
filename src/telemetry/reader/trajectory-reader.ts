@@ -33,8 +33,12 @@ import type {
   TrajectorySummaryLike,
 } from './types.ts';
 
+export const DEFAULT_INACTIVE_CACHE_BUDGET_BYTES = 32 * 1024 * 1024;
+export const DEFAULT_MAX_CACHED_ENTRIES = 4;
+
 export interface TrajectoryReaderOptions {
   budgetBytes?: number;
+  maxCachedEntries?: number;
   idleRecheckMs?: number;
   modelTimelineEnabled?: boolean;
   conversationsDir?: string | null;
@@ -49,14 +53,15 @@ export interface ReadTrajectoryOptions {
 }
 
 /**
- * Bounded-memory incremental reader for local and remote Antigravity trajectories.
+ * Incremental reader for local and remote Antigravity trajectories.
+ * Foreground projection is unbounded by default; inactive entries stay bounded
+ * under `budgetBytes` (32 MiB) and `maxCachedEntries` (4) via LRU eviction.
  */
 export class TrajectoryReader implements RemoteReaderHost {
-  // Serialized statistics budget, not transcript/response size. Local resource
-  // experiments cover 1K/8K/32K records; 8 MiB bounds retained objects well below
-  // the 32K-record case (~100 MiB extra heap). See docs/LONG_CONVERSATIONS.md.
   client: TrajectoryReaderClient;
   budgetBytes: number;
+  maxCachedEntries: number;
+  private explicitBudget: boolean;
   idleRecheckMs: number;
   modelTimelineEnabled: boolean;
   conversationsDir: string | null;
@@ -71,21 +76,29 @@ export class TrajectoryReader implements RemoteReaderHost {
 
   constructor(
     client: TrajectoryReaderClient,
-    {
-      budgetBytes = 8 * 1024 * 1024,
+    options: TrajectoryReaderOptions = {},
+  ) {
+    const {
+      budgetBytes,
+      maxCachedEntries = DEFAULT_MAX_CACHED_ENTRIES,
       idleRecheckMs = 10000,
       modelTimelineEnabled = client?.modelTimelineEnabled === true,
       conversationsDir = null,
-    }: TrajectoryReaderOptions = {},
-  ) {
+    } = options;
     this.client = client;
-    this.budgetBytes = budgetBytes;
+    this.explicitBudget = budgetBytes !== undefined;
+    this.budgetBytes = budgetBytes ?? DEFAULT_INACTIVE_CACHE_BUDGET_BYTES;
+    this.maxCachedEntries = Math.max(1, maxCachedEntries);
     this.idleRecheckMs = idleRecheckMs;
     this.modelTimelineEnabled = modelTimelineEnabled === true;
     this.conversationsDir =
       conversationsDir ??
       (client as { conversationsDir?: string | null } | null)?.conversationsDir ??
       null;
+  }
+
+  isBudgetEnforced(): boolean {
+    return this.explicitBudget || this.budgetBytes !== DEFAULT_INACTIVE_CACHE_BUDGET_BYTES;
   }
 
   setModelTimelineEnabled(enabled: boolean): boolean {
@@ -128,7 +141,7 @@ export class TrajectoryReader implements RemoteReaderHost {
 
   trim(keep?: string): void {
     for (const [key, e] of this.entries) {
-      if (this.cachedBytes <= this.budgetBytes) break;
+      if (this.cachedBytes <= this.budgetBytes && this.entries.size <= this.maxCachedEntries) break;
       if (key === keep || e.pending) continue;
       this.cachedBytes -= e.bytes;
       this.entries.delete(key);
@@ -249,7 +262,7 @@ export class TrajectoryReader implements RemoteReaderHost {
     if (!isNativeAccelAvailable()) return null;
     const raw = readSqliteTrajectory<TrajectoryResult>(dbPath, id, {
       modelTimelineEnabled: wantTimeline,
-      maxOutputBytes: this.budgetBytes,
+      maxOutputBytes: this.isBudgetEnforced() ? this.budgetBytes : undefined,
     });
     if (
       !raw ||
@@ -332,7 +345,7 @@ export class TrajectoryReader implements RemoteReaderHost {
       steps.length || generators.length
         ? Buffer.byteLength(JSON.stringify({ steps, generatorMetadata: generators }))
         : 34;
-    if (bytes > this.budgetBytes) throw new Error('会话统计数据超过内存预算');
+    if (this.isBudgetEnforced() && bytes > this.budgetBytes) throw new Error('会话统计数据超过内存预算');
     this.cachedBytes -= entry.bytes;
     entry.bytes = bytes;
     this.cachedBytes += bytes;
@@ -451,7 +464,7 @@ export class TrajectoryReader implements RemoteReaderHost {
     const append = <T>(target: T[], items: readonly T[]): void => {
       for (const item of items) {
         bytes += Buffer.byteLength(JSON.stringify(item)) + 1;
-        if (bytes > this.budgetBytes) throw new Error('会话统计数据超过内存预算');
+        if (this.isBudgetEnforced() && bytes > this.budgetBytes) throw new Error('会话统计数据超过内存预算');
         target.push(item);
       }
     };

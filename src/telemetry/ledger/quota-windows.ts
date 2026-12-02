@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import type { QuotaGroup, QuotaWindowUsage } from '../../contracts/index.ts';
+import { calculateBucketCost } from '../../shared/model-pricing.ts';
 import {
   buildQuotaWindowSpecs,
   classifyQuotaGroupId,
@@ -11,6 +12,7 @@ import {
 import { isErrno, mapPool, recordSum, validRow } from './helpers.ts';
 import { recordQuotaCycleBoundaries } from './quota-cycles.ts';
 import type { UsageLedger } from './summary.ts';
+import { dateKey } from './timezone.ts';
 import { HASH_RE, LEDGER_FILE_RE, MAX_RECORD_FILE_BYTES, type LedgerDocument } from './types.ts';
 
 interface QuotaWindowCacheEntry {
@@ -69,7 +71,18 @@ export async function summarizeQuotaWindows(
 
   const startRevision = ledger.revision;
   // 按请求 ID 去重，取 Token 总量最大的记录（与主账本口径一致）
-  const dedup = new Map<string, { at: number; model: string; total: number }>();
+  const dedup = new Map<
+    string,
+    {
+      at: number;
+      model: string;
+      uncached: number;
+      cacheRead: number;
+      cacheWrite: number;
+      output: number;
+      total: number;
+    }
+  >();
 
   await mapPool(validFiles, 16, async (name) => {
     const fullPath = join(scopeDir, name);
@@ -104,7 +117,15 @@ export async function summarizeQuotaWindows(
       const total = recordSum(r);
       const prev = dedup.get(r.id);
       if (!prev || total > prev.total) {
-        dedup.set(r.id, { at: r.at, model: r.model, total });
+        dedup.set(r.id, {
+          at: r.at,
+          model: r.model,
+          uncached: r.uncached ?? 0,
+          cacheRead: r.cacheRead ?? 0,
+          cacheWrite: r.cacheWrite ?? 0,
+          output: r.output ?? 0,
+          total,
+        });
       }
     }
   });
@@ -113,10 +134,12 @@ export async function summarizeQuotaWindows(
   for (const r of dedup.values()) {
     const gid = classifyQuotaGroupId(groupInfos, r.model);
     if (!gid) continue;
+    const costUsd = calculateBucketCost(r.model, r, dateKey(r.at, ledger.timeZone)) ?? 0;
     for (const spec of specs) {
       if (spec.groupId === gid && r.at >= spec.startAt && r.at <= spec.endAt) {
-        const item = counts[spec.id] || { observedTokens: 0, requests: 0 };
+        const item = counts[spec.id] || { observedTokens: 0, observedCostUsd: 0, requests: 0 };
         item.observedTokens += r.total;
+        item.observedCostUsd = (item.observedCostUsd ?? 0) + costUsd;
         item.requests += 1;
         counts[spec.id] = item;
       }

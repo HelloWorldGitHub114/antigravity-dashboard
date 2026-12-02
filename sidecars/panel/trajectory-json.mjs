@@ -257,7 +257,7 @@ var TrajectoryJson = class {
   done = false;
   retained = 0;
   capturedPlanModel = null;
-  constructor({ maxRetainedBytes = 8 * 1024 * 1024, projection = null, modelTimelineEnabled = false } = {}) {
+  constructor({ maxRetainedBytes = Number.POSITIVE_INFINITY, projection = null, modelTimelineEnabled = false } = {}) {
     this.maxRetainedBytes = maxRetainedBytes;
     this.modelTimelineEnabled = modelTimelineEnabled === true;
     this.projection = projection || (this.modelTimelineEnabled ? timelineSchema : schema);

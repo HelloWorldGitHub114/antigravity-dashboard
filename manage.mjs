@@ -439,8 +439,10 @@ import {
   readdirSync,
   readFileSync as readFileSync3,
   realpathSync as realpathSync2,
+  renameSync as renameSync2,
   statSync as statSync2
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename as basename2, delimiter, dirname as dirname3, join as join2, resolve } from "node:path";
 
 // src/shared/atomic-fs.ts
@@ -621,7 +623,27 @@ function copyFileIfChangedSync(src, dst) {
     } catch {
     }
   }
-  copyFileSync(src, dst);
+  try {
+    copyFileSync(src, dst);
+  } catch (err) {
+    const code = err?.code;
+    if (process.platform === "win32" && (code === "EBUSY" || code === "EPERM" || code === "EACCES") && existsSync2(dst)) {
+      const stagedPath = join2(tmpdir(), `${basename2(dst)}.stale.${process.pid}.${Date.now()}`);
+      try {
+        renameSync2(dst, stagedPath);
+      } catch (renameErr) {
+        const renameCode = renameErr?.code;
+        if (renameCode === "EXDEV") {
+          renameSync2(dst, `${dst}.old.${Date.now()}`);
+        } else {
+          throw err;
+        }
+      }
+      copyFileSync(src, dst);
+      return;
+    }
+    throw err;
+  }
 }
 function copyTreeFilteredSync(source, dest, shouldSkip, relPrefix = "") {
   const st = statSync2(source);

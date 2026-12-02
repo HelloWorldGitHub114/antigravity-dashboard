@@ -71,6 +71,7 @@ interface IndexedLogRecord {
   manualProjectName?: string;
   note?: string;
   partial?: boolean;
+  reverted?: boolean;
 }
 
 interface CachedFileEntry {
@@ -541,6 +542,7 @@ async function loadIndexedRecords(
           ...(manualProjectName ? { manualProjectName } : {}),
           ...(manualNote ? { note: manualNote } : {}),
           ...(r.partial ? { partial: true } : {}),
+          ...(r.reverted ? { reverted: true } : {}),
         },
       });
     }
@@ -779,6 +781,7 @@ export async function queryUsageRequestLogs(
       ...(projectName ? { projectName } : {}),
       ...(r.note ? { note: r.note } : {}),
       ...(r.partial ? { partial: true } : {}),
+      ...(r.reverted ? { reverted: true } : {}),
     };
   });
 

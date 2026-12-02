@@ -228,14 +228,17 @@ test('summarizeQuotaWindows aggregates active-window tokens by model family and 
   assert.equal(classifyQuotaGroupId(groups, 'Claude Opus 5.5'), '3p');
 
   const result = await summarizeQuotaWindows(ledger, scope, groups);
-  // gemini:5h -> only r1 (1,020,000 tok)
+  // gemini:5h -> only r1 (1,020,000 tok, $0.735)
   assert.equal(result['gemini:5h']?.observedTokens, 1020000);
   assert.equal(result['gemini:5h']?.requests, 1);
+  assert.ok(Math.abs((result['gemini:5h']?.observedCostUsd ?? 0) - 0.735) < 1e-6);
 
-  // gemini:weekly -> r1 + r2 (1,570,000 tok)
+  // gemini:weekly -> r1 + r2 (1,570,000 tok, $2.985)
   assert.equal(result['gemini:weekly']?.observedTokens, 1570000);
   assert.equal(result['gemini:weekly']?.requests, 2);
+  assert.ok(Math.abs((result['gemini:weekly']?.observedCostUsd ?? 0) - 2.985) < 1e-6);
 
-  // 3p:5h -> r3 (210,000 tok)
+  // 3p:5h -> r3 (210,000 tok, $0.43)
   assert.equal(result['3p:5h']?.observedTokens, 210000);
+  assert.ok(Math.abs((result['3p:5h']?.observedCostUsd ?? 0) - 0.43) < 1e-6);
 });

@@ -521,7 +521,9 @@ async function readRemoteTrajectory(host, id, entry, force, assertCurrent, wantT
   const cascadeId = normalized.cascadeId || old?.trajectory?.cascadeId || id;
   const planModel = normalized.planModel || (canIncremental ? old?.trajectory?.planModel : void 0) || void 0;
   const bytes = Buffer.byteLength(JSON.stringify({ steps, generatorMetadata }));
-  if (bytes > host.budgetBytes) throw new Error("\u4F1A\u8BDD\u7EDF\u8BA1\u6570\u636E\u8D85\u8FC7\u5185\u5B58\u9884\u7B97");
+  if ((host.isBudgetEnforced ? host.isBudgetEnforced() : true) && bytes > host.budgetBytes) {
+    throw new Error("\u4F1A\u8BDD\u7EDF\u8BA1\u6570\u636E\u8D85\u8FC7\u5185\u5B58\u9884\u7B97");
+  }
   const status = update.status || "CASCADE_RUN_STATUS_IDLE";
   const totalSteps = remoteSteps !== null && Number.isSafeInteger(remoteSteps) ? remoteSteps : steps.length;
   const value = {
@@ -884,12 +886,13 @@ function normalizeSqliteStatus(rawStatus, summaryStatus) {
   if (/RUNNING|GENERATING|PENDING|WAITING|QUEUED/i.test(s)) return "CASCADE_RUN_STATUS_RUNNING";
   return "CASCADE_RUN_STATUS_IDLE";
 }
+var DEFAULT_INACTIVE_CACHE_BUDGET_BYTES = 32 * 1024 * 1024;
+var DEFAULT_MAX_CACHED_ENTRIES = 4;
 var TrajectoryReader = class {
-  // Serialized statistics budget, not transcript/response size. Local resource
-  // experiments cover 1K/8K/32K records; 8 MiB bounds retained objects well below
-  // the 32K-record case (~100 MiB extra heap). See docs/LONG_CONVERSATIONS.md.
   client;
   budgetBytes;
+  maxCachedEntries;
+  explicitBudget;
   idleRecheckMs;
   modelTimelineEnabled;
   conversationsDir;
@@ -901,17 +904,24 @@ var TrajectoryReader = class {
   summaryPending = null;
   cachedBytes = 0;
   onTrajectory;
-  constructor(client, {
-    budgetBytes = 8 * 1024 * 1024,
-    idleRecheckMs = 1e4,
-    modelTimelineEnabled = client?.modelTimelineEnabled === true,
-    conversationsDir = null
-  } = {}) {
+  constructor(client, options = {}) {
+    const {
+      budgetBytes,
+      maxCachedEntries = DEFAULT_MAX_CACHED_ENTRIES,
+      idleRecheckMs = 1e4,
+      modelTimelineEnabled = client?.modelTimelineEnabled === true,
+      conversationsDir = null
+    } = options;
     this.client = client;
-    this.budgetBytes = budgetBytes;
+    this.explicitBudget = budgetBytes !== void 0;
+    this.budgetBytes = budgetBytes ?? DEFAULT_INACTIVE_CACHE_BUDGET_BYTES;
+    this.maxCachedEntries = Math.max(1, maxCachedEntries);
     this.idleRecheckMs = idleRecheckMs;
     this.modelTimelineEnabled = modelTimelineEnabled === true;
     this.conversationsDir = conversationsDir ?? client?.conversationsDir ?? null;
+  }
+  isBudgetEnforced() {
+    return this.explicitBudget || this.budgetBytes !== DEFAULT_INACTIVE_CACHE_BUDGET_BYTES;
   }
   setModelTimelineEnabled(enabled) {
     this.modelTimelineEnabled = enabled === true;
@@ -944,7 +954,7 @@ var TrajectoryReader = class {
   }
   trim(keep) {
     for (const [key, e] of this.entries) {
-      if (this.cachedBytes <= this.budgetBytes) break;
+      if (this.cachedBytes <= this.budgetBytes && this.entries.size <= this.maxCachedEntries) break;
       if (key === keep || e.pending) continue;
       this.cachedBytes -= e.bytes;
       this.entries.delete(key);
@@ -1043,7 +1053,7 @@ var TrajectoryReader = class {
     if (!isNativeAccelAvailable()) return null;
     const raw = readSqliteTrajectory(dbPath, id, {
       modelTimelineEnabled: wantTimeline,
-      maxOutputBytes: this.budgetBytes
+      maxOutputBytes: this.isBudgetEnforced() ? this.budgetBytes : void 0
     });
     if (!raw || !raw.trajectory || !Array.isArray(raw.trajectory.steps) || !Array.isArray(raw.trajectory.generatorMetadata)) {
       return null;
@@ -1100,7 +1110,7 @@ var TrajectoryReader = class {
     const steps = value.trajectory.steps;
     const generators = value.trajectory.generatorMetadata;
     const bytes = steps.length || generators.length ? Buffer.byteLength(JSON.stringify({ steps, generatorMetadata: generators })) : 34;
-    if (bytes > this.budgetBytes) throw new Error("\u4F1A\u8BDD\u7EDF\u8BA1\u6570\u636E\u8D85\u8FC7\u5185\u5B58\u9884\u7B97");
+    if (this.isBudgetEnforced() && bytes > this.budgetBytes) throw new Error("\u4F1A\u8BDD\u7EDF\u8BA1\u6570\u636E\u8D85\u8FC7\u5185\u5B58\u9884\u7B97");
     this.cachedBytes -= entry.bytes;
     entry.bytes = bytes;
     this.cachedBytes += bytes;
@@ -1211,7 +1221,7 @@ var TrajectoryReader = class {
     const append = (target, items) => {
       for (const item of items) {
         bytes += Buffer.byteLength(JSON.stringify(item)) + 1;
-        if (bytes > this.budgetBytes) throw new Error("\u4F1A\u8BDD\u7EDF\u8BA1\u6570\u636E\u8D85\u8FC7\u5185\u5B58\u9884\u7B97");
+        if (this.isBudgetEnforced() && bytes > this.budgetBytes) throw new Error("\u4F1A\u8BDD\u7EDF\u8BA1\u6570\u636E\u8D85\u8FC7\u5185\u5B58\u9884\u7B97");
         target.push(item);
       }
     };
@@ -1295,6 +1305,8 @@ var TrajectoryReader = class {
   }
 };
 export {
+  DEFAULT_INACTIVE_CACHE_BUDGET_BYTES,
+  DEFAULT_MAX_CACHED_ENTRIES,
   TrajectoryReader,
   normalizeRemoteSnapshot
 };

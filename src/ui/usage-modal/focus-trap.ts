@@ -19,27 +19,7 @@ export function createFocusTrap(ctx: UsageDomContext, handlers: FocusTrapHandler
   const { dialog, view, state, $ } = ctx;
   const within = (event: Event): boolean => event.composedPath().includes(dialog);
 
-  const present = (): void => {
-    if (dialog.matches(':popover-open')) return;
-    dialog.removeAttribute('open');
-    dialog.showPopover();
-    dialog.setAttribute('open', '');
-    $('locale')?.focus({ preventScroll: true });
-  };
-
-  const conceal = (): void => {
-    if (dialog.matches(':popover-open')) dialog.hidePopover();
-    dialog.removeAttribute('open');
-  };
-
-  const close = (): void => {
-    handlers.onCloseYear(false);
-    handlers.onCloseSubPopovers?.();
-    conceal();
-    const tip = $('tip');
-    if (tip) tip.hidden = true;
-    state.opener?.focus({ preventScroll: true });
-  };
+  let docListenersAttached = false;
 
   const containFocus = (event: FocusEvent): void => {
     if (!state.disposed && dialog.open && !within(event)) {
@@ -93,6 +73,61 @@ export function createFocusTrap(ctx: UsageDomContext, handlers: FocusTrapHandler
     }
   };
 
+  const attachDocListeners = (): void => {
+    if (docListenersAttached) return;
+    docListenersAttached = true;
+    document.addEventListener('focusin', containFocus, true);
+    document.addEventListener('keydown', containKeys, true);
+    document.addEventListener('wheel', containScroll, { capture: true, passive: false });
+    document.addEventListener('touchmove', containScroll, { capture: true, passive: false });
+    for (const type of ['pointerdown', 'mousedown', 'click'] as const) {
+      document.addEventListener(type, containPointer as EventListener, true);
+    }
+  };
+
+  const detachDocListeners = (): void => {
+    if (!docListenersAttached) return;
+    docListenersAttached = false;
+    document.removeEventListener('focusin', containFocus, true);
+    document.removeEventListener('keydown', containKeys, true);
+    document.removeEventListener('wheel', containScroll, true);
+    document.removeEventListener('touchmove', containScroll, true);
+    for (const type of ['pointerdown', 'mousedown', 'click'] as const) {
+      document.removeEventListener(type, containPointer as EventListener, true);
+    }
+  };
+
+  const present = (): void => {
+    if (dialog.matches(':popover-open')) return;
+    attachDocListeners();
+    dialog.removeAttribute('open');
+    dialog.showPopover();
+    dialog.setAttribute('open', '');
+    $('locale')?.focus({ preventScroll: true });
+  };
+
+  const conceal = (): void => {
+    detachDocListeners();
+    if (dialog.matches(':popover-open')) dialog.hidePopover();
+    dialog.removeAttribute('open');
+  };
+
+  const close = (): void => {
+    handlers.onCloseYear(false);
+    handlers.onCloseSubPopovers?.();
+    conceal();
+    const tip = $('tip');
+    if (tip) {
+      try {
+        if (typeof tip.hidePopover === 'function' && tip.matches(':popover-open')) tip.hidePopover();
+      } catch {
+        // 兼容不支持 Popover API 或已脱离文档的节点
+      }
+      tip.hidden = true;
+    }
+    state.opener?.focus({ preventScroll: true });
+  };
+
   $('close')?.addEventListener('click', close);
   dialog.addEventListener('cancel', (event) => {
     event.preventDefault();
@@ -107,26 +142,11 @@ export function createFocusTrap(ctx: UsageDomContext, handlers: FocusTrapHandler
     }
   });
 
-  document.addEventListener('focusin', containFocus, true);
-  document.addEventListener('keydown', containKeys, true);
-  document.addEventListener('wheel', containScroll, { capture: true, passive: false });
-  document.addEventListener('touchmove', containScroll, { capture: true, passive: false });
-  for (const type of ['pointerdown', 'mousedown', 'click'] as const) {
-    document.addEventListener(type, containPointer as EventListener, true);
-  }
-
   return {
     present,
     conceal,
     close,
     dispose() {
-      document.removeEventListener('focusin', containFocus, true);
-      document.removeEventListener('keydown', containKeys, true);
-      document.removeEventListener('wheel', containScroll, true);
-      document.removeEventListener('touchmove', containScroll, true);
-      for (const type of ['pointerdown', 'mousedown', 'click'] as const) {
-        document.removeEventListener(type, containPointer as EventListener, true);
-      }
       conceal();
     },
   };

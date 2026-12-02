@@ -17,6 +17,7 @@ export interface UsageRecord {
   partial: boolean;
   timeBasis: UsageTimeBasis;
   isLegacy?: boolean;
+  reverted?: boolean;
   ttftMs?: number | null;
   streamMs?: number | null;
   tps?: number | null;
@@ -135,6 +136,7 @@ export type DesktopUsageSyncStatus = 'waiting' | 'syncing' | 'partial' | 'ready'
  */
 export interface QuotaWindowUsage {
   observedTokens: number;
+  observedCostUsd?: number | null;
   requests: number;
   usedFraction: number | null;
 }
@@ -351,6 +353,7 @@ export interface UsageRequestLogItem {
   projectName?: string;
   note?: string;
   partial?: boolean;
+  reverted?: boolean;
 }
 
 export interface UsageRequestLogSummary {

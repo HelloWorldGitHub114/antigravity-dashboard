@@ -157,6 +157,7 @@ export interface TrajectoryReaderClient {
 export interface RemoteReaderHost {
   client: TrajectoryReaderClient;
   budgetBytes: number;
+  isBudgetEnforced?: () => boolean;
   idleRecheckMs: number;
   entries: Map<string, TrajectoryCacheEntry>;
   epoch: number;

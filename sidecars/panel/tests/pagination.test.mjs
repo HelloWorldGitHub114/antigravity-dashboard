@@ -406,3 +406,15 @@ test('stuck RUNNING remote conversation revalidates settled state when step coun
  assert.equal(metaCalls,2);
  assert.equal(cached.numTotalSteps,40);
 });
+test('default reader removes 8 MiB foreground cap while capping inactive cache at 32 MiB and 4 entries',async()=>{
+ const {client,state}=fixture();
+ assert.equal(client.reader.budgetBytes,32*1024*1024);
+ assert.equal(client.reader.maxCachedEntries,4);
+ assert.equal(client.reader.isBudgetEnforced(),false);
+ for(const cid of ['c-1','c-2','c-3','c-4','c-5']){
+  await client.trajectory(cid,{summary:state.summary});
+ }
+ assert.equal(client.reader.entries.size,4);
+ assert.equal(client.reader.entries.has('c-1'),false);
+ assert.equal(client.reader.entries.has('c-5'),true);
+});

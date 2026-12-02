@@ -303,7 +303,7 @@ function validRow(r) {
   const validAt = row.at === null || typeof row.at === "number" && Number.isSafeInteger(row.at) && row.at >= 0;
   const validOptMs = (v) => v === void 0 || v === null || typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
   const validOptRate = (v) => v === void 0 || v === null || typeof v === "number" && Number.isFinite(v) && v >= 0;
-  return typeof row.id === "string" && HASH_RE.test(row.id) && typeof row.model === "string" && row.model.length <= 120 && validAt && validOptMs(row.ttftMs) && validOptMs(row.streamMs) && validOptRate(row.tps) && RECORD_KEYS.every(
+  return typeof row.id === "string" && HASH_RE.test(row.id) && typeof row.model === "string" && row.model.length <= 120 && validAt && validOptMs(row.ttftMs) && validOptMs(row.streamMs) && validOptRate(row.tps) && (row.reverted === void 0 || typeof row.reverted === "boolean") && RECORD_KEYS.every(
     (k) => row[k] === null || typeof row[k] === "number" && Number.isSafeInteger(row[k]) && row[k] >= 0
   );
 }
@@ -724,7 +724,7 @@ var LedgerStorage = class {
     scopes.sort();
     return scopes;
   }
-  ingestRows(scope, id, rows) {
+  ingestRows(scope, id, rows, options) {
     if (!scope) return Promise.resolve();
     const file = this.file(scope, id);
     const fileName = basename(file);
@@ -755,8 +755,18 @@ var LedgerStorage = class {
         else delete record.streamMs;
         if (tps != null) record.tps = tps;
         else delete record.tps;
+        if (row.reverted === true) record.reverted = true;
+        else delete record.reverted;
         for (const key of RECORD_KEYS) record[key] = row[key] ?? old?.[key] ?? null;
         merged.set(row.id, record);
+      }
+      if (options?.markMissingReverted && rows.length > 0 && previous?.records?.length) {
+        const incomingIds = new Set(rows.map((r) => r.id));
+        for (const [recId, rec] of merged) {
+          if (!incomingIds.has(recId) && !rec.reverted) {
+            merged.set(recId, { ...rec, reverted: true });
+          }
+        }
       }
       const records = [...merged.values()].sort((a, b) => a.id.localeCompare(b.id));
       if (previous && JSON.stringify(previous.records) === JSON.stringify(records)) return;
@@ -1815,6 +1825,300 @@ async function deleteManualUsage(scope, id, ledger = new UsageLedger()) {
 // src/telemetry/ledger/quota-windows.ts
 import { join as join7 } from "node:path";
 
+// src/contracts/preferences.ts
+var FONT_SCALE_KEYS = [
+  "usageFontScale",
+  "sidebarFontScale",
+  "inlineFontScale"
+];
+var MONITOR_PREFERENCE_KEYS = [
+  "cacheChipScope",
+  "firstTokenWaitSeconds",
+  "contextWarnPct",
+  "contextDangerPct"
+];
+var DEFAULT_MONITOR_PREFS = Object.freeze({
+  cacheChipScope: "session",
+  firstTokenWaitSeconds: 30,
+  contextWarnPct: 75,
+  contextDangerPct: 90
+});
+var PREFERENCE_KEYS = [
+  "language",
+  "languageGuideDismissed",
+  "usageGuideDismissed",
+  "modelTimelineEnabled",
+  "debugLaunchEnabled",
+  ...FONT_SCALE_KEYS,
+  "modelPricingOverrides",
+  ...MONITOR_PREFERENCE_KEYS
+];
+
+// src/shared/model-pricing.ts
+var ONE_MILLION = 1e6;
+var BUILTIN_MODEL_PRICING = [
+  {
+    key: "gemini-4-neon",
+    label: "Gemini 4 Neon",
+    rates: { input: 3, cacheRead: 0.15, cacheWrite: 3.75, output: 15 }
+  },
+  {
+    key: "gemini-4-carbon",
+    label: "Gemini 4 Carbon",
+    rates: { input: 2, cacheRead: 0.1, cacheWrite: 2, output: 10 },
+    schedule: [
+      {
+        effectiveFrom: "2026-12-01",
+        rates: { input: 4, cacheRead: 0.2, cacheWrite: 4, output: 20 }
+      }
+    ],
+    noteZh: "11/30 \u524D\u4F18\u60E0\u4EF7 $2/$10\uFF0C12/1 \u8D77\u6807\u51C6\u4EF7 $4/$20",
+    noteEn: "Intro $2/$10 through Nov 30; $4/$20 from Dec 1"
+  },
+  {
+    key: "gemini-4-argon",
+    label: "Gemini 4 Argon",
+    rates: { input: 2, cacheRead: 0.1, cacheWrite: 2, output: 10 },
+    schedule: [
+      {
+        effectiveFrom: "2026-12-01",
+        rates: { input: 4, cacheRead: 0.2, cacheWrite: 4, output: 20 }
+      }
+    ],
+    noteZh: "11/30 \u524D\u4F18\u60E0\u4EF7 $2/$10\uFF0C12/1 \u8D77\u6807\u51C6\u4EF7 $4/$20",
+    noteEn: "Intro $2/$10 through Nov 30; $4/$20 from Dec 1"
+  },
+  {
+    key: "gemini-4-hydrogen",
+    label: "Gemini 4 Hydrogen",
+    rates: { input: 1.5, cacheRead: 0.075, cacheWrite: 1.5, output: 7.5 }
+  },
+  {
+    key: "gemini-4-helix",
+    label: "Gemini 4 Helix",
+    rates: { input: 0.3, cacheRead: 0.015, cacheWrite: 0.3, output: 2.5 }
+  },
+  {
+    key: "gemini-3.8-flash-low",
+    label: "Gemini 3.8 Flash (Low)",
+    rates: { input: 0.3, cacheRead: 0.03, cacheWrite: 0.3, output: 2.5 }
+  },
+  {
+    key: "gemini-3.8-flash",
+    label: "Gemini 3.8 Flash",
+    rates: { input: 0.75, cacheRead: 0.075, cacheWrite: 0.75, output: 3.75 },
+    schedule: [
+      {
+        effectiveFrom: "2027-01-01",
+        rates: { input: 1.5, cacheRead: 0.15, cacheWrite: 1.5, output: 7.5 }
+      }
+    ],
+    noteZh: "2026 \u5E74\u5E95\u524D\u4F18\u60E0\u4EF7 $0.75/$3.75\uFF0C2027/1/1 \u8D77 $1.5/$7.5",
+    noteEn: "Intro $0.75/$3.75 through Dec 31; $1.5/$7.5 from Jan 1"
+  },
+  {
+    key: "gemini-3.5-flash",
+    label: "Gemini 3.5 Flash",
+    rates: { input: 1.5, cacheRead: 0.15, cacheWrite: 1.5, output: 9 }
+  },
+  {
+    key: "gemini-3.5-flash-lite",
+    label: "Gemini 3.5 Flash Lite",
+    rates: { input: 0.3, cacheRead: 0.03, cacheWrite: 0.3, output: 2.5 }
+  },
+  {
+    key: "gemini-3.1-pro",
+    label: "Gemini 3.1 Pro",
+    rates: { input: 2, cacheRead: 0.2, cacheWrite: 2, output: 12 }
+  },
+  {
+    key: "gemini-3.1-flash-lite",
+    label: "Gemini 3.1 Flash Lite",
+    rates: { input: 0.25, cacheRead: 0.025, cacheWrite: 0.25, output: 1.5 }
+  },
+  {
+    key: "gemini-3-flash",
+    label: "Gemini 3 Flash",
+    rates: { input: 0.5, cacheRead: 0.05, cacheWrite: 0.5, output: 3 }
+  },
+  {
+    key: "gemini-2.5-pro",
+    label: "Gemini 2.5 Pro",
+    rates: { input: 1.25, cacheRead: 0.125, cacheWrite: 1.25, output: 10 }
+  },
+  {
+    key: "gemini-2.5-flash",
+    label: "Gemini 2.5 Flash",
+    rates: { input: 0.3, cacheRead: 0.03, cacheWrite: 0.3, output: 2.5 }
+  },
+  {
+    key: "gemini-2.5-flash-lite",
+    label: "Gemini 2.5 Flash Lite",
+    rates: { input: 0.1, cacheRead: 0.01, cacheWrite: 0.1, output: 0.4 }
+  },
+  {
+    key: "claude-fable-5.2",
+    label: "Claude Fable 5.2",
+    rates: { input: 8, cacheRead: 0.2, cacheWrite: 10, output: 40 }
+  },
+  {
+    key: "claude-opus-5.5",
+    label: "Claude Opus 5.5",
+    rates: { input: 4, cacheRead: 0.2, cacheWrite: 5, output: 20 }
+  },
+  {
+    key: "claude-opus-4.6",
+    label: "Claude Opus 4.6",
+    rates: { input: 5, cacheRead: 0.5, cacheWrite: 6.25, output: 25 }
+  },
+  {
+    key: "claude-sonnet-5.5",
+    label: "Claude Sonnet 5.5",
+    rates: { input: 2, cacheRead: 0.1, cacheWrite: 2.5, output: 10 }
+  },
+  {
+    key: "claude-sonnet-5",
+    label: "Claude Sonnet 5",
+    rates: { input: 2, cacheRead: 0.2, cacheWrite: 2.5, output: 10 }
+  },
+  {
+    key: "claude-sonnet-4.6",
+    label: "Claude Sonnet 4.6",
+    rates: { input: 3, cacheRead: 0.3, cacheWrite: 3.75, output: 15 }
+  },
+  {
+    key: "claude-haiku-5.5",
+    label: "Claude Haiku 5.5",
+    rates: { input: 0.1, cacheRead: 0.01, cacheWrite: 0.125, output: 0.5 }
+  },
+  {
+    key: "claude-haiku-4.5",
+    label: "Claude Haiku 4.5",
+    rates: { input: 1, cacheRead: 0.1, cacheWrite: 1.25, output: 5 }
+  },
+  {
+    key: "gpt-6-astra",
+    label: "GPT-6 Astra",
+    rates: { input: 10, cacheRead: 1, cacheWrite: 10, output: 50 }
+  },
+  {
+    key: "gpt-6-sol",
+    label: "GPT-6 Sol",
+    rates: { input: 2, cacheRead: 0.1, cacheWrite: 2, output: 10 }
+  },
+  {
+    key: "gpt-5.4",
+    label: "GPT-5.4",
+    rates: { input: 2.5, cacheRead: 0.25, cacheWrite: 2.5, output: 15 }
+  },
+  {
+    key: "gpt-5",
+    label: "GPT-5",
+    rates: { input: 1.25, cacheRead: 0.125, cacheWrite: 1.25, output: 10 }
+  },
+  {
+    key: "gpt-oss-120b",
+    label: "GPT-OSS 120B",
+    rates: { input: 0.15, cacheRead: 0.075, cacheWrite: 0.15, output: 0.6 },
+    noteZh: "\u5F00\u6E90\u6743\u91CD\u6A21\u578B\uFF0C\u53C2\u8003\u4E3B\u6D41\u6258\u7BA1\u57FA\u51C6\u4EF7",
+    noteEn: "Open-weight baseline reference rate"
+  }
+];
+var BUILTIN_BY_KEY = new Map(
+  BUILTIN_MODEL_PRICING.map((spec) => [spec.key, spec])
+);
+var SUFFIX_CLEAN_RE = /\s*\((?:xhigh|high|medium|low|thinking|tiered|trial|preview(?:\b[^)]*)?|exp(?:erimental)?(?:\b[^)]*)?|fast|quality|orchestrator|\d{4}-\d{2}-\d{2})\)\s*$/i;
+var BARE_SUFFIX_CLEAN_RE = /(?:[\s-]+(?:xhigh|high|medium|low|thinking|tiered|trial|preview(?:[\s-]+[a-z0-9]{1,10})*|exp(?:erimental)?(?:[\s-]+[a-z0-9]{1,10})*|latest|n|\d{4}-\d{2}-\d{2}|\d{8}))$/i;
+function resolvePricingKey(rawModel) {
+  const raw = String(rawModel || "").trim();
+  if (!raw) return "";
+  const lower = raw.toLowerCase();
+  if (/\bneon\b|gemini[\s-]*(?:4[\s-]*)?neon[\s-]*worker[\s-]*agy/.test(lower)) return "gemini-4-neon";
+  if (/\bcarbon\b/.test(lower)) return "gemini-4-carbon";
+  if (/\bargon\b/.test(lower)) return "gemini-4-argon";
+  if (/\bhydrogen\b|gemini[\s-]*flash[\s-]*worker[\s-]*agy/.test(lower)) return "gemini-4-hydrogen";
+  if (/\bhelix\b/.test(lower)) return "gemini-4-helix";
+  if (/gemini[\s-]*3[.-][678][\s-]*flash[\s-]*low|gemini[\s-]*3[.-][678][\s-]*flash\b[^a-z0-9]*low\b/.test(lower)) {
+    return "gemini-3.8-flash-low";
+  }
+  if (/gemini[\s-]*3[.-][678][\s-]*flash/.test(lower)) return "gemini-3.8-flash";
+  if (/gemini[\s-]*3[.-]5[\s-]*flash[\s-]*lite/.test(lower)) return "gemini-3.5-flash-lite";
+  if (/gemini[\s-]*3[.-]5[\s-]*flash/.test(lower)) return "gemini-3.5-flash";
+  if (/gemini[\s-]*3[.-]1[\s-]*pro/.test(lower)) return "gemini-3.1-pro";
+  if (/gemini[\s-]*3[.-]1[\s-]*flash[\s-]*lite/.test(lower)) return "gemini-3.1-flash-lite";
+  if (/gemini[\s-]*3[\s-]*flash/.test(lower)) return "gemini-3-flash";
+  if (/gemini[\s-]*2[.-]5[\s-]*pro/.test(lower)) return "gemini-2.5-pro";
+  if (/gemini[\s-]*2[.-]5[\s-]*flash[\s-]*lite/.test(lower)) return "gemini-2.5-flash-lite";
+  if (/gemini[\s-]*2[.-]5[\s-]*flash/.test(lower)) return "gemini-2.5-flash";
+  if (/(?:claude[\s-]*)?fable[\s-]*5[.-]2/.test(lower)) return "claude-fable-5.2";
+  if (/(?:claude[\s-]*)?opus[\s-]*5[.-]5/.test(lower)) return "claude-opus-5.5";
+  if (/(?:claude[\s-]*)?opus[\s-]*(?:4[.-][5678]|5(?![.-]\d\b))/.test(lower)) return "claude-opus-4.6";
+  if (/(?:claude[\s-]*)?sonnet[\s-]*5[.-]5/.test(lower)) return "claude-sonnet-5.5";
+  if (/(?:claude[\s-]*)?sonnet[\s-]*5(?![.-]\d\b)/.test(lower)) return "claude-sonnet-5";
+  if (/(?:claude[\s-]*)?sonnet[\s-]*4[.-][56]/.test(lower)) return "claude-sonnet-4.6";
+  if (/(?:claude[\s-]*)?haiku[\s-]*5[.-]5/.test(lower)) return "claude-haiku-5.5";
+  if (/(?:claude[\s-]*)?haiku[\s-]*4[.-]5/.test(lower)) return "claude-haiku-4.5";
+  if (/gpt[\s-]*oss[\s-]*120b/.test(lower)) return "gpt-oss-120b";
+  if (/gpt[\s-]*6[\s-]*astra/.test(lower)) return "gpt-6-astra";
+  if (/gpt[\s-]*6(?:[.-]1)?[\s-]*sol/.test(lower)) return "gpt-6-sol";
+  if (/gpt[\s-]*5[.-]4/.test(lower)) return "gpt-5.4";
+  if (/gpt[\s-]*5(?:[.-]1)?(?![.-][23456]\b|[\s-]*(?:mini|nano))/.test(lower)) return "gpt-5";
+  if (/(?:gemini[\s-]*pro[\s-]*orchestrator|orchestrator[\s-]*carbon)/.test(lower)) return "gemini-4-carbon";
+  let cleaned = raw;
+  for (let i = 0; i < 6; i++) {
+    const next = cleaned.replace(SUFFIX_CLEAN_RE, "").replace(BARE_SUFFIX_CLEAN_RE, "").trim();
+    if (next === cleaned || !next) break;
+    cleaned = next;
+  }
+  cleaned = cleaned.replace(/(?<![\d.])(\d)-(\d)(?![\d.])/g, "$1.$2");
+  return cleaned.toLowerCase().replace(/[^a-z0-9.]+/g, "-").replace(/^-+|-+$/g, "");
+}
+function resolveBuiltinRatesForDate(spec, dateStr) {
+  let active = spec.rates;
+  if (spec.schedule?.length && dateStr) {
+    for (const tier of spec.schedule) {
+      if (dateStr >= tier.effectiveFrom) active = tier.rates;
+    }
+  }
+  return active;
+}
+function resolveModelPricing(rawModel, dateStr, overrides) {
+  const key = resolvePricingKey(rawModel);
+  if (!key) return null;
+  const spec = BUILTIN_BY_KEY.get(key);
+  const custom = overrides?.[key];
+  if (custom) {
+    return {
+      key,
+      label: spec?.label || String(rawModel || key),
+      rates: custom,
+      source: "override",
+      noteZh: spec?.noteZh,
+      noteEn: spec?.noteEn
+    };
+  }
+  if (!spec) return null;
+  const rates = resolveBuiltinRatesForDate(spec, dateStr);
+  const nextScheduled = dateStr && spec.schedule ? spec.schedule.find((tier) => dateStr < tier.effectiveFrom) ?? null : null;
+  return {
+    key: spec.key,
+    label: spec.label,
+    rates,
+    source: "builtin",
+    scheduledChange: nextScheduled,
+    noteZh: spec.noteZh,
+    noteEn: spec.noteEn
+  };
+}
+function calculateBucketCost(rawModel, counts, dateStr, overrides) {
+  const resolved = resolveModelPricing(rawModel, dateStr, overrides);
+  if (!resolved) return null;
+  const { rates } = resolved;
+  const cacheWriteRate = rates.cacheWrite ?? rates.input;
+  const usd = ((counts.uncached || 0) * rates.input + (counts.cacheRead || 0) * rates.cacheRead + (counts.cacheWrite || 0) * cacheWriteRate + (counts.output || 0) * rates.output) / ONE_MILLION;
+  return Number.isFinite(usd) && usd >= 0 ? usd : 0;
+}
+
 // src/shared/quota-forecast.ts
 var FIVE_HOUR_MS = 5 * 60 * 60 * 1e3;
 var WEEKLY_MS = 7 * 24 * 60 * 60 * 1e3;
@@ -1896,6 +2200,7 @@ function finalizeQuotaWindows(specs, counts = {}, meta = null) {
     const usedFraction = typeof spec.remaining === "number" ? Math.max(0, Math.min(1, 1 - spec.remaining)) : null;
     out[spec.id] = {
       observedTokens: c.observedTokens,
+      ...typeof c.observedCostUsd === "number" && c.observedCostUsd > 0 ? { observedCostUsd: c.observedCostUsd } : {},
       requests: c.requests,
       usedFraction
     };
@@ -2489,7 +2794,15 @@ async function summarizeQuotaWindows(ledger, accountScope, groups) {
       const total = recordSum(r);
       const prev = dedup.get(r.id);
       if (!prev || total > prev.total) {
-        dedup.set(r.id, { at: r.at, model: r.model, total });
+        dedup.set(r.id, {
+          at: r.at,
+          model: r.model,
+          uncached: r.uncached ?? 0,
+          cacheRead: r.cacheRead ?? 0,
+          cacheWrite: r.cacheWrite ?? 0,
+          output: r.output ?? 0,
+          total
+        });
       }
     }
   });
@@ -2497,10 +2810,12 @@ async function summarizeQuotaWindows(ledger, accountScope, groups) {
   for (const r of dedup.values()) {
     const gid = classifyQuotaGroupId(groupInfos, r.model);
     if (!gid) continue;
+    const costUsd = calculateBucketCost(r.model, r, dateKey(r.at, ledger.timeZone)) ?? 0;
     for (const spec of specs) {
       if (spec.groupId === gid && r.at >= spec.startAt && r.at <= spec.endAt) {
-        const item = counts[spec.id] || { observedTokens: 0, requests: 0 };
+        const item = counts[spec.id] || { observedTokens: 0, observedCostUsd: 0, requests: 0 };
         item.observedTokens += r.total;
+        item.observedCostUsd = (item.observedCostUsd ?? 0) + costUsd;
         item.requests += 1;
         counts[spec.id] = item;
       }
@@ -2886,7 +3201,8 @@ async function loadIndexedRecords(ledger, resolvedScope, allScopes, meta, metaSt
           fileHash,
           ...manualProjectName ? { manualProjectName } : {},
           ...manualNote ? { note: manualNote } : {},
-          ...r.partial ? { partial: true } : {}
+          ...r.partial ? { partial: true } : {},
+          ...r.reverted ? { reverted: true } : {}
         }
       });
     }
@@ -3080,7 +3396,8 @@ async function queryUsageRequestLogs(options) {
       ...conversationTitle ? { conversationTitle } : {},
       ...projectName ? { projectName } : {},
       ...r.note ? { note: r.note } : {},
-      ...r.partial ? { partial: true } : {}
+      ...r.partial ? { partial: true } : {},
+      ...r.reverted ? { reverted: true } : {}
     };
   });
   return {
@@ -4646,7 +4963,9 @@ async function syncOneCandidate(params) {
   const other = await ledger.inspectOtherAccounts(scope, c.id);
   const filteredRows = other.recordIds.size ? rows.filter((r) => !other.recordIds.has(r.id)) : rows;
   if (filteredRows.length || !other.recordIds.size) {
-    await ledger.ingestRows(scope, c.id, filteredRows);
+    await ledger.ingestRows(scope, c.id, filteredRows, {
+      markMissingReverted: other.recordIds.size === 0 && filteredRows.length > 0
+    });
     if (!current()) return { cancelled: true };
     if (other.owners.length === 0) await ledger.registerOwnership(c.id, scope);
   }
@@ -4695,7 +5014,9 @@ async function ingestConversationUsage(params) {
   }
   const filtered = other.recordIds.size ? rows.filter((r) => !other.recordIds.has(r.id)) : rows;
   if (!filtered.length) return;
-  await ledger.ingestRows(scope, id, filtered);
+  await ledger.ingestRows(scope, id, filtered, {
+    markMissingReverted: other.recordIds.size === 0
+  });
   if (!owner && other.owners.length === 0) await ledger.registerOwnership(norm, scope);
 }
 

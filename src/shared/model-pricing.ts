@@ -105,6 +105,16 @@ export const BUILTIN_MODEL_PRICING: readonly BuiltinModelPricingSpec[] = [
     rates: { input: 1.5, cacheRead: 0.075, cacheWrite: 1.5, output: 7.5 },
   },
   {
+    key: 'gemini-4-helix',
+    label: 'Gemini 4 Helix',
+    rates: { input: 0.3, cacheRead: 0.015, cacheWrite: 0.3, output: 2.5 },
+  },
+  {
+    key: 'gemini-3.8-flash-low',
+    label: 'Gemini 3.8 Flash (Low)',
+    rates: { input: 0.3, cacheRead: 0.03, cacheWrite: 0.3, output: 2.5 },
+  },
+  {
     key: 'gemini-3.8-flash',
     label: 'Gemini 3.8 Flash',
     rates: { input: 0.75, cacheRead: 0.075, cacheWrite: 0.75, output: 3.75 },
@@ -118,9 +128,49 @@ export const BUILTIN_MODEL_PRICING: readonly BuiltinModelPricingSpec[] = [
     noteEn: 'Intro $0.75/$3.75 through Dec 31; $1.5/$7.5 from Jan 1',
   },
   {
+    key: 'gemini-3.5-flash',
+    label: 'Gemini 3.5 Flash',
+    rates: { input: 1.5, cacheRead: 0.15, cacheWrite: 1.5, output: 9.0 },
+  },
+  {
     key: 'gemini-3.5-flash-lite',
     label: 'Gemini 3.5 Flash Lite',
     rates: { input: 0.3, cacheRead: 0.03, cacheWrite: 0.3, output: 2.5 },
+  },
+  {
+    key: 'gemini-3.1-pro',
+    label: 'Gemini 3.1 Pro',
+    rates: { input: 2.0, cacheRead: 0.2, cacheWrite: 2.0, output: 12.0 },
+  },
+  {
+    key: 'gemini-3.1-flash-lite',
+    label: 'Gemini 3.1 Flash Lite',
+    rates: { input: 0.25, cacheRead: 0.025, cacheWrite: 0.25, output: 1.5 },
+  },
+  {
+    key: 'gemini-3-flash',
+    label: 'Gemini 3 Flash',
+    rates: { input: 0.5, cacheRead: 0.05, cacheWrite: 0.5, output: 3.0 },
+  },
+  {
+    key: 'gemini-2.5-pro',
+    label: 'Gemini 2.5 Pro',
+    rates: { input: 1.25, cacheRead: 0.125, cacheWrite: 1.25, output: 10.0 },
+  },
+  {
+    key: 'gemini-2.5-flash',
+    label: 'Gemini 2.5 Flash',
+    rates: { input: 0.3, cacheRead: 0.03, cacheWrite: 0.3, output: 2.5 },
+  },
+  {
+    key: 'gemini-2.5-flash-lite',
+    label: 'Gemini 2.5 Flash Lite',
+    rates: { input: 0.1, cacheRead: 0.01, cacheWrite: 0.1, output: 0.4 },
+  },
+  {
+    key: 'claude-fable-5.2',
+    label: 'Claude Fable 5.2',
+    rates: { input: 8.0, cacheRead: 0.2, cacheWrite: 10.0, output: 40.0 },
   },
   {
     key: 'claude-opus-5.5',
@@ -128,9 +178,54 @@ export const BUILTIN_MODEL_PRICING: readonly BuiltinModelPricingSpec[] = [
     rates: { input: 4.0, cacheRead: 0.2, cacheWrite: 5.0, output: 20.0 },
   },
   {
+    key: 'claude-opus-4.6',
+    label: 'Claude Opus 4.6',
+    rates: { input: 5.0, cacheRead: 0.5, cacheWrite: 6.25, output: 25.0 },
+  },
+  {
     key: 'claude-sonnet-5.5',
     label: 'Claude Sonnet 5.5',
     rates: { input: 2.0, cacheRead: 0.1, cacheWrite: 2.5, output: 10.0 },
+  },
+  {
+    key: 'claude-sonnet-5',
+    label: 'Claude Sonnet 5',
+    rates: { input: 2.0, cacheRead: 0.2, cacheWrite: 2.5, output: 10.0 },
+  },
+  {
+    key: 'claude-sonnet-4.6',
+    label: 'Claude Sonnet 4.6',
+    rates: { input: 3.0, cacheRead: 0.3, cacheWrite: 3.75, output: 15.0 },
+  },
+  {
+    key: 'claude-haiku-5.5',
+    label: 'Claude Haiku 5.5',
+    rates: { input: 0.1, cacheRead: 0.01, cacheWrite: 0.125, output: 0.5 },
+  },
+  {
+    key: 'claude-haiku-4.5',
+    label: 'Claude Haiku 4.5',
+    rates: { input: 1.0, cacheRead: 0.1, cacheWrite: 1.25, output: 5.0 },
+  },
+  {
+    key: 'gpt-6-astra',
+    label: 'GPT-6 Astra',
+    rates: { input: 10.0, cacheRead: 1.0, cacheWrite: 10.0, output: 50.0 },
+  },
+  {
+    key: 'gpt-6-sol',
+    label: 'GPT-6 Sol',
+    rates: { input: 2.0, cacheRead: 0.1, cacheWrite: 2.0, output: 10.0 },
+  },
+  {
+    key: 'gpt-5.4',
+    label: 'GPT-5.4',
+    rates: { input: 2.5, cacheRead: 0.25, cacheWrite: 2.5, output: 15.0 },
+  },
+  {
+    key: 'gpt-5',
+    label: 'GPT-5',
+    rates: { input: 1.25, cacheRead: 0.125, cacheWrite: 1.25, output: 10.0 },
   },
   {
     key: 'gpt-oss-120b',
@@ -158,16 +253,38 @@ export function resolvePricingKey(rawModel: string | null | undefined): string {
   if (!raw) return '';
   const lower = raw.toLowerCase();
 
-  // 优先匹配明确的模型家族，覆盖如 "Orchestrator (Neon)" / "gemini-3.8-flash-tiered" 等变体
-  if (/\bneon\b/.test(lower)) return 'gemini-4-neon';
+  // 优先匹配明确的模型家族，覆盖如 "Orchestrator (Neon)" / "gemini-3.8-flash-tiered" / worker 别名等变体
+  if (/\bneon\b|gemini[\s-]*(?:4[\s-]*)?neon[\s-]*worker[\s-]*agy/.test(lower)) return 'gemini-4-neon';
   if (/\bcarbon\b/.test(lower)) return 'gemini-4-carbon';
   if (/\bargon\b/.test(lower)) return 'gemini-4-argon';
-  if (/\bhydrogen\b/.test(lower)) return 'gemini-4-hydrogen';
-  if (/gemini[\s-]*3[.-]8[\s-]*flash/.test(lower)) return 'gemini-3.8-flash';
+  if (/\bhydrogen\b|gemini[\s-]*flash[\s-]*worker[\s-]*agy/.test(lower)) return 'gemini-4-hydrogen';
+  if (/\bhelix\b/.test(lower)) return 'gemini-4-helix';
+  if (/gemini[\s-]*3[.-][678][\s-]*flash[\s-]*low|gemini[\s-]*3[.-][678][\s-]*flash\b[^a-z0-9]*low\b/.test(lower)) {
+    return 'gemini-3.8-flash-low';
+  }
+  if (/gemini[\s-]*3[.-][678][\s-]*flash/.test(lower)) return 'gemini-3.8-flash';
   if (/gemini[\s-]*3[.-]5[\s-]*flash[\s-]*lite/.test(lower)) return 'gemini-3.5-flash-lite';
-  if (/claude[\s-]*opus[\s-]*5[.-]5|opus[\s-]*5[.-]5/.test(lower)) return 'claude-opus-5.5';
-  if (/claude[\s-]*sonnet[\s-]*5[.-]5|sonnet[\s-]*5[.-]5/.test(lower)) return 'claude-sonnet-5.5';
+  if (/gemini[\s-]*3[.-]5[\s-]*flash/.test(lower)) return 'gemini-3.5-flash';
+  if (/gemini[\s-]*3[.-]1[\s-]*pro/.test(lower)) return 'gemini-3.1-pro';
+  if (/gemini[\s-]*3[.-]1[\s-]*flash[\s-]*lite/.test(lower)) return 'gemini-3.1-flash-lite';
+  if (/gemini[\s-]*3[\s-]*flash/.test(lower)) return 'gemini-3-flash';
+  if (/gemini[\s-]*2[.-]5[\s-]*pro/.test(lower)) return 'gemini-2.5-pro';
+  if (/gemini[\s-]*2[.-]5[\s-]*flash[\s-]*lite/.test(lower)) return 'gemini-2.5-flash-lite';
+  if (/gemini[\s-]*2[.-]5[\s-]*flash/.test(lower)) return 'gemini-2.5-flash';
+  if (/(?:claude[\s-]*)?fable[\s-]*5[.-]2/.test(lower)) return 'claude-fable-5.2';
+  if (/(?:claude[\s-]*)?opus[\s-]*5[.-]5/.test(lower)) return 'claude-opus-5.5';
+  if (/(?:claude[\s-]*)?opus[\s-]*(?:4[.-][5678]|5(?![.-]\d\b))/.test(lower)) return 'claude-opus-4.6';
+  if (/(?:claude[\s-]*)?sonnet[\s-]*5[.-]5/.test(lower)) return 'claude-sonnet-5.5';
+  if (/(?:claude[\s-]*)?sonnet[\s-]*5(?![.-]\d\b)/.test(lower)) return 'claude-sonnet-5';
+  if (/(?:claude[\s-]*)?sonnet[\s-]*4[.-][56]/.test(lower)) return 'claude-sonnet-4.6';
+  if (/(?:claude[\s-]*)?haiku[\s-]*5[.-]5/.test(lower)) return 'claude-haiku-5.5';
+  if (/(?:claude[\s-]*)?haiku[\s-]*4[.-]5/.test(lower)) return 'claude-haiku-4.5';
   if (/gpt[\s-]*oss[\s-]*120b/.test(lower)) return 'gpt-oss-120b';
+  if (/gpt[\s-]*6[\s-]*astra/.test(lower)) return 'gpt-6-astra';
+  if (/gpt[\s-]*6(?:[.-]1)?[\s-]*sol/.test(lower)) return 'gpt-6-sol';
+  if (/gpt[\s-]*5[.-]4/.test(lower)) return 'gpt-5.4';
+  if (/gpt[\s-]*5(?:[.-]1)?(?![.-][23456]\b|[\s-]*(?:mini|nano))/.test(lower)) return 'gpt-5';
+  if (/(?:gemini[\s-]*pro[\s-]*orchestrator|orchestrator[\s-]*carbon)/.test(lower)) return 'gemini-4-carbon';
 
   // 未收录模型：剥离思考档位后缀后转 kebab-case 作为自定义定价键
   let cleaned = raw;

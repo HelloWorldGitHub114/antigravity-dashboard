@@ -153,7 +153,9 @@ export async function readRemoteTrajectory(
   const cascadeId = normalized.cascadeId || old?.trajectory?.cascadeId || id;
   const planModel = normalized.planModel || (canIncremental ? old?.trajectory?.planModel : undefined) || undefined;
   const bytes = Buffer.byteLength(JSON.stringify({ steps, generatorMetadata }));
-  if (bytes > host.budgetBytes) throw new Error('会话统计数据超过内存预算');
+  if ((host.isBudgetEnforced ? host.isBudgetEnforced() : true) && bytes > host.budgetBytes) {
+    throw new Error('会话统计数据超过内存预算');
+  }
 
   const status = update.status || 'CASCADE_RUN_STATUS_IDLE';
   const totalSteps = remoteSteps !== null && Number.isSafeInteger(remoteSteps) ? remoteSteps : steps.length;

@@ -8,7 +8,12 @@ import {
   resolveTurnCacheStatus,
   summarizeActiveWaitAlert,
 } from '../../shared/request-alerts.ts';
-import { formatQuotaGroupLabel, selectPreferredQuotaGroup, SVG_NS } from '../shared/model-donut.ts';
+import {
+  formatQuotaGroupLabel,
+  formatQuotaWindowUsageText,
+  selectPreferredQuotaGroup,
+  SVG_NS,
+} from '../shared/model-donut.ts';
 import {
   buildContextBreakdownSegments,
   errorKindCopy,
@@ -343,7 +348,7 @@ function syncPopoverRow(
   setHidden(rowRef.usageEl, !showUsage);
   if (showUsage && winUsage) {
     setText(rowRef.usageLabelEl, language.t('quotaWindowUsage'));
-    setText(rowRef.usageValEl, `${compact(winUsage.observedTokens)} tok`);
+    setText(rowRef.usageValEl, formatQuotaWindowUsageText(winUsage));
     setAttr(rowRef.usageEl, 'title', language.t('quotaWindowBasis'));
   } else {
     setAttr(rowRef.usageEl, 'title', null);

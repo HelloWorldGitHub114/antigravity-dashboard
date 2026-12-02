@@ -1,4 +1,6 @@
-import type { ModelUsageBucket, QuotaGroup } from '../../contracts/index.ts';
+import type { ModelUsageBucket, QuotaGroup, QuotaWindowUsage } from '../../contracts/index.ts';
+import { compact } from '../../shared/format.ts';
+import { formatUsd } from '../../shared/model-pricing.ts';
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -203,4 +205,15 @@ export function selectPreferredQuotaGroup(
     ) ??
     groups[0]
   );
+}
+
+/**
+ * 格式化活跃额度窗口内的本机实测消耗（Token 与按公开参考单价折算的美元费用）。
+ */
+export function formatQuotaWindowUsageText(usage: Pick<QuotaWindowUsage, 'observedTokens' | 'observedCostUsd'>): string {
+  const costSuffix =
+    typeof usage.observedCostUsd === 'number' && usage.observedCostUsd > 0
+      ? ` (${formatUsd(usage.observedCostUsd)})`
+      : '';
+  return `${compact(usage.observedTokens)} tok${costSuffix}`;
 }

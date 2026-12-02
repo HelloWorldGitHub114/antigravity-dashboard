@@ -408,7 +408,7 @@ export function createRequestLogsController(
   };
 
   const renderRow = (item: UsageRequestLogItem): HTMLTableRowElement => {
-    const tr = createDomNode('tr', 'log-row');
+    const tr = createDomNode('tr', item.reverted ? 'log-row is-reverted' : 'log-row');
 
     // 1. 时间 + 来源/会话上下文
     const tdTime = createDomNode('td', 'log-col-time');
@@ -419,6 +419,9 @@ export function createRequestLogsController(
     }
     if (item.partial) {
       timeMain.append(createDomNode('span', 'log-badge is-partial', w('部分', 'Partial')));
+    }
+    if (item.reverted) {
+      timeMain.append(createDomNode('span', 'log-badge is-reverted', w('已回退', 'Reverted')));
     }
     tdTime.append(timeMain);
 

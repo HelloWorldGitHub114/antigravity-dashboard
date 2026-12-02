@@ -72,6 +72,8 @@ const BACKEND_ERRORS: Record<string, string> = {
   '当前登录账号未开启远程 Agent (Cloud Conversations) 权限':
     'Cloud Conversations (Remote Agent) is not enabled for the signed-in account.',
   '会话标识无效': 'Invalid conversation identifier.',
+  '等待 Antigravity Dashboard 后台启动': 'Waiting for the dashboard background process.',
+  '等待 Antigravity Dashboard 重新连接': 'Waiting for the dashboard to reconnect.',
   '等待 Antigrative Dashboard 后台启动': 'Waiting for the dashboard background process.',
   '等待 Antigrative Dashboard 重新连接': 'Waiting for the dashboard to reconnect.',
   '等待 AG Pulse 后台启动': 'Waiting for the dashboard background process.',

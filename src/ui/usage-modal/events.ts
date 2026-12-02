@@ -3,6 +3,7 @@ import { resolveFontScale, sanitizePricingOverrides } from '../../contracts/pref
 import { createFontPopover } from '../shared/font-popover.ts';
 import type { UsageDayIndex } from './aggregator.ts';
 import { addDays, shiftMonth } from './aggregator.ts';
+import { createRangeDatePicker } from './date-picker.ts';
 import { renderOnboardingGuide, resolveUsageBridge } from './dom-shell.ts';
 import type { HeatmapController } from './heatmap.ts';
 import { renderHourlySpline } from './hourly-spline.ts';
@@ -191,6 +192,12 @@ export function bindUsageModalEvents(
         })
       : null;
 
+  const datePicker = createRangeDatePicker(ctx, dayIndex, (pickedDate) => {
+    state.selectedBar = null;
+    state.anchor = pickedDate;
+    chart.renderChart();
+  });
+
   const syncPickers = (): void => {
     dimPicker?.setOptions(
       [
@@ -223,11 +230,16 @@ export function bindUsageModalEvents(
       w('额度池', 'Quota pool'),
     );
     if (cgTrigger) cgTrigger.disabled = cycleGroups.length <= 1;
+    datePicker.syncTrigger();
     fontPopover?.localize();
   };
 
   const closeSubPopovers = (): boolean => {
     let closed = false;
+    if (datePicker.isOpen()) {
+      datePicker.close();
+      closed = true;
+    }
     if (dimPicker?.isOpen()) {
       dimPicker.close();
       closed = true;
@@ -440,6 +452,7 @@ export function bindUsageModalEvents(
       dimPicker?.dispose();
       modelViewPicker?.dispose();
       cycleGroupPicker?.dispose();
+      datePicker.dispose();
       fontPopover?.dispose();
     },
   };

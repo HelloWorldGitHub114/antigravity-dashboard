@@ -189,7 +189,9 @@ export async function syncOneCandidate(params: {
   const other = await ledger.inspectOtherAccounts(scope, c.id);
   const filteredRows = other.recordIds.size ? rows.filter((r) => !other.recordIds.has(r.id)) : rows;
   if (filteredRows.length || !other.recordIds.size) {
-    await ledger.ingestRows(scope, c.id, filteredRows);
+    await ledger.ingestRows(scope, c.id, filteredRows, {
+      markMissingReverted: other.recordIds.size === 0 && filteredRows.length > 0,
+    });
     if (!current()) return { cancelled: true };
     if (other.owners.length === 0) await ledger.registerOwnership(c.id, scope);
   }
@@ -252,6 +254,8 @@ export async function ingestConversationUsage(params: {
   }
   const filtered = other.recordIds.size ? rows.filter((r) => !other.recordIds.has(r.id)) : rows;
   if (!filtered.length) return;
-  await ledger.ingestRows(scope, id, filtered);
+  await ledger.ingestRows(scope, id, filtered, {
+    markMissingReverted: other.recordIds.size === 0,
+  });
   if (!owner && other.owners.length === 0) await ledger.registerOwnership(norm, scope);
 }

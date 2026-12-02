@@ -378,7 +378,9 @@ export function createStackedBarController(
         const xTxt = bucket.xLabel
           ? bucket.xLabel
           : state.period === 'day'
-            ? String(i + 1)
+            ? buckets.length <= 31 && /^\d{4}-\d{2}-\d{2}$/.test(bucket.from)
+              ? String(Number(bucket.from.slice(8)))
+              : String(i + 1)
             : state.period === 'week'
               ? bucket.from.slice(5)
               : state.period === 'month'

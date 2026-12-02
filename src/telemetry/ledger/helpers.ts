@@ -27,6 +27,7 @@ export function validRow(r: unknown): r is UsageRecord {
     validOptMs(row.ttftMs) &&
     validOptMs(row.streamMs) &&
     validOptRate(row.tps) &&
+    (row.reverted === undefined || typeof row.reverted === 'boolean') &&
     RECORD_KEYS.every(
       (k) => row[k] === null || (typeof row[k] === 'number' && Number.isSafeInteger(row[k]) && (row[k] as number) >= 0),
     )
