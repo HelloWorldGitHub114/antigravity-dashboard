@@ -190,10 +190,13 @@ test('groupQuotaPace selects the most at-risk window and flags critical urgency'
 
 test('summarizeQuotaWindows aggregates active-window tokens by model family and estimates full capacity', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'ag-pulse-qw-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
 
   const scope = hash('forecast-test@example.com');
   const ledger = new UsageLedger(dir);
+  t.after(async () => {
+    await ledger.enqueueWrite(async () => {}).catch(() => {});
+    await rm(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 50 });
+  });
   const now = Date.now();
   const fiveReset = new Date(now + 3 * 3600000).toISOString(); // window: [now - 2h, now + 3h]
   const weekReset = new Date(now + 5 * 86400000).toISOString(); // window: [now - 2d, now + 5d]

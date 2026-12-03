@@ -278,7 +278,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
         <button class="chip" data-card="cache" data-i18n-aria="cacheTitle" hidden aria-controls="cache-card" aria-expanded="false">${svg("cache")}<span class="cache-total" id="cache-total">\u2014 tok</span><span class="dim">\xB7</span><span id="cache-chip-label" data-i18n="cache">Cache hit</span><strong id="cache-rate">\u2014</strong></button>
         <button class="chip" data-card="context" data-i18n-aria="context" hidden aria-controls="context-card" aria-expanded="false"><span class="context-ring" id="context-ring" aria-hidden="true"></span><span class="context-label" data-i18n="contextShort">Ctx</span><strong id="context-percent">\u2014</strong></button>
         <button class="chip alert-chip" data-card="alert" data-i18n-aria="alertChipTitle" hidden aria-controls="alert-card" aria-expanded="false">${svg("alert")}<strong id="alert-chip-text">\u2014</strong></button>
-        <button type="button" class="chip chip-collapse" id="inline-collapse-btn" aria-expanded="true" title="${t("inlineCollapseTip")}" aria-label="${t("inlineCollapseTip")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4 6 8l4 4"/></svg></button>
+        <button type="button" class="chip-collapse" id="inline-collapse-btn" aria-expanded="true" title="${t("inlineCollapseTip")}" aria-label="${t("inlineCollapseTip")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4 6 8l4 4"/></svg></button>
       </div><section class="card" id="speed-card" role="region" data-i18n-aria="session" aria-label="Session statistics" hidden>
         <div class="heading"><span>${svg("speed")}<span data-i18n="session">Session statistics</span></span><span class="tag" id="samples">\u2014</span></div>
         <dl>${speedRows}</dl><div class="turn-section" id="turn-section" hidden><div class="sub-heading"><span data-i18n="turnSectionTitle">${t("turnSectionTitle")}</span><span class="tag" id="turn-state"></span></div><dl><div><dt data-i18n="turnDuration">${t("turnDuration")}</dt><dd id="turn-duration">\u2014</dd></div><div><dt data-i18n="turnRequests">${t("turnRequests")}</dt><dd id="turn-requests">\u2014</dd></div><div><dt data-i18n="turnThinkWrite">${t("turnThinkWrite")}</dt><dd id="turn-tokens">\u2014</dd></div></dl></div><p class="footnote" id="rate-note" hidden>${t("responseBasis")}</p><div id="sidebar-entry"><button type="button" id="open-sidebar"><span id="sidebar-open-label"></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button></div>
@@ -2835,8 +2835,17 @@ module.exports = function installAgPulseInlineWidget(...args) {
   }
 
   :host(.icons-only) .bar > .language-button,
-  :host(.icons-only) .bar > .dot {
+  :host(.icons-only) .bar > .dot,
+  :host(.icons-only) .bar:not(.is-collapsed) > .chip-collapse {
     display: none;
+  }
+
+  :host(.icons-only) .bar.is-collapsed > .chip-collapse {
+    flex: 0 0 24px;
+    width: 24px;
+    min-width: 24px;
+    height: 24px;
+    padding: 0;
   }
 
   :host(.icons-only) .chip svg {
@@ -3605,8 +3614,26 @@ module.exports = function installAgPulseInlineWidget(...args) {
   }
 
   .chip-collapse {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    background: none;
+    border: 0;
+    border-radius: 5px;
     padding: 3px 4px;
+    line-height: 18px;
     color: var(--pulse-muted);
+    transition: background-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(.22, 1, .36, 1);
+  }
+
+  .chip-collapse:hover {
+    background: var(--pulse-hover);
+    color: var(--pulse-hover-text);
+  }
+
+  .chip-collapse:active {
+    transform: scale(.97);
   }
 
   .chip-collapse svg {

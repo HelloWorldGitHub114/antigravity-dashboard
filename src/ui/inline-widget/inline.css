@@ -757,8 +757,17 @@ select {
 }
 
 :host(.icons-only) .bar > .language-button,
-:host(.icons-only) .bar > .dot {
+:host(.icons-only) .bar > .dot,
+:host(.icons-only) .bar:not(.is-collapsed) > .chip-collapse {
   display: none;
+}
+
+:host(.icons-only) .bar.is-collapsed > .chip-collapse {
+  flex: 0 0 24px;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0;
 }
 
 :host(.icons-only) .chip svg {
@@ -1527,8 +1536,26 @@ select {
 }
 
 .chip-collapse {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  background: none;
+  border: 0;
+  border-radius: 5px;
   padding: 3px 4px;
+  line-height: 18px;
   color: var(--pulse-muted);
+  transition: background-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.chip-collapse:hover {
+  background: var(--pulse-hover);
+  color: var(--pulse-hover-text);
+}
+
+.chip-collapse:active {
+  transform: scale(.97);
 }
 
 .chip-collapse svg {
