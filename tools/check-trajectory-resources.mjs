@@ -31,6 +31,7 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;
 const client=new AntigravityClient({onRpc:s=>telemetry.push(s),paths:()=>({log:'fixture'}),readLog:async()=>`listening on random port at ${port} for HTTP\n`,processes:async()=>[{ProcessId:42,CommandLine:'language_server --standalone --csrf_token=fixture',Ports:[port]}]});
+if(expectBudgetRejection)client.reader.budgetBytes=8*1024*1024;
 global.gc?.();const before=process.memoryUsage();let peakHeap=before.heapUsed,peakRss=before.rss;
 const sample=setInterval(()=>{const m=process.memoryUsage();peakHeap=Math.max(peakHeap,m.heapUsed);peakRss=Math.max(peakRss,m.rss);},25);
 try{

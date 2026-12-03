@@ -1,61 +1,71 @@
-# Antigrative Dashboard v0.12.5
+# Antigravity Dashboard v1.0.0
 
 > [!NOTE]
-> **Independent Continuation Fork (`v0.12.5`):**
-> This release is published by the independent continuation fork [`ShZbz/antigravity-dashboard`](https://github.com/ShZbz/antigravity-dashboard), maintained from `v0.8.7` of the MIT-licensed open-source project `antigrative-dashboard` (`Copyright (c) 2026 AG Pulse contributors`). Releases from `v0.8.8` onward are independently developed and maintained without affiliation with or endorsement from the original upstream authors.
+> **Independent Enhanced Release (`v1.0.0`):**
+> Built by [`HelloWorldGitHub114/antigravity-dashboard`](https://github.com/HelloWorldGitHub114/antigravity-dashboard) on top of the MIT-licensed [`ShZbz/antigravity-dashboard`](https://github.com/ShZbz/antigravity-dashboard) (continuation of `antigrative-dashboard` by `AG Pulse contributors`), incorporating telemetry, quota forecasting, alerting, and cost-audit inspirations from [`ATtacK030130/antigrative-dashboard`](https://github.com/ATtacK030130/antigrative-dashboard), [`Lumidarin/agy-capsule`](https://github.com/Lumidarin/agy-capsule), and [`QuantumNous/new-api`](https://github.com/QuantumNous/new-api).
 
 > [!IMPORTANT]
-> **Prebuilt Rust Native Binaries Included (`pulse-accel` & `ag-pulse-statusline`):**
-> Both `antigrative-dashboard-0.12.5.zip` and `antigrative-dashboard-ide-0.12.5.vsix` bundle the prebuilt `pulse-accel.<platform>-<arch>.node` addons for all 5 platforms (`win32-x64`, `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`), and the ZIP also ships the standalone `ag-pulse-statusline` CLI binaries under `cli/bin/`. You can disable native acceleration at runtime with `PULSE_DISABLE_NATIVE_ACCEL=1` (falling back seamlessly to pure TypeScript) or roll back to **`v0.11.0`** if needed.
+> **Prebuilt 5-Platform Rust Native Binaries Included (`pulse-accel` & `ag-pulse-statusline`):**
+> Both `antigravity-dashboard-1.0.0.zip` and `antigravity-dashboard-ide-1.0.0.vsix` bundle prebuilt `pulse-accel.<platform>-<arch>.node` native addons for all 5 platforms (`win32-x64`, `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`), and the ZIP also ships standalone `ag-pulse-statusline` binaries under `cli/bin/`. Runtime native acceleration can be disabled with `PULSE_DISABLE_NATIVE_ACCEL=1` for pure TypeScript fallback.
 
-## What's New in v0.12.5
+## What's New in v1.0.0
 
-- **Full Antigravity `2.34+` Cloud Quota & Automatic Account Detection (`src/telemetry/client/{server-discovery,rpc-client,snapshot-stream}.ts`, `src/telemetry/main.ts`):**
-  - Antigravity `2.34.0` removed `--csrf_token` from `language_server` process command-line arguments. Added safe environment-variable credential discovery (`ANTIGRAVITY_LS_ADDRESS` + `ANTIGRAVITY_CSRF_TOKEN`) with strict loopback-only host validation (`127.0.0.1`, `localhost`, `[::1]`), live standalone PID/port ownership checks, Pro-vs-`.antigravity-vertex` dual-instance isolation (`env: {}` for cross-instance Vertex clients), and automatic 401/403 fallback to local SQLite direct-read mode.
-- **Local SQLite Direct-Read Fallback & Recording Account Management (`src/telemetry/reader/local-summaries.ts`, `src/telemetry/store/metrics-store.ts`, `src/telemetry/ledger/accounts.ts`, `src/ui/panel-webview/settings-popover.ts`):**
-  - When RPC credentials are unavailable (offline/cross-instance/standalone), live TPS, token/cache metrics, context window, and `conversation_summaries.db` sessions continue working directly from local SQLite.
-  - Added a local recording account switcher in sidebar settings (aligned with `sha256(email)`), atomic conversation ownership reassignment in Project Stats, and `MODEL_PLACEHOLDER_M532` → `Gemini 4 Neon (High)` mapping.
-- **Fixed Native `/swarm` Subagent Naming (`src/telemetry/delegation/{hints,delegated-collector,delegation,task-validation}.ts`, `src/telemetry/reader/local-summaries.ts`):**
-  - Merged `trajectoryMetadata` across summary and worker `.db` payloads and forwarded `agent_name` / `subagentSpec` / `nestingDepth` so Swarm workers show their real roles (e.g. `Swarm Worker (<name>)`) instead of placeholder `"Unnamed session"` / `"未命名会话"`, and automatically self-heal stale `history-v1` snapshots.
-- **Sidebar Motion, 5h Depleted Ring & Live Quota Refresh (`src/ui/panel-webview/*`, `src/telemetry/store/{metrics-store,session-runner}.ts`):**
-  - Added a dashed red outer ring when the 5-hour quota bucket is depleted, improved active/settled quota refresh scheduling, and polished sidebar WAAPI motion and responsive layout.
+- **Full-Page MCP Token Usage App & Sidebar Memory Hygiene (`src/mcp/*`, `src/ui/mcp-usage-app/*`, `mcp_config.json`, `src/ui/panel-webview/*`, `src/telemetry/preview-server.ts`):**
+  - Exposes `open_usage_dashboard`, `query_usage_stats`, `get_quota_and_session`, and extended app actions (`get_quota_cycle`, `get_request_logs`, `get_client_sources`, `get_safety_audit`) as a single-file MCP App (`ui://antigravity-dashboard/usage.html`, `< 1 MiB`) with idle cache teardown (`90s`).
+  - Lazy-loads the usage dashboard bundle (`/usage-ui.js`) on demand, skips redundant usage payloads during 2.2s closed-modal polling (`includeUsage: false` + `usageTotals`), prunes idle trajectory/transcript caches, and hardens installer pruning (preserving user data, prebuilt native addons, and fixing Windows broken-junction replacement).
+- **Per-Request Token & Cost Log (`src/telemetry/ledger/request-logs.ts`, `src/ui/usage-modal/request-logs.ts`):**
+  - Inspect individual requests with date range, model, cache hit level filtering, reverted-turn tagging, pagination, and per-request API cost breakdown.
+- **Quota Reset Cycles & Exhaustion Linear Forecasting (`src/telemetry/ledger/quota-cycles.ts`, `src/shared/quota-forecast.ts`, `src/ui/panel-webview/quota-section.ts`):**
+  - Tracks real `5h` and `weekly` quota cycle boundaries, shows per-cycle usage slices and hourly patterns, and estimates remaining burn-rate time-to-exhaustion directly in the header rings & details view.
+- **API Equivalent USD Cost & Custom Pricing Overrides (`src/shared/model-pricing.ts`, `src/ui/usage-modal/pricing-modal.ts`):**
+  - Calculates estimated API USD cost across KPI cards, charts, tables, and request logs with an interactive `$` pricing override modal persisted in `preferences.json`.
+- **Client Source Breakdown & Read-Only Safety Audit (`src/telemetry/ledger/{client-sources,safety-monitor}.ts`, `src/ui/usage-modal/overview-insights.ts`):**
+  - Breaks down token and cost distribution by `Antigravity App`, `Antigravity IDE`, `Antigravity CLI`, and `Remote`, alongside an incremental read-only log monitor summarizing `sir_flash_lite`, `sonar`, and HTTP `429` burst signals across `5h` / `24h` / `7d` windows.
+- **Details Layout, Hourly Trend & Account Hygiene (`src/ui/usage-modal/*`, `src/telemetry/store/session-runner.ts`, `src/telemetry/ledger/accounts.ts`, `src/telemetry/main.ts`):**
+  - Locks Details pickers, period switcher (`日 / 周 / 月 / 额度周期 / 自定义`), and calendar jump range selector in a fixed two-row layout; defaults the hourly spline to rolling 24 hours (`近24小时`) with `今日分布` and `作息分布` views; displays full `1..31` daily ticks cleanly; removes the collapsed historical-models toggle so only active-range models appear; guards non-Vertex profiles from synthesizing empty `vertex:` phantom accounts; and migrates legacy `antigravity-pulse` data losslessly on first launch.
 
-## Downloads
+## Downloads & Installation
 
-- **App / CLI:** `antigrative-dashboard-0.12.5.zip` and `antigrative-dashboard-0.12.5.zip.sha256`
-- **Standalone Antigravity IDE:** `antigrative-dashboard-ide-0.12.5.vsix` and `antigrative-dashboard-ide-0.12.5.vsix.sha256`
+- **App / CLI / MCP Plugin:** `antigravity-dashboard-1.0.0.zip` and `antigravity-dashboard-1.0.0.zip.sha256`
+- **Standalone Antigravity IDE:** `antigravity-dashboard-ide-1.0.0.vsix` and `antigravity-dashboard-ide-1.0.0.vsix.sha256`
+- **Install via AGY Market CLI:**
+  ```bash
+  npx --yes github:azwosile/agy-market add https://github.com/HelloWorldGitHub114/antigravity-dashboard
+  ```
 
 > [!IMPORTANT]
-> **Standalone IDE Extension ID:** The IDE extension identifier is `shzbz.antigrative-dashboard-ide` (global storage path: `User/globalStorage/shzbz.antigrative-dashboard-ide/`). If migrating from upstream `you-should-know-me.antigrative-dashboard-ide`, quit the IDE, copy `history-v1/`, `usage-v1/`, and `preferences.json` to the new storage folder, and uninstall the old extension before relaunching. See [ide/README.md](ide/README.md).
+> **Independent Identity:** The plugin ID is `antigravity-dashboard` and the standalone IDE extension ID is `HelloWorldGitHub114.antigravity-dashboard-ide`. Existing `antigravity-pulse` local usage ledgers and history are copied losslessly on first run while keeping the original folder untouched as backup.
 
 Details: [full changelog](CHANGELOG.md) · [English README](README.md) · [IDE guide](ide/README.md) · [usage accounting](docs/USAGE.md) · [update verification](docs/UPDATES.md).
 
 ---
 
-## 中文发布说明（v0.12.5）
+## 中文发布说明（v1.0.0）
 
 > [!NOTE]
-> **独立接续维护分支发布（`v0.12.5`）：**
-> 本版本由基于原 MIT 协议开源项目 `antigrative-dashboard`（`Copyright (c) 2026 AG Pulse contributors`）`v0.8.7` 独立接续维护的仓库 [`ShZbz/antigravity-dashboard`](https://github.com/ShZbz/antigravity-dashboard) 发布。自 `v0.8.8` 起的所有更新均由当前仓库独立开发与维护，与原上游作者不存在从属或背书关系。
+> **独立增强版首个正式发布（`v1.0.0`）：**
+> 本版本由 [`HelloWorldGitHub114/antigravity-dashboard`](https://github.com/HelloWorldGitHub114/antigravity-dashboard) 基于 MIT 协议开源项目 [`ShZbz/antigravity-dashboard`](https://github.com/ShZbz/antigravity-dashboard)（原 `antigrative-dashboard` / `AG Pulse contributors`）独立增强维护，并参考吸收了 [`ATtacK030130/antigrative-dashboard`](https://github.com/ATtacK030130/antigrative-dashboard)、[`Lumidarin/agy-capsule`](https://github.com/Lumidarin/agy-capsule) 与 [`QuantumNous/new-api`](https://github.com/QuantumNous/new-api) 的设计思路。
 
 > [!IMPORTANT]
-> **已内置 5 平台预编译 Rust 原生引擎：**
-> `antigrative-dashboard-0.12.5.zip` 与 `antigrative-dashboard-ide-0.12.5.vsix` 均已直接内置全部 5 个平台（`win32-x64`、`darwin-arm64`、`darwin-x64`、`linux-x64`、`linux-arm64`）的预编译 `pulse-accel.<platform>-<arch>.node` 原生模块，ZIP 内 `cli/bin/` 同步附带独立原生状态栏可执行文件 `ag-pulse-statusline.*`。如需临时关闭原生加速，仍可通过环境变量 `PULSE_DISABLE_NATIVE_ACCEL=1` 无缝切回纯 TypeScript 模式。
+> **已内置 5 平台预编译 Rust 原生加速库：**
+> `antigravity-dashboard-1.0.0.zip` 与 `antigravity-dashboard-ide-1.0.0.vsix` 均完整打包 `win32-x64`、`darwin-arm64`、`darwin-x64`、`linux-x64`、`linux-arm64` 五平台的 `pulse-accel.<platform>-<arch>.node` 原生模块，ZIP 内 `cli/bin/` 同步提供独立 `ag-pulse-statusline` 状态栏可执行文件。可通过 `PULSE_DISABLE_NATIVE_ACCEL=1` 随时切回纯 TypeScript 模式。
 
-### v0.12.5 新增与改进
+### v1.0.0 核心亮点
 
-- **全面适配 Antigravity `2.34+`，恢复云端额度与账号邮箱自动识别：**
-  - Antigravity `2.34.0` 移除了 `language_server` 启动命令行中的 `--csrf_token`。新版通过宿主注入的 `ANTIGRAVITY_LS_ADDRESS` / `ANTIGRAVITY_CSRF_TOKEN` 环境变量凭据安全恢复本地 Connect-RPC 连接，强制校验环回地址与当前存活 PID/端口归属，隔离 Pro 与 `.antigravity-vertex` 双实例凭据，并在 401/403 时自动降级至本地 SQLite 直读模式。
-- **本地 SQLite 直读兜底模式与手动记录账号管理：**
-  - 无本地 RPC 凭据时（离线、独立预览或跨实例监控）自动直读本地 `.db` 与 `conversation_summaries.db` 保持速率/缓存/上下文实时采集；侧边栏设置新增记录账号切换（与邮箱 `sha256` 100% 对齐）与项目会话归属迁移，并补充 `Gemini 4 Neon (High)`（`MODEL_PLACEHOLDER_M532`）模型名称映射。
-- **修复原生 `/swarm` 子代理显示「未命名会话」问题：**
-  - 合并 summary 与子代理 `.db` 的 `trajectoryMetadata` 并透传 `agent_name` / `subagentSpec` / `nestingDepth`，过滤占位标题，使侧边栏子代理列表与时间线准确显示 `Swarm Worker (<name>)` 并自动自愈旧缓存。
-- **侧边栏交互、5h 耗尽态圆环与实时额度刷新优化：**
-  - 5 小时额度耗尽时外环切换为红色虚线警示，优化活跃/完成态的额度刷新时机以及侧边栏 WAAPI 折叠动效与响应式布局。
+- **全屏 MCP Token Usage 面板与内存瘦身**：新增 stdio MCP Server 与单文件全屏页面（`ui://antigravity-dashboard/usage.html`，`< 1 MiB`），完整接入请求日志、额度周期、客户端来源与安全审查 4 项扩展接口，空闲 90 秒自动回收内存；侧边栏改用按需懒加载 `/usage-ui.js` 与轻量轮询，大幅降低日常驻留内存，并加固跨平台安装清理逻辑（Windows 失效目录联接安全覆盖、保留用户数据与预编译原生库）。
+- **逐条请求明细日志**：支持按今日 / 7 天 / 30 天 / 全部 / 自定义日期区间、模型与缓存命中档位筛选及分页查看每条请求的 Token 明细、回退状态标记与折算成本。
+- **真实额度周期与耗尽预测**：持久化记录 `5h` 与 `weekly` 实际额度重置周期边界，支持按真实重置窗口切片统计用量，并在顶部圆环与悬停浮层中提供基于近期消耗速率的线性耗尽时间预测。
+- **API 等效美元定价与自定义单价**：KPI 卡片、图表、统计表与请求日志均展示折算美元参考成本，顶栏支持打开 `$` 定价弹窗按模型自定义输入/输出/缓存读写单价并持久化保存。
+- **客户端来源分布与只读安全审查**：总览页新增 `App / IDE / CLI / Remote` 来源拆解卡片，以及零写入只读增量日志安全审计模块（统计 `5h / 24h / 7d` 内 `sir_flash_lite`、`sonar`、`429` 突发限流事件）。
+- **明细布局、小时趋势与账号体验优化**：锁定明细双行顶部控制栏避免切换周期时 UI 跳变；小时分布曲线默认展示滚动 `近24小时` 并支持切换 `今日分布` / `作息分布`；月度柱状图展示 `1..31` 完整日期刻度；图例取消折叠直接显示当前区间所有有用量模型；修复非 Vertex 普通环境瞬间缺少邮箱时误造 `vertex:` 空账号的问题；首次切换品牌数据目录时自动无损迁移原 `antigravity-pulse` 历史账本与会话缓存。
 
-### 下载产物与迁移说明
+### 下载产物与安装方式
 
-- **App / CLI：** `antigrative-dashboard-0.12.5.zip`、`antigrative-dashboard-0.12.5.zip.sha256`
-- **独立 Antigravity IDE：** `antigrative-dashboard-ide-0.12.5.vsix`、`antigrative-dashboard-ide-0.12.5.vsix.sha256`
+- **App / CLI / MCP 插件：** `antigravity-dashboard-1.0.0.zip`、`antigravity-dashboard-1.0.0.zip.sha256`
+- **独立 Antigravity IDE：** `antigravity-dashboard-ide-1.0.0.vsix`、`antigravity-dashboard-ide-1.0.0.vsix.sha256`
+- **通过 AGY Market 一键安装：**
+  ```bash
+  npx --yes github:azwosile/agy-market add https://github.com/HelloWorldGitHub114/antigravity-dashboard
+  ```
 
 更多说明请参阅 [CHANGELOG.md](CHANGELOG.md)、[中文 README](README.zh-CN.md) 与 [ide/README.md](ide/README.md)。
