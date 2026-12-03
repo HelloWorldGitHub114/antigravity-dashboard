@@ -124,7 +124,7 @@ export function renderHourlySpline(
   text('hourly-toggle-title', w('小时用量趋势', 'Hourly trend'));
   text('hourly-mode-rolling', w('近 24h', 'Last 24h'));
   text('hourly-mode-today', w('今日', 'Today'));
-  text('hourly-mode-combined', w('时段合集', 'Period total'));
+  text('hourly-mode-combined', w('作息分布', 'Time of day'));
   $('hourly-mode-rolling')?.setAttribute('aria-pressed', String(state.hourlyMode === 'rolling24h'));
   $('hourly-mode-today')?.setAttribute('aria-pressed', String(state.hourlyMode === 'today'));
   $('hourly-mode-combined')?.setAttribute('aria-pressed', String(state.hourlyMode === 'combined'));
@@ -170,7 +170,7 @@ export function renderHourlySpline(
         : '';
       text(
         'hourly-title',
-        w('额度周期 24 小时聚合分布', 'Cycle 24-Hour Distribution') + (rangeStr ? ` (${rangeStr})` : ''),
+        w('额度周期 24 小时作息分布', 'Cycle Time-of-Day Distribution') + (rangeStr ? ` (${rangeStr})` : ''),
       );
     } else if (state.selectedBar && state.selectedBar.from === state.selectedBar.to) {
       const targetDate = state.selectedBar.from;
@@ -190,7 +190,7 @@ export function renderHourlySpline(
       hours = dayIndex.aggregateHourlyRange(start, end);
       text(
         'hourly-title',
-        w('所选时段 24 小时聚合分布', 'Period 24-Hour Distribution') +
+        w('所选时段 24 小时作息分布', 'Time-of-Day Distribution') +
           (state.currentBuckets.length ? ` (${start} – ${end})` : ''),
       );
     }
@@ -205,7 +205,7 @@ export function renderHourlySpline(
       ? w(`${compactNum(totalHourly)} Token · 近 24 小时滚动`, `${compactNum(totalHourly)} tokens · rolling 24h`)
       : isSingleDay
         ? w(`${compactNum(totalHourly)} Token · 每小时用量`, `${compactNum(totalHourly)} tokens · hourly distribution`)
-        : w(`${compactNum(totalHourly)} Token · 24小时合集用量`, `${compactNum(totalHourly)} tokens · 24-hour aggregate`),
+        : w(`${compactNum(totalHourly)} Token · 按小时叠加汇总`, `${compactNum(totalHourly)} tokens · summed by hour of day`),
   );
   if (!state.hourlyExpanded) return;
 

@@ -2849,7 +2849,7 @@ module.exports = function createUsageDashboard(...args) {
       text("hourly-toggle-title", w("\u5C0F\u65F6\u7528\u91CF\u8D8B\u52BF", "Hourly trend"));
       text("hourly-mode-rolling", w("\u8FD1 24h", "Last 24h"));
       text("hourly-mode-today", w("\u4ECA\u65E5", "Today"));
-      text("hourly-mode-combined", w("\u65F6\u6BB5\u5408\u96C6", "Period total"));
+      text("hourly-mode-combined", w("\u4F5C\u606F\u5206\u5E03", "Time of day"));
       $("hourly-mode-rolling")?.setAttribute("aria-pressed", String(state.hourlyMode === "rolling24h"));
       $("hourly-mode-today")?.setAttribute("aria-pressed", String(state.hourlyMode === "today"));
       $("hourly-mode-combined")?.setAttribute("aria-pressed", String(state.hourlyMode === "combined"));
@@ -2886,7 +2886,7 @@ module.exports = function createUsageDashboard(...args) {
           const rangeStr = state.cycleData?.cycle ? formatQuotaCycleRange(state.cycleData.cycle, state.cycleData.timeZone) : "";
           text(
             "hourly-title",
-            w("\u989D\u5EA6\u5468\u671F 24 \u5C0F\u65F6\u805A\u5408\u5206\u5E03", "Cycle 24-Hour Distribution") + (rangeStr ? ` (${rangeStr})` : "")
+            w("\u989D\u5EA6\u5468\u671F 24 \u5C0F\u65F6\u4F5C\u606F\u5206\u5E03", "Cycle Time-of-Day Distribution") + (rangeStr ? ` (${rangeStr})` : "")
           );
         } else if (state.selectedBar && state.selectedBar.from === state.selectedBar.to) {
           const targetDate = state.selectedBar.from;
@@ -2904,7 +2904,7 @@ module.exports = function createUsageDashboard(...args) {
           hours = dayIndex.aggregateHourlyRange(start, end);
           text(
             "hourly-title",
-            w("\u6240\u9009\u65F6\u6BB5 24 \u5C0F\u65F6\u805A\u5408\u5206\u5E03", "Period 24-Hour Distribution") + (state.currentBuckets.length ? ` (${start} \u2013 ${end})` : "")
+            w("\u6240\u9009\u65F6\u6BB5 24 \u5C0F\u65F6\u4F5C\u606F\u5206\u5E03", "Time-of-Day Distribution") + (state.currentBuckets.length ? ` (${start} \u2013 ${end})` : "")
           );
         }
         const safeHours = Array.isArray(hours) && hours.length >= 24 ? hours : Array(24).fill(0);
@@ -2913,7 +2913,7 @@ module.exports = function createUsageDashboard(...args) {
       const totalHourly = slots.reduce((n, c) => n + c.val, 0);
       text(
         "hourly-subtitle",
-        state.hourlyMode === "rolling24h" ? w(`${compactNum(totalHourly)} Token \xB7 \u8FD1 24 \u5C0F\u65F6\u6EDA\u52A8`, `${compactNum(totalHourly)} tokens \xB7 rolling 24h`) : isSingleDay ? w(`${compactNum(totalHourly)} Token \xB7 \u6BCF\u5C0F\u65F6\u7528\u91CF`, `${compactNum(totalHourly)} tokens \xB7 hourly distribution`) : w(`${compactNum(totalHourly)} Token \xB7 24\u5C0F\u65F6\u5408\u96C6\u7528\u91CF`, `${compactNum(totalHourly)} tokens \xB7 24-hour aggregate`)
+        state.hourlyMode === "rolling24h" ? w(`${compactNum(totalHourly)} Token \xB7 \u8FD1 24 \u5C0F\u65F6\u6EDA\u52A8`, `${compactNum(totalHourly)} tokens \xB7 rolling 24h`) : isSingleDay ? w(`${compactNum(totalHourly)} Token \xB7 \u6BCF\u5C0F\u65F6\u7528\u91CF`, `${compactNum(totalHourly)} tokens \xB7 hourly distribution`) : w(`${compactNum(totalHourly)} Token \xB7 \u6309\u5C0F\u65F6\u53E0\u52A0\u6C47\u603B`, `${compactNum(totalHourly)} tokens \xB7 summed by hour of day`)
       );
       if (!state.hourlyExpanded) return;
       const maxVal = Math.max(1, ...slots.map((s) => s.val));
