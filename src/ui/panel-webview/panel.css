@@ -613,6 +613,7 @@ body:not(.standalone) > .widget {
     margin-block-start: 6px;
     width: min(312px, calc(100% - 8px));
     max-width: calc(100vw - 16px);
+    max-height: calc(100% - 14px);
     position-anchor: --settings-btn;
     position-area: block-end span-inline-start;
     position-try-fallbacks: flip-block;

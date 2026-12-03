@@ -5117,13 +5117,14 @@ ${FONT_CONTROL_CSS}
     const positionPopover = () => {
       if (supportsAnchor()) return;
       const r = trigger.getBoundingClientRect();
-      const popRect = popover.getBoundingClientRect();
-      const popW = popRect.width || 276;
-      const popH = popRect.height || 260;
       const vw = doc.documentElement.clientWidth || window.innerWidth;
       const vh = doc.documentElement.clientHeight || window.innerHeight;
+      const top = Math.max(8, r.bottom + 6);
+      const availableHeight = Math.max(120, vh - top - 8);
+      popover.style.maxHeight = `${Math.round(availableHeight)}px`;
+      const popRect = popover.getBoundingClientRect();
+      const popW = popRect.width || 276;
       const left = Math.max(8, Math.min(vw - popW - 8, r.right - popW));
-      const top = Math.max(8, Math.min(vh - popH - 8, r.bottom + 6));
       popover.style.left = `${Math.round(left)}px`;
       popover.style.top = `${Math.round(top)}px`;
     };
