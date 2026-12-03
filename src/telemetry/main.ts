@@ -265,12 +265,14 @@ const createMetrics = (
     targetStore.identity,
     base.groups,
   ).catch(() => ({}));
+  const pricingOverrides =
+    prefs && !('error' in prefs) ? prefs.modelPricingOverrides : undefined;
   if (input?.includeUsage === false) {
     const { conversations: _omitted, ...compactBase } = base;
-    const usageTotals = await targetUsage.totalsSnapshot();
+    const usageTotals = await targetUsage.totalsSnapshot(undefined, Date.now(), pricingOverrides);
     return { ...compactBase, quotaWindows, usageTotals, preferences: prefs, theme, integration };
   }
-  const usageSnap = await targetUsage.snapshot();
+  const usageSnap = await targetUsage.snapshot(pricingOverrides);
   return {
     ...base,
     quotaWindows,

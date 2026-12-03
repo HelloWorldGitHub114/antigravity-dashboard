@@ -2267,6 +2267,52 @@ function calculateBucketCost(rawModel, counts, dateStr, overrides) {
   const usd = ((counts.uncached || 0) * rates.input + (counts.cacheRead || 0) * rates.cacheRead + (counts.cacheWrite || 0) * cacheWriteRate + (counts.output || 0) * rates.output) / ONE_MILLION;
   return Number.isFinite(usd) && usd >= 0 ? usd : 0;
 }
+function startOfWeekUtc(date) {
+  const d = /* @__PURE__ */ new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+  return d.toISOString().slice(0, 10);
+}
+function emptyCostAggregate() {
+  return { costUsd: 0, pricedTokens: 0, unpricedTokens: 0, hasUnpriced: false };
+}
+function addDayToAggregate(target, day, overrides) {
+  for (const [model, counts] of Object.entries(day.models || {})) {
+    const cost = calculateBucketCost(model, counts, day.date, overrides);
+    if (cost === null) {
+      if ((counts.total || 0) > 0) {
+        target.unpricedTokens += counts.total || 0;
+        target.hasUnpriced = true;
+      }
+    } else {
+      target.costUsd += cost;
+      target.pricedTokens += counts.total || 0;
+    }
+  }
+}
+function summarizeSnapshotPeriodCosts(value, overrides) {
+  const today = emptyCostAggregate();
+  const week = emptyCostAggregate();
+  const month = emptyCostAggregate();
+  const total = emptyCostAggregate();
+  if (!value?.today) return { today, week, month, total };
+  const todayStr = value.today;
+  const weekStartStr = startOfWeekUtc(todayStr);
+  const monthPrefix = todayStr.slice(0, 7);
+  for (const day of value.days || []) {
+    if (!day?.date) continue;
+    addDayToAggregate(total, day, overrides);
+    if (day.date === todayStr) addDayToAggregate(today, day, overrides);
+    if (day.date >= weekStartStr && day.date <= todayStr) addDayToAggregate(week, day, overrides);
+    if (day.date.slice(0, 7) === monthPrefix && day.date <= todayStr) {
+      addDayToAggregate(month, day, overrides);
+    }
+  }
+  if ((value.unknownTokens || 0) > 0) {
+    total.unpricedTokens += value.unknownTokens;
+    total.hasUnpriced = true;
+  }
+  return { today, week, month, total };
+}
 
 // src/shared/quota-forecast.ts
 var FIVE_HOUR_MS = 5 * 60 * 60 * 1e3;
@@ -6328,34 +6374,42 @@ var DesktopUsage = class {
     if (this.store?.identity && this.now() - this.lastSync > 6e4 && !this.continuation) void this.sync();
     return targetScope;
   }
-  async totalsSnapshot(scope, now = Date.now()) {
+  buildTotalsSnapshot(value, pricingOverrides) {
+    const periodCosts = summarizeSnapshotPeriodCosts(value, pricingOverrides);
+    return {
+      todayTokens: value.todayTokens,
+      monthTokens: value.monthTokens,
+      todayCost: periodCosts.today,
+      monthCost: periodCosts.month
+    };
+  }
+  async totalsSnapshot(scope, now = Date.now(), pricingOverrides) {
     const effectiveScope = this.prepareSyncAndScope(scope);
     if (!effectiveScope || !HASH_RE.test(effectiveScope) && effectiveScope !== "all") return null;
     const today = dateKey(now, this.ledger.timeZone);
+    const pricingKey = pricingOverrides ? JSON.stringify(pricingOverrides) : "";
     const startRevision = this.ledger.revision;
     const cached = this.totalsCache;
-    if (cached && cached.revision === startRevision && cached.today === today && cached.scope === effectiveScope && cached.timeZone === this.ledger.timeZone) {
+    if (cached && cached.revision === startRevision && cached.today === today && cached.scope === effectiveScope && cached.timeZone === this.ledger.timeZone && cached.pricingKey === pricingKey) {
       return cached.value;
     }
     this.ledger.touchUsageActivity?.(Date.now());
     const value = await this.ledger.summary(effectiveScope, now);
     if (!value) return null;
-    const totals = {
-      todayTokens: value.todayTokens,
-      monthTokens: value.monthTokens
-    };
+    const totals = this.buildTotalsSnapshot(value, pricingOverrides);
     if (this.ledger.revision === startRevision) {
       this.totalsCache = {
         revision: startRevision,
         today,
         scope: effectiveScope,
         timeZone: value.timeZone || this.ledger.timeZone,
+        pricingKey,
         value: totals
       };
     }
     return totals;
   }
-  async snapshot() {
+  async snapshot(pricingOverrides) {
     const scope = this.prepareSyncAndScope();
     if (!scope) return null;
     this.ledger.touchUsageActivity?.(Date.now());
@@ -6367,7 +6421,8 @@ var DesktopUsage = class {
         today: value.today,
         scope,
         timeZone: value.timeZone || this.ledger.timeZone,
-        value: { todayTokens: value.todayTokens, monthTokens: value.monthTokens }
+        pricingKey: pricingOverrides ? JSON.stringify(pricingOverrides) : "",
+        value: this.buildTotalsSnapshot(value, pricingOverrides)
       };
     }
     return value ? {

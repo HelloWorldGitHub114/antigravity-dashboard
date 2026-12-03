@@ -4753,19 +4753,21 @@ module.exports = function installAgPulseInlineWidget(...args) {
         setText(root.getElementById("usage-today"), compact(usageSummary?.todayTokens));
         setText(root.getElementById("usage-month"), compact(usageSummary?.monthTokens));
         const pricingOverrides = data.preferences && !("error" in data.preferences) ? data.preferences.modelPricingOverrides : void 0;
-        const periodCosts = summarizeSnapshotPeriodCosts(data.usage, pricingOverrides);
-        const fmtCompactCost = (tokens, pricedTokens, costUsd, hasUnpriced) => {
+        const periodCosts = data.usage ? summarizeSnapshotPeriodCosts(data.usage, pricingOverrides) : null;
+        const todayCost = periodCosts?.today ?? data.usageTotals?.todayCost ?? null;
+        const monthCost = periodCosts?.month ?? data.usageTotals?.monthCost ?? null;
+        const fmtCompactCost = (tokens, cost) => {
           if (!tokens || tokens <= 0) return "$0.00";
-          if (pricedTokens <= 0) return "";
-          return `${formatUsd(costUsd, { approx: true })}${hasUnpriced ? "+" : ""}`;
+          if (!cost || cost.pricedTokens <= 0) return "";
+          return `${formatUsd(cost.costUsd, { approx: true })}${cost.hasUnpriced ? "+" : ""}`;
         };
         setText(
           root.getElementById("usage-today-cost"),
-          fmtCompactCost(data.usage?.todayTokens, periodCosts.today.pricedTokens, periodCosts.today.costUsd, periodCosts.today.hasUnpriced)
+          fmtCompactCost(usageSummary?.todayTokens, todayCost)
         );
         setText(
           root.getElementById("usage-month-cost"),
-          fmtCompactCost(data.usage?.monthTokens, periodCosts.month.pricedTokens, periodCosts.month.costUsd, periodCosts.month.hasUnpriced)
+          fmtCompactCost(usageSummary?.monthTokens, monthCost)
         );
         usageDashboard.update(data.usage);
       }

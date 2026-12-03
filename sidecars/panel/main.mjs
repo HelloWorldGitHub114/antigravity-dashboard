@@ -1978,12 +1978,13 @@ var createMetrics = (targetStore, targetUsage, getHealth, targetProfile) => asyn
     targetStore.identity,
     base.groups
   ).catch(() => ({}));
+  const pricingOverrides = prefs && !("error" in prefs) ? prefs.modelPricingOverrides : void 0;
   if (input?.includeUsage === false) {
     const { conversations: _omitted, ...compactBase } = base;
-    const usageTotals = await targetUsage.totalsSnapshot();
+    const usageTotals = await targetUsage.totalsSnapshot(void 0, Date.now(), pricingOverrides);
     return { ...compactBase, quotaWindows, usageTotals, preferences: prefs, theme, integration: integration2 };
   }
-  const usageSnap = await targetUsage.snapshot();
+  const usageSnap = await targetUsage.snapshot(pricingOverrides);
   return {
     ...base,
     quotaWindows,

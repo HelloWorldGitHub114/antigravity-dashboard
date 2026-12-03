@@ -292,6 +292,9 @@ test('DesktopUsage.totalsSnapshot caches by (revision, today, scope) and still t
     const a = await usage.totalsSnapshot(SCOPE, dayMs);
     assert.equal(a?.todayTokens, 175);
     assert.equal(a?.monthTokens, 175);
+    assert.equal(a?.todayCost?.pricedTokens, 175);
+    assert.ok((a?.todayCost?.costUsd ?? 0) > 0, 'totalsSnapshot includes priced today USD cost');
+    assert.ok((a?.monthCost?.costUsd ?? 0) > 0, 'totalsSnapshot includes priced month USD cost');
     assert.equal(summaryCalls, 1);
     assert.equal(syncCalls, 1);
 
@@ -303,11 +306,16 @@ test('DesktopUsage.totalsSnapshot caches by (revision, today, scope) and still t
     assert.equal(syncCalls, 2, 'cached totalsSnapshot still schedules sync after 60s');
     assert.equal(ledger.lastUsageActivityAt, prevActivity, 'cache hit does not bump activity timestamp');
 
+    const customOverrides = { 'gemini-2.5-pro': { input: 10, cacheRead: 1, cacheWrite: 10, output: 20 } };
+    const overridden = await usage.totalsSnapshot(SCOPE, dayMs, customOverrides);
+    assert.equal(summaryCalls, 2, 'pricingOverrides change invalidates totalsCache');
+    assert.ok((overridden?.todayCost?.costUsd ?? 0) > (a?.todayCost?.costUsd ?? 0), 'override updates cached cost');
+
     const nextDay = dayMs + 24 * 60 * 60 * 1000;
     const c = await usage.totalsSnapshot(SCOPE, nextDay);
     assert.equal(c?.todayTokens, 0);
     assert.equal(c?.monthTokens, 175);
-    assert.equal(summaryCalls, 2, 'date rollover invalidates totalsCache');
+    assert.equal(summaryCalls, 3, 'date rollover invalidates totalsCache');
   });
 });
 

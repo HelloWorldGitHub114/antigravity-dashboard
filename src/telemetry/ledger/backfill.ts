@@ -1,5 +1,7 @@
 import { setImmediate as yieldToLiveRequests } from 'node:timers/promises';
+import type { ModelPricingOverrides } from '../../contracts/index.ts';
 import type { UsageTotalsSnapshot } from '../../contracts/metrics.ts';
+import { summarizeSnapshotPeriodCosts } from '../../shared/model-pricing.ts';
 import type {
   DesktopUsageSyncStatus,
   ManualUsageInput,
@@ -80,6 +82,7 @@ export class DesktopUsage {
     today: string;
     scope: string;
     timeZone: string;
+    pricingKey: string;
     value: UsageTotalsSnapshot;
   } | null = null;
 
@@ -374,10 +377,28 @@ export class DesktopUsage {
     return targetScope;
   }
 
-  async totalsSnapshot(scope?: string, now: number = Date.now()): Promise<UsageTotalsSnapshot | null> {
+  private buildTotalsSnapshot(
+    value: UsageSummarySnapshot,
+    pricingOverrides?: ModelPricingOverrides | null,
+  ): UsageTotalsSnapshot {
+    const periodCosts = summarizeSnapshotPeriodCosts(value, pricingOverrides);
+    return {
+      todayTokens: value.todayTokens,
+      monthTokens: value.monthTokens,
+      todayCost: periodCosts.today,
+      monthCost: periodCosts.month,
+    };
+  }
+
+  async totalsSnapshot(
+    scope?: string,
+    now: number = Date.now(),
+    pricingOverrides?: ModelPricingOverrides | null,
+  ): Promise<UsageTotalsSnapshot | null> {
     const effectiveScope = this.prepareSyncAndScope(scope);
     if (!effectiveScope || (!HASH_RE.test(effectiveScope) && effectiveScope !== 'all')) return null;
     const today = dateKey(now, this.ledger.timeZone);
+    const pricingKey = pricingOverrides ? JSON.stringify(pricingOverrides) : '';
     const startRevision = this.ledger.revision;
     const cached = this.totalsCache;
     if (
@@ -385,30 +406,29 @@ export class DesktopUsage {
       cached.revision === startRevision &&
       cached.today === today &&
       cached.scope === effectiveScope &&
-      cached.timeZone === this.ledger.timeZone
+      cached.timeZone === this.ledger.timeZone &&
+      cached.pricingKey === pricingKey
     ) {
       return cached.value;
     }
     this.ledger.touchUsageActivity?.(Date.now());
     const value = await this.ledger.summary(effectiveScope, now);
     if (!value) return null;
-    const totals: UsageTotalsSnapshot = {
-      todayTokens: value.todayTokens,
-      monthTokens: value.monthTokens,
-    };
+    const totals = this.buildTotalsSnapshot(value, pricingOverrides);
     if (this.ledger.revision === startRevision) {
       this.totalsCache = {
         revision: startRevision,
         today,
         scope: effectiveScope,
         timeZone: value.timeZone || this.ledger.timeZone,
+        pricingKey,
         value: totals,
       };
     }
     return totals;
   }
 
-  async snapshot(): Promise<UsageSummarySnapshot | null> {
+  async snapshot(pricingOverrides?: ModelPricingOverrides | null): Promise<UsageSummarySnapshot | null> {
     const scope = this.prepareSyncAndScope();
     if (!scope) return null;
     this.ledger.touchUsageActivity?.(Date.now());
@@ -420,7 +440,8 @@ export class DesktopUsage {
         today: value.today,
         scope,
         timeZone: value.timeZone || this.ledger.timeZone,
-        value: { todayTokens: value.todayTokens, monthTokens: value.monthTokens },
+        pricingKey: pricingOverrides ? JSON.stringify(pricingOverrides) : '',
+        value: this.buildTotalsSnapshot(value, pricingOverrides),
       };
     }
     return value

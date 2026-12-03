@@ -343,9 +343,18 @@ export interface SpeedMetrics {
   savedAt?: string | null;
 }
 
+export interface UsagePeriodCostSummary {
+  costUsd: number;
+  pricedTokens: number;
+  unpricedTokens: number;
+  hasUnpriced: boolean;
+}
+
 export interface UsageTotalsSnapshot {
   todayTokens: number;
   monthTokens: number;
+  todayCost?: UsagePeriodCostSummary | null;
+  monthCost?: UsagePeriodCostSummary | null;
 }
 
 export interface QuotaWindowUnavailable {
