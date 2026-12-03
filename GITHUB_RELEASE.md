@@ -1,14 +1,19 @@
-# Antigravity Dashboard v1.0.0
+# Antigravity Dashboard v1.0.1
 
 > [!NOTE]
-> **Independent Enhanced Release (`v1.0.0`):**
+> **Maintenance Release (`v1.0.1`):**
 > Built by [`HelloWorldGitHub114/antigravity-dashboard`](https://github.com/HelloWorldGitHub114/antigravity-dashboard) on top of the MIT-licensed [`ShZbz/antigravity-dashboard`](https://github.com/ShZbz/antigravity-dashboard) (continuation of `antigrative-dashboard` by `AG Pulse contributors`), incorporating telemetry, quota forecasting, alerting, and cost-audit inspirations from [`ATtacK030130/antigrative-dashboard`](https://github.com/ATtacK030130/antigrative-dashboard), [`Lumidarin/agy-capsule`](https://github.com/Lumidarin/agy-capsule), and [`QuantumNous/new-api`](https://github.com/QuantumNous/new-api).
 
 > [!IMPORTANT]
 > **Prebuilt 5-Platform Rust Native Binaries Included (`pulse-accel` & `ag-pulse-statusline`):**
-> Both `antigravity-dashboard-1.0.0.zip` and `antigravity-dashboard-ide-1.0.0.vsix` bundle prebuilt `pulse-accel.<platform>-<arch>.node` native addons for all 5 platforms (`win32-x64`, `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`), and the ZIP also ships standalone `ag-pulse-statusline` binaries under `cli/bin/`. Runtime native acceleration can be disabled with `PULSE_DISABLE_NATIVE_ACCEL=1` for pure TypeScript fallback.
+> Both `antigravity-dashboard-1.0.1.zip` and `antigravity-dashboard-ide-1.0.1.vsix` bundle prebuilt `pulse-accel.<platform>-<arch>.node` native addons for all 5 platforms (`win32-x64`, `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`), and the ZIP also ships standalone `ag-pulse-statusline` binaries under `cli/bin/`. Runtime native acceleration can be disabled with `PULSE_DISABLE_NATIVE_ACCEL=1` for pure TypeScript fallback.
 
-## What's New in v1.0.0
+## What's Fixed in v1.0.1
+
+- **Inline Cache Card USD Cost Summary (`src/telemetry/ledger/backfill.ts`, `src/ui/inline-widget/mount-dom.ts`):** include cached `todayCost` and `monthCost` inside compact `usageTotals` polling payloads so today and monthly API USD estimates render accurately without opening the full Usage Modal.
+- **Conservative Quota Polling (`src/telemetry/store/metrics-store.ts`):** keep all automatic background quota refreshes strictly on passive local `language_server` cache reads (`RetrieveUserQuotaSummary` without `forceRefresh`), reserving `forceRefresh: true` exclusively for explicit manual refresh clicks with a 30-second cooldown.
+
+## Included from v1.0.0
 
 - **Full-Page MCP Token Usage App & Sidebar Memory Hygiene (`src/mcp/*`, `src/ui/mcp-usage-app/*`, `mcp_config.json`, `src/ui/panel-webview/*`, `src/telemetry/preview-server.ts`):**
   - Exposes `open_usage_dashboard`, `query_usage_stats`, `get_quota_and_session`, and extended app actions (`get_quota_cycle`, `get_request_logs`, `get_client_sources`, `get_safety_audit`) as a single-file MCP App (`ui://antigravity-dashboard/usage.html`, `< 1 MiB`) with idle cache teardown (`90s`).
@@ -26,8 +31,8 @@
 
 ## Downloads & Installation
 
-- **App / CLI / MCP Plugin:** `antigravity-dashboard-1.0.0.zip` and `antigravity-dashboard-1.0.0.zip.sha256`
-- **Standalone Antigravity IDE:** `antigravity-dashboard-ide-1.0.0.vsix` and `antigravity-dashboard-ide-1.0.0.vsix.sha256`
+- **App / CLI / MCP Plugin:** `antigravity-dashboard-1.0.1.zip` and `antigravity-dashboard-1.0.1.zip.sha256`
+- **Standalone Antigravity IDE:** `antigravity-dashboard-ide-1.0.1.vsix` and `antigravity-dashboard-ide-1.0.1.vsix.sha256`
 - **Install via AGY Market CLI:**
   ```bash
   npx --yes github:azwosile/agy-market add https://github.com/HelloWorldGitHub114/antigravity-dashboard
@@ -40,17 +45,22 @@ Details: [full changelog](CHANGELOG.md) · [English README](README.md) · [IDE g
 
 ---
 
-## 中文发布说明（v1.0.0）
+## 中文发布说明（v1.0.1）
 
 > [!NOTE]
-> **独立增强版首个正式发布（`v1.0.0`）：**
+> **维护更新发布（`v1.0.1`）：**
 > 本版本由 [`HelloWorldGitHub114/antigravity-dashboard`](https://github.com/HelloWorldGitHub114/antigravity-dashboard) 基于 MIT 协议开源项目 [`ShZbz/antigravity-dashboard`](https://github.com/ShZbz/antigravity-dashboard)（原 `antigrative-dashboard` / `AG Pulse contributors`）独立增强维护，并参考吸收了 [`ATtacK030130/antigrative-dashboard`](https://github.com/ATtacK030130/antigrative-dashboard)、[`Lumidarin/agy-capsule`](https://github.com/Lumidarin/agy-capsule) 与 [`QuantumNous/new-api`](https://github.com/QuantumNous/new-api) 的设计思路。
 
 > [!IMPORTANT]
 > **已内置 5 平台预编译 Rust 原生加速库：**
-> `antigravity-dashboard-1.0.0.zip` 与 `antigravity-dashboard-ide-1.0.0.vsix` 均完整打包 `win32-x64`、`darwin-arm64`、`darwin-x64`、`linux-x64`、`linux-arm64` 五平台的 `pulse-accel.<platform>-<arch>.node` 原生模块，ZIP 内 `cli/bin/` 同步提供独立 `ag-pulse-statusline` 状态栏可执行文件。可通过 `PULSE_DISABLE_NATIVE_ACCEL=1` 随时切回纯 TypeScript 模式。
+> `antigravity-dashboard-1.0.1.zip` 与 `antigravity-dashboard-ide-1.0.1.vsix` 均完整打包 `win32-x64`、`darwin-arm64`、`darwin-x64`、`linux-x64`、`linux-arm64` 五平台的 `pulse-accel.<platform>-<arch>.node` 原生模块，ZIP 内 `cli/bin/` 同步提供独立 `ag-pulse-statusline` 状态栏可执行文件。可通过 `PULSE_DISABLE_NATIVE_ACCEL=1` 随时切回纯 TypeScript 模式。
 
-### v1.0.0 核心亮点
+### v1.0.1 修复与加固
+
+- **底部悬停卡片等效花费修复**：轻量轮询汇总 `usageTotals` 同步附带带单价缓存感知的 `todayCost` 与 `monthCost`，关闭用量弹窗时今日与本月美元估算也能准确展示。
+- **后台额度轮询保守化**：所有后台自动同步全部收口为仅被动读取本地 `language_server` 缓存（不附带 `forceRefresh: true` 穿透上游），仅保留人工点击显式刷新的上游核实并设置 30 秒冷却期。
+
+### v1.0.0 核心特性一览
 
 - **全屏 MCP Token Usage 面板与内存瘦身**：新增 stdio MCP Server 与单文件全屏页面（`ui://antigravity-dashboard/usage.html`，`< 1 MiB`），完整接入请求日志、额度周期、客户端来源与安全审查 4 项扩展接口，空闲 90 秒自动回收内存；侧边栏改用按需懒加载 `/usage-ui.js` 与轻量轮询，大幅降低日常驻留内存，并加固跨平台安装清理逻辑（Windows 失效目录联接安全覆盖、保留用户数据与预编译原生库）。
 - **逐条请求明细日志**：支持按今日 / 7 天 / 30 天 / 全部 / 自定义日期区间、模型与缓存命中档位筛选及分页查看每条请求的 Token 明细、回退状态标记与折算成本。
@@ -61,8 +71,8 @@ Details: [full changelog](CHANGELOG.md) · [English README](README.md) · [IDE g
 
 ### 下载产物与安装方式
 
-- **App / CLI / MCP 插件：** `antigravity-dashboard-1.0.0.zip`、`antigravity-dashboard-1.0.0.zip.sha256`
-- **独立 Antigravity IDE：** `antigravity-dashboard-ide-1.0.0.vsix`、`antigravity-dashboard-ide-1.0.0.vsix.sha256`
+- **App / CLI / MCP 插件：** `antigravity-dashboard-1.0.1.zip`、`antigravity-dashboard-1.0.1.zip.sha256`
+- **独立 Antigravity IDE：** `antigravity-dashboard-ide-1.0.1.vsix`、`antigravity-dashboard-ide-1.0.1.vsix.sha256`
 - **通过 AGY Market 一键安装：**
   ```bash
   npx --yes github:azwosile/agy-market add https://github.com/HelloWorldGitHub114/antigravity-dashboard

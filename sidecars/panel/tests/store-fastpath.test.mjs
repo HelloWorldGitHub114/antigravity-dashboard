@@ -431,3 +431,43 @@ test('subtle nested changes in transcriptStats or taskUsage invalidate the fast 
   assert.equal(steady, prevRef);
   assert.equal(h.saveCalls, 4);
 });
+
+test('MetricsStore quota polling avoids background forceRefresh and enforces 30s manual cooldown', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'ag-quota-safe-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const quotaCalls = [];
+  const client = {
+    discover: async () => ({ pid: 100 }),
+    call: async (method, body) => {
+      if (method === 'GetUserStatus') return { userStatus: { email: 'fastpath@example.test' } };
+      if (method === 'RetrieveUserQuotaSummary') {
+        quotaCalls.push(body ?? null);
+        return { response: { groups: [] } };
+      }
+      return { trajectorySummaries: {} };
+    },
+    trajectory: async () => null,
+    reader: { entries: new Map(), summaries: {} },
+    setModelTimelineEnabled() {},
+    resetTrajectories() {},
+  };
+  const store = new MetricsStore(client, {
+    history: new SessionHistory(dir),
+    owns: () => true,
+  });
+
+  // Initial & settled passive polls must never pass forceRefresh: true
+  await store.refreshQuota(false);
+  store.quotaSettledAt = Date.now() + 10_000;
+  store.quotaAt = Date.now() - 10_000;
+  await store.refreshQuota(false);
+  assert.deepEqual(quotaCalls, [null, null]);
+
+  // First explicit manual refresh forwards forceRefresh: true
+  await store.refreshQuota(true);
+  assert.deepEqual(quotaCalls, [null, null, { forceRefresh: true }]);
+
+  // Immediate repeat manual refresh within 30s cooldown degrades to passive cache read
+  await store.refreshQuota(true);
+  assert.deepEqual(quotaCalls, [null, null, { forceRefresh: true }, null]);
+});

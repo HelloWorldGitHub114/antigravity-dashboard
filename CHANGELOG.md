@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 — 2026-12-04
+
+- **Inline Hover Card Cost Display (`src/contracts/metrics.ts`, `src/telemetry/ledger/backfill.ts`, `src/telemetry/main.ts`, `src/ui/inline-widget/mount-dom.ts`)**: include cached `todayCost` and `monthCost` (invalidated cleanly across date, ledger revision, and `modelPricingOverrides` changes) in compact `usageTotals` responses so the inline Cache card displays real estimated today/month USD costs even while the full Usage Modal is closed.
+- **Conservative Quota Polling (`src/telemetry/store/metrics-store.ts`)**: switch all background quota refreshes to passive local `language_server` cache reads (`RetrieveUserQuotaSummary` without `forceRefresh`), and restrict `forceRefresh: true` exclusively to explicit user-triggered refreshes with a 30-second cooldown.
+
 ## 1.0.0 — 2026-12-03
 
 - **Full-Page MCP Token Usage App & Upstream `v0.12.6–v0.12.8` Memory Hygiene** (`mcp_config.json`, `src/mcp/*`, `src/ui/mcp-usage-app/*`, `src/telemetry/{preview-server,main}.ts`, `src/telemetry/reader/*`, `src/telemetry/store/*`, `src/ui/{inline-widget,panel-webview,runtime-ui,usage-modal}/*`, `src/lifecycle/*`):

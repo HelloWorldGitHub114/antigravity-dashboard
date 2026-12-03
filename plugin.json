@@ -2,7 +2,7 @@
   "name": "antigravity-dashboard",
   "displayName": "Antigravity Dashboard · 反重力用量面板",
   "description": "Token throughput, cache hit, context window, per-request logs, client sources and read-only safety audit on Windows, Linux and macOS. English / Chinese switching.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "logo": "assets/logo.svg",
   "author": {
     "name": "HelloWorldGitHub114",

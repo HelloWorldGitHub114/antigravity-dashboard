@@ -55,10 +55,10 @@ export type { MetricsStoreOptions } from './types.ts';
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 const QUOTA_IDLE_TTL_MS = 30_000;
-const QUOTA_IDLE_FORCE_TTL_MS = 90_000;
-const QUOTA_ACTIVE_TTL_MS = 12_000;
+const QUOTA_ACTIVE_TTL_MS = 15_000;
 const QUOTA_SETTLE_COOLDOWN_MS = 5_000;
-const QUOTA_EXPIRED_RETRY_MS = 10_000;
+const QUOTA_EXPIRED_RETRY_MS = 30_000;
+const QUOTA_MANUAL_FORCE_COOLDOWN_MS = 30_000;
 const MAX_SESSIONS = 16;
 const MAX_RECENT_BASE_METRICS = 2;
 export const LOCAL_SQLITE_MODE_NOTICE = '当前版本已切换为本地 SQLite 直读模式（云端额度暂不可用）';
@@ -241,23 +241,22 @@ export class MetricsStore {
   }
 
   private quotaRefreshPlan(force: boolean, now = Date.now()): { refresh: boolean; forceUpstream: boolean } {
-    if (force) return { refresh: true, forceUpstream: true };
-    if (!this.quota) return { refresh: true, forceUpstream: true };
-
     const age = now - this.quotaAt;
     const forceAge = now - this.quotaForceAt;
+    if (force) {
+      // 仅在人工显式刷新且通过 30 秒冷却期时穿透上游，避免后台高频强刷触发风控
+      return { refresh: true, forceUpstream: forceAge >= QUOTA_MANUAL_FORCE_COOLDOWN_MS };
+    }
+    if (!this.quota) return { refresh: true, forceUpstream: false };
     if (hasExpiredQuotaWindow(this.quota, now) && age >= QUOTA_EXPIRED_RETRY_MS) {
-      return { refresh: true, forceUpstream: true };
+      return { refresh: true, forceUpstream: false };
     }
-    if (this.quotaSettledAt > this.quotaForceAt && forceAge >= QUOTA_SETTLE_COOLDOWN_MS) {
-      return { refresh: true, forceUpstream: true };
+    if (this.quotaSettledAt > this.quotaAt && age >= QUOTA_SETTLE_COOLDOWN_MS) {
+      return { refresh: true, forceUpstream: false };
     }
-    const active = this.runningSessionIds.size > 0 || this.quotaDirtyAt > this.quotaForceAt;
-    if (active && forceAge >= QUOTA_ACTIVE_TTL_MS) {
-      return { refresh: true, forceUpstream: true };
-    }
-    if (forceAge >= QUOTA_IDLE_FORCE_TTL_MS) {
-      return { refresh: true, forceUpstream: true };
+    const active = this.runningSessionIds.size > 0 || this.quotaDirtyAt > this.quotaAt;
+    if (active && age >= QUOTA_ACTIVE_TTL_MS) {
+      return { refresh: true, forceUpstream: false };
     }
     if (age >= QUOTA_IDLE_TTL_MS) {
       return { refresh: true, forceUpstream: false };
