@@ -130,9 +130,60 @@ export interface AtomicWriteJsonSyncOptions extends AtomicWriteSyncOptions {
   trailingNewline?: boolean;
 }
 
+const SYNC_WAIT_CELL = new Int32Array(new SharedArrayBuffer(4));
+const WIN_RENAME_MAX_ATTEMPTS = 8;
+
 function isErrnoCode(error: unknown, ...codes: string[]): boolean {
   const code = (error as NodeJS.ErrnoException | null | undefined)?.code;
   return typeof code === 'string' && codes.includes(code);
+}
+
+async function renameWithRetry(
+  renameFn: (oldPath: string, newPath: string) => Promise<void>,
+  temp: string,
+  file: string,
+): Promise<void> {
+  if (process.platform !== 'win32') {
+    await renameFn(temp, file);
+    return;
+  }
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await renameFn(temp, file);
+      return;
+    } catch (error) {
+      if (attempt + 1 < WIN_RENAME_MAX_ATTEMPTS && isErrnoCode(error, 'EPERM', 'EACCES', 'EBUSY')) {
+        const delayMs = Math.min(50, 5 * (attempt + 1));
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        continue;
+      }
+      throw error;
+    }
+  }
+}
+
+function renameWithRetrySync(
+  renameFn: (oldPath: string, newPath: string) => void,
+  temp: string,
+  file: string,
+): void {
+  if (process.platform !== 'win32') {
+    renameFn(temp, file);
+    return;
+  }
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameFn(temp, file);
+      return;
+    } catch (error) {
+      if (attempt + 1 < WIN_RENAME_MAX_ATTEMPTS && isErrnoCode(error, 'EPERM', 'EACCES', 'EBUSY')) {
+        const delayMs = Math.min(50, 5 * (attempt + 1));
+        Atomics.wait(SYNC_WAIT_CELL, 0, 0, delayMs);
+        continue;
+      }
+      throw error;
+    }
+  }
 }
 
 /**
@@ -263,7 +314,7 @@ async function writeTempAndRename(
     await writeFn(temp, data, { encoding, mode });
   }
   const renameFn = fs.rename ?? rename;
-  await renameFn(temp, file);
+  await renameWithRetry(renameFn, temp, file);
 }
 
 async function cleanupTempFile(temp: string, fs: AtomicFsAdapter): Promise<void> {
@@ -365,7 +416,7 @@ function writeTempAndRenameSync(
     writeFn(temp, data, { encoding, mode, flag });
   }
   const renameFn = fs.renameSync ?? renameSync;
-  renameFn(temp, file);
+  renameWithRetrySync(renameFn, temp, file);
 }
 
 /**

@@ -267,6 +267,7 @@ import {
 } from "node:fs/promises";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
+var SYNC_WAIT_CELL = new Int32Array(new SharedArrayBuffer(4));
 function isErrnoCode(error, ...codes) {
   const code = error?.code;
   return typeof code === "string" && codes.includes(code);

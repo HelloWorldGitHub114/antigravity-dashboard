@@ -23,6 +23,12 @@ import {
 } from '../shared/monitor-ui.ts';
 import type { PanelDomContext, PanelMetricsSnapshot, PanelSpeedMetrics, PanelState } from './types.ts';
 
+function wholePercent(fraction: number | null | undefined): string {
+  return typeof fraction === 'number' && Number.isFinite(fraction)
+    ? `${Math.round(fraction * 100)}%`
+    : '—';
+}
+
 interface RingNodeRef {
   wrap: HTMLElement;
   innerBg: SVGCircleElement;
@@ -281,18 +287,13 @@ function syncPopoverRow(
       projectedRemaining !== null &&
       projectedRemaining < remaining - 0.005,
   );
-  setStyle(
-    rowRef.projectedFillEl,
-    'left',
-    showHatch && projectedRemaining !== null ? `${projectedRemaining * 100}%` : '0%',
-  );
-  setStyle(
-    rowRef.projectedFillEl,
-    'width',
-    showHatch && remaining !== null && projectedRemaining !== null
-      ? `${(remaining - projectedRemaining) * 100}%`
-      : '0%',
-  );
+  const leftPct =
+    showHatch && projectedRemaining !== null ? Math.round(projectedRemaining * 100) : 0;
+  const actualPct = remaining !== null ? Math.round(remaining * 100) : 0;
+  const widthPct =
+    showHatch && projectedRemaining !== null ? Math.max(0, actualPct - leftPct) : 0;
+  setStyle(rowRef.projectedFillEl, 'left', `${leftPct}%`);
+  setStyle(rowRef.projectedFillEl, 'width', `${widthPct}%`);
 
   const showForecast = Boolean(forecast && typeof forecast.timeRemaining === 'number');
   setHidden(rowRef.forecastEl, !showForecast);
@@ -312,7 +313,7 @@ function syncPopoverRow(
         rowRef.forecastTextEl,
         forecast.warmingUp
           ? language.t('forecastWarming', { pct: percent(forecast.used) })
-          : language.t('forecastLeft', { pct: percent(forecast.projectedRemaining) }),
+          : language.t('forecastLeft', { pct: wholePercent(forecast.projectedRemaining) }),
       );
     }
     setAttr(
@@ -320,7 +321,7 @@ function syncPopoverRow(
       'title',
       language.t(windowKey === 'weekly' ? 'forecastBasisWeekly' : 'forecastBasis', {
         remaining: percent(forecast.remaining),
-        time: percent(forecast.timeRemaining),
+        time: wholePercent(forecast.timeRemaining),
       }),
     );
   }

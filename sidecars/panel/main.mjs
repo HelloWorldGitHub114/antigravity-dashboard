@@ -76,9 +76,30 @@ import {
 } from "node:fs/promises";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
+var SYNC_WAIT_CELL = new Int32Array(new SharedArrayBuffer(4));
+var WIN_RENAME_MAX_ATTEMPTS = 8;
 function isErrnoCode(error, ...codes) {
   const code = error?.code;
   return typeof code === "string" && codes.includes(code);
+}
+function renameWithRetrySync(renameFn, temp, file) {
+  if (process.platform !== "win32") {
+    renameFn(temp, file);
+    return;
+  }
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameFn(temp, file);
+      return;
+    } catch (error) {
+      if (attempt + 1 < WIN_RENAME_MAX_ATTEMPTS && isErrnoCode(error, "EPERM", "EACCES", "EBUSY")) {
+        const delayMs = Math.min(50, 5 * (attempt + 1));
+        Atomics.wait(SYNC_WAIT_CELL, 0, 0, delayMs);
+        continue;
+      }
+      throw error;
+    }
+  }
 }
 function parseJsonText(raw, maxBytes, stripBom, rethrowParse) {
   if (maxBytes !== void 0 && Buffer.byteLength(raw, "utf8") > maxBytes) {
@@ -131,7 +152,7 @@ function writeTempAndRenameSync(temp, file, data, encoding, mode, flag, useFsync
     writeFn(temp, data, { encoding, mode, flag });
   }
   const renameFn = fs.renameSync ?? renameSync;
-  renameFn(temp, file);
+  renameWithRetrySync(renameFn, temp, file);
 }
 function atomicWriteFileSync(file, data, options = {}) {
   const fs = options.fs ?? {};

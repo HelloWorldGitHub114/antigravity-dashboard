@@ -3910,6 +3910,9 @@ module.exports = function installAgPulseInlineWidget(...args) {
     }
 
     // src/ui/inline-widget/model-donut.ts
+    function wholePercent(fraction) {
+      return typeof fraction === "number" && Number.isFinite(fraction) ? `${Math.round(fraction * 100)}%` : "\u2014";
+    }
     var inlineQuotaUsageCaches = /* @__PURE__ */ new WeakMap();
     function getInlineQuotaUsageCache(root) {
       let entry = inlineQuotaUsageCaches.get(root);
@@ -4053,13 +4056,12 @@ module.exports = function installAgPulseInlineWidget(...args) {
         const showHatch = Boolean(
           forecast?.forecastReady && typeof remaining === "number" && projectedRemaining !== null && projectedRemaining < remaining - 5e-3
         );
+        const leftPct = showHatch && projectedRemaining !== null ? Math.round(projectedRemaining * 100) : 0;
+        const actualPct = typeof remaining === "number" ? Math.round(remaining * 100) : 0;
+        const widthPct = showHatch && projectedRemaining !== null ? Math.max(0, actualPct - leftPct) : 0;
         if (projectedFill) {
-          setStyle(projectedFill, "left", showHatch && projectedRemaining !== null ? `${projectedRemaining * 100}%` : "0%");
-          setStyle(
-            projectedFill,
-            "width",
-            showHatch && typeof remaining === "number" && projectedRemaining !== null ? `${(remaining - projectedRemaining) * 100}%` : "0%"
-          );
+          setStyle(projectedFill, "left", `${leftPct}%`);
+          setStyle(projectedFill, "width", `${widthPct}%`);
         }
         const forecastRow = $(`${name}-forecast`);
         const forecastText = $(`${name}-forecast-text`);
@@ -4080,7 +4082,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
               setAttr(forecastText, "data-alert", null);
               setText(
                 forecastText,
-                forecast.warmingUp ? language.t("forecastWarming", { pct: percent(forecast.used) }) : language.t("forecastLeft", { pct: percent(forecast.projectedRemaining) })
+                forecast.warmingUp ? language.t("forecastWarming", { pct: percent(forecast.used) }) : language.t("forecastLeft", { pct: wholePercent(forecast.projectedRemaining) })
               );
             }
             setAttr(
@@ -4088,7 +4090,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
               "title",
               language.t(windowKey === "weekly" ? "forecastBasisWeekly" : "forecastBasis", {
                 remaining: percent(forecast.remaining),
-                time: percent(forecast.timeRemaining)
+                time: wholePercent(forecast.timeRemaining)
               })
             );
           }

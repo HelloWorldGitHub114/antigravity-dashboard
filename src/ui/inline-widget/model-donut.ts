@@ -19,6 +19,12 @@ interface CachedWindowUsageEntry {
   usage: QuotaWindowUsage;
 }
 
+function wholePercent(fraction: number | null | undefined): string {
+  return typeof fraction === 'number' && Number.isFinite(fraction)
+    ? `${Math.round(fraction * 100)}%`
+    : '—';
+}
+
 const inlineQuotaUsageCaches = new WeakMap<
   ShadowRoot,
   { account: string | null; windows: Map<string, CachedWindowUsageEntry> }
@@ -210,15 +216,14 @@ export function renderQuotaSection(
         projectedRemaining !== null &&
         projectedRemaining < remaining - 0.005,
     );
+    const leftPct =
+      showHatch && projectedRemaining !== null ? Math.round(projectedRemaining * 100) : 0;
+    const actualPct = typeof remaining === 'number' ? Math.round(remaining * 100) : 0;
+    const widthPct =
+      showHatch && projectedRemaining !== null ? Math.max(0, actualPct - leftPct) : 0;
     if (projectedFill) {
-      setStyle(projectedFill, 'left', showHatch && projectedRemaining !== null ? `${projectedRemaining * 100}%` : '0%');
-      setStyle(
-        projectedFill,
-        'width',
-        showHatch && typeof remaining === 'number' && projectedRemaining !== null
-          ? `${(remaining - projectedRemaining) * 100}%`
-          : '0%',
-      );
+      setStyle(projectedFill, 'left', `${leftPct}%`);
+      setStyle(projectedFill, 'width', `${widthPct}%`);
     }
 
     const forecastRow = $(`${name}-forecast`) as HTMLElement | null;
@@ -242,7 +247,7 @@ export function renderQuotaSection(
             forecastText,
             forecast.warmingUp
               ? language.t('forecastWarming', { pct: percent(forecast.used) })
-              : language.t('forecastLeft', { pct: percent(forecast.projectedRemaining) }),
+              : language.t('forecastLeft', { pct: wholePercent(forecast.projectedRemaining) }),
           );
         }
         setAttr(
@@ -250,7 +255,7 @@ export function renderQuotaSection(
           'title',
           language.t(windowKey === 'weekly' ? 'forecastBasisWeekly' : 'forecastBasis', {
             remaining: percent(forecast.remaining),
-            time: percent(forecast.timeRemaining),
+            time: wholePercent(forecast.timeRemaining),
           }),
         );
       }
