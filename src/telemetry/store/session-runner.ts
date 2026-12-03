@@ -162,9 +162,20 @@ export async function executeQuotaRefresh(
   if (epoch !== host.epoch) throw new Error('后台已重新连接，请等待刷新');
   if (userRes.status === 'rejected') throw userRes.reason;
   const user = userRes.value;
+  const rawEmail = typeof user.userStatus?.email === 'string' ? user.userStatus.email.trim() : '';
+  const clientPaths = host.client.paths?.();
+  const profileKey = clientPaths?.profile || '';
+  // 仅隔离的 Vertex 实例在缺少 email 时合成 vertex: 身份，避免普通版 GetUserStatus 瞬时缺字段产生空账号
+  const isVertexEnv = Boolean(
+    clientPaths?.isIsolatedVertex ||
+      /antigravity-vertex/i.test(profileKey) ||
+      process.env.GOOGLE_CLOUD_PROJECT,
+  );
   const email: string | null =
-    user.userStatus?.email ||
-    (user.userStatus ? `vertex:${host.client.paths?.()?.profile || process.env.GOOGLE_CLOUD_PROJECT || process.env.USERPROFILE || 'local'}` : null);
+    rawEmail ||
+    (user.userStatus && isVertexEnv
+      ? `vertex:${profileKey || process.env.GOOGLE_CLOUD_PROJECT || process.env.USERPROFILE || 'local'}`
+      : null);
   const identity = email ? createHash('sha256').update(email).digest('hex') : null;
   if (identity !== host.identity) {
     host.delegated?.reset?.(); host.transcripts?.reset(); host.client.resetTrajectories?.();

@@ -273,27 +273,6 @@ export function createStackedBarController(
         return button;
       };
       for (const model of inRangeModels) legendFrag.append(makeModelBtn(model));
-      if (otherModels.length > 0) {
-        const toggleBtn = createDomNode('button', 'toggle-all-models');
-        toggleBtn.id = 'toggle-all-models';
-        toggleBtn.type = 'button';
-        const updateToggleLabel = (btn: HTMLButtonElement) => {
-          btn.textContent = state.showAllModels
-            ? w('收起历史模型 ▲', 'Collapse historical models ▲')
-            : w(`更多历史模型 (${otherModels.length}) ▼`, `More historical models (${otherModels.length}) ▼`);
-          btn.setAttribute('aria-expanded', String(state.showAllModels));
-        };
-        updateToggleLabel(toggleBtn);
-        const otherContainer = createDomNode('div', 'other-models');
-        otherContainer.hidden = !state.showAllModels;
-        toggleBtn.addEventListener('click', () => {
-          state.showAllModels = !state.showAllModels;
-          updateToggleLabel(toggleBtn);
-          otherContainer.hidden = !state.showAllModels;
-        });
-        for (const model of otherModels) otherContainer.append(makeModelBtn(model));
-        legendFrag.append(toggleBtn, otherContainer);
-      }
     }
     $('legend')?.replaceChildren(legendFrag);
 

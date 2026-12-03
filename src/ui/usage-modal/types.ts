@@ -114,7 +114,6 @@ export interface UsageModalState {
   lastKey: string;
   busy: boolean;
   opener: HTMLElement | null;
-  showAllModels: boolean;
   selectedBar: UsageTotalsResult | null;
   hourlyExpanded: boolean;
   customStart: string;

@@ -860,7 +860,13 @@ async function executeQuotaRefresh(host, { forceRefresh = false, requestSeq } = 
   if (epoch !== host.epoch) throw new Error("\u540E\u53F0\u5DF2\u91CD\u65B0\u8FDE\u63A5\uFF0C\u8BF7\u7B49\u5F85\u5237\u65B0");
   if (userRes.status === "rejected") throw userRes.reason;
   const user = userRes.value;
-  const email = user.userStatus?.email || (user.userStatus ? `vertex:${host.client.paths?.()?.profile || process.env.GOOGLE_CLOUD_PROJECT || process.env.USERPROFILE || "local"}` : null);
+  const rawEmail = typeof user.userStatus?.email === "string" ? user.userStatus.email.trim() : "";
+  const clientPaths = host.client.paths?.();
+  const profileKey = clientPaths?.profile || "";
+  const isVertexEnv = Boolean(
+    clientPaths?.isIsolatedVertex || /antigravity-vertex/i.test(profileKey) || process.env.GOOGLE_CLOUD_PROJECT
+  );
+  const email = rawEmail || (user.userStatus && isVertexEnv ? `vertex:${profileKey || process.env.GOOGLE_CLOUD_PROJECT || process.env.USERPROFILE || "local"}` : null);
   const identity = email ? createHash("sha256").update(email).digest("hex") : null;
   if (identity !== host.identity) {
     host.delegated?.reset?.();

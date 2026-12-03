@@ -65,7 +65,7 @@ export interface StoreClientLike {
   };
   server?: Record<string, unknown> | null;
   conversationsDir?: string | null;
-  paths?: () => { home?: string; profile?: string; data?: string; log?: string; logCandidates?: string[]; conversationsDir?: string };
+  paths?: () => { home?: string; profile?: string; data?: string; log?: string; logCandidates?: string[]; conversationsDir?: string; isIsolatedVertex?: boolean };
   setModelTimelineEnabled?: (enabled: boolean) => void;
   resetTrajectories?: () => void;
 }

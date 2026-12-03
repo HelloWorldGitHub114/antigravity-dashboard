@@ -903,12 +903,7 @@ module.exports = function createUsageDashboard(...args) {
   .hourly-mode-seg { display: inline-flex; padding: 2px; background: var(--pulse-hover); border-radius: 6px; gap: 2px; margin-left: 8px; vertical-align: middle; }
   .hourly-mode-seg button { border: 0; padding: 2px 8px; border-radius: 4px; font-size: calc(10px * var(--pulse-usage-font-scale, 1)); color: var(--pulse-muted); cursor: pointer; background: transparent; }
   .hourly-mode-seg button[aria-pressed=true] { background: var(--pulse-control); color: var(--pulse-foreground); font-weight: 500; }
-  #toggle-all-models { font-size: calc(11px * var(--pulse-usage-font-scale, 1)); color: var(--pulse-accent); background: transparent; border: 1px dashed var(--pulse-border); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
-  #toggle-all-models:hover { background: var(--pulse-hover); }
   @keyframes pulse-reveal { from { opacity: .15; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-  .other-models { display: flex; flex-wrap: wrap; gap: 7px; width: 100%; padding-top: 6px; border-top: 1px dashed var(--pulse-separator); margin-top: 4px; }
-  .other-models[hidden] { display: none; }
-  .other-models:not([hidden]) { animation: pulse-reveal 160ms cubic-bezier(.22, 1, .36, 1); }
   .custom-range-controls { display: flex; align-items: center; gap: 6px; }
   .custom-range-controls input[type=date] { height: 26px; padding: 0 6px; font-size: calc(11px * var(--pulse-usage-font-scale, 1)); border-radius: 6px; border: 1px solid var(--pulse-border); background: var(--pulse-control); color: var(--pulse-foreground); }
   .custom-range-controls[hidden] { display: none; }
@@ -1226,7 +1221,6 @@ module.exports = function createUsageDashboard(...args) {
     .intro-bottom span { line-height: 1.5; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .other-models:not([hidden]),
     .hourly-content:not([hidden]) { animation: none !important; }
     .bar-segment,
     .proj-bar-fill,
@@ -6505,25 +6499,6 @@ module.exports = function createUsageDashboard(...args) {
             return button;
           };
           for (const model of inRangeModels) legendFrag.append(makeModelBtn(model));
-          if (otherModels.length > 0) {
-            const toggleBtn = createDomNode("button", "toggle-all-models");
-            toggleBtn.id = "toggle-all-models";
-            toggleBtn.type = "button";
-            const updateToggleLabel = (btn) => {
-              btn.textContent = state.showAllModels ? w("\u6536\u8D77\u5386\u53F2\u6A21\u578B \u25B2", "Collapse historical models \u25B2") : w(`\u66F4\u591A\u5386\u53F2\u6A21\u578B (${otherModels.length}) \u25BC`, `More historical models (${otherModels.length}) \u25BC`);
-              btn.setAttribute("aria-expanded", String(state.showAllModels));
-            };
-            updateToggleLabel(toggleBtn);
-            const otherContainer = createDomNode("div", "other-models");
-            otherContainer.hidden = !state.showAllModels;
-            toggleBtn.addEventListener("click", () => {
-              state.showAllModels = !state.showAllModels;
-              updateToggleLabel(toggleBtn);
-              otherContainer.hidden = !state.showAllModels;
-            });
-            for (const model of otherModels) otherContainer.append(makeModelBtn(model));
-            legendFrag.append(toggleBtn, otherContainer);
-          }
         }
         $("legend")?.replaceChildren(legendFrag);
         const max = Math.max(1, ...buckets.map((b) => b.total));
@@ -6792,7 +6767,6 @@ module.exports = function createUsageDashboard(...args) {
         lastKey: "",
         busy: false,
         opener: null,
-        showAllModels: false,
         selectedBar: null,
         hourlyExpanded: true,
         customStart: "",

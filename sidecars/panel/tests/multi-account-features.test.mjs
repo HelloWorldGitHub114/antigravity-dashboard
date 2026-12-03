@@ -404,3 +404,83 @@ test('loadKnownAccounts loads valid entries from a temp JSON file and returns {}
   });
 });
 
+test('non-Vertex profile without email never synthesizes a vertex: account; isolated Vertex does', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'ag-vertex-guard-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const prevGcpProject = process.env.GOOGLE_CLOUD_PROJECT;
+  delete process.env.GOOGLE_CLOUD_PROJECT;
+  t.after(() => {
+    if (prevGcpProject !== undefined) process.env.GOOGLE_CLOUD_PROJECT = prevGcpProject;
+  });
+
+  const nonVertexAccounts = [];
+  const nonVertexClient = {
+    discover: async () => ({ pid: 1 }),
+    paths: () => ({ profile: 'C:\\Users\\demo\\AppData\\Roaming\\Antigravity', isIsolatedVertex: false }),
+    call: async method => {
+      if (method === 'GetUserStatus') return { userStatus: { name: 'Local User' } };
+      if (method === 'RetrieveUserQuotaSummary') return { response: { groups: [] } };
+      return { trajectorySummaries: {} };
+    },
+    trajectory: async () => raw(),
+    setModelTimelineEnabled() {},
+    resetTrajectories() {},
+  };
+  const nonVertexStore = new MetricsStore(nonVertexClient, {
+    dataDir: dir,
+    onAccount: async (id, meta) => { nonVertexAccounts.push({ id, meta }); },
+  });
+  t.after(() => nonVertexStore.dispose());
+  await nonVertexStore.snapshot({ force: true });
+  assert.equal(nonVertexStore.identity, null);
+  assert.equal(nonVertexAccounts.length, 0);
+
+  const vertexAccounts = [];
+  const vertexProfile = 'C:\\Users\\demo\\.antigravity-vertex\\profile';
+  const vertexClient = {
+    ...nonVertexClient,
+    paths: () => ({ profile: vertexProfile, isIsolatedVertex: true }),
+  };
+  const vertexStore = new MetricsStore(vertexClient, {
+    dataDir: dir,
+    onAccount: async (id, meta) => { vertexAccounts.push({ id, meta }); },
+  });
+  t.after(() => vertexStore.dispose());
+  await vertexStore.snapshot({ force: true });
+  assert.equal(vertexStore.identity, scope(`vertex:${vertexProfile}`));
+  assert.equal(vertexAccounts.length, 1);
+  assert.equal(vertexAccounts[0].meta.email, `vertex:${vertexProfile}`);
+});
+
+test('getAccounts omits empty non-primary non-active vertex: ghost entries while keeping active or populated ones', async t => {
+  const { mkdir } = await import('node:fs/promises');
+  const dir = await mkdtemp(join(tmpdir(), 'ag-vertex-ghost-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const emptyGhost = scope('vertex:C:\\Users\\demo\\AppData\\Roaming\\Antigravity');
+  const activeGhost = scope('vertex:active-session');
+  const populatedGhost = scope('vertex:populated-session');
+
+  const ledger = new UsageLedger(dir, {
+    knownAccounts: {
+      [primaryAccount]: { email: 'primary@example.test', name: 'Primary', primary: true },
+      [emptyGhost]: { email: 'vertex:C:\\Users\\demo\\AppData\\Roaming\\Antigravity', primary: false },
+      [activeGhost]: { email: 'vertex:active-session', primary: false },
+      [populatedGhost]: { email: 'vertex:populated-session', primary: false },
+    },
+  });
+
+  // Empty ghost has only quota-cycles.json (no conversation usage files)
+  await mkdir(join(dir, emptyGhost), { recursive: true });
+  await writeFile(join(dir, emptyGhost, 'quota-cycles.json'), '{"schema":1,"cycles":[]}', 'utf8');
+  await ledger.ingest(populatedGhost, id1, raw());
+
+  const accounts = await ledger.getAccounts(activeGhost);
+  const ids = accounts.map(a => a.id);
+  assert.ok(ids.includes(primaryAccount));
+  assert.ok(ids.includes(activeGhost));
+  assert.ok(ids.includes(populatedGhost));
+  assert.equal(ids.includes(emptyGhost), false);
+});
+
+

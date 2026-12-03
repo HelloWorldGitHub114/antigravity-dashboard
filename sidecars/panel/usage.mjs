@@ -1370,6 +1370,14 @@ async function inspectOtherAccountsHelper(storage, scope, id) {
   }
   return { fileName, inOwn, owners, recordIds, maxAt };
 }
+async function scopeHasLedgerRecords(storage, scope) {
+  try {
+    const files = await storage.fs.readdir(join3(storage.directory, scope));
+    return files.some((file) => LEDGER_FILE_RE.test(file));
+  } catch {
+    return false;
+  }
+}
 async function getAccountsHelper(storage, meta, activeScope = null) {
   const allScopes = await storage.scopeDirectories();
   const accounts = [];
@@ -1381,6 +1389,9 @@ async function getAccountsHelper(storage, meta, activeScope = null) {
   for (const scope of scopes) {
     const m = meta[scope] || storage.knownAccounts[scope] || {};
     const email = m.email || null;
+    if (email?.startsWith("vertex:") && !m.primary && scope !== activeScope) {
+      if (!await scopeHasLedgerRecords(storage, scope)) continue;
+    }
     const name = m.name || email || `Account (${scope.slice(0, 8)})`;
     accounts.push({ id: scope, name, email: email || name, primary: !!m.primary, active: activeScope ? scope === activeScope : false });
   }
