@@ -177,7 +177,7 @@ export function createOverviewInsightsController(
       nodes.push(createDomNode('div', 'insight-empty', w('统计客户端来源中…', 'Loading client sources…')));
     } else if (sourceError && !sourceData) {
       nodes.push(createDomNode('div', 'insight-empty', sourceError));
-    } else if (!sourceData || sourceData.sources.length === 0) {
+    } else if (!sourceData || !Array.isArray(sourceData.sources) || sourceData.sources.length === 0) {
       nodes.push(createDomNode('div', 'insight-empty', w('当前时间段暂无客户端调用记录。', 'No requests recorded in this range.')));
     } else {
       const list = createDomNode('div', 'source-list');

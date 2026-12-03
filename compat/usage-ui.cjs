@@ -4193,7 +4193,7 @@ module.exports = function createUsageDashboard(...args) {
           nodes.push(createDomNode("div", "insight-empty", w("\u7EDF\u8BA1\u5BA2\u6237\u7AEF\u6765\u6E90\u4E2D\u2026", "Loading client sources\u2026")));
         } else if (sourceError && !sourceData) {
           nodes.push(createDomNode("div", "insight-empty", sourceError));
-        } else if (!sourceData || sourceData.sources.length === 0) {
+        } else if (!sourceData || !Array.isArray(sourceData.sources) || sourceData.sources.length === 0) {
           nodes.push(createDomNode("div", "insight-empty", w("\u5F53\u524D\u65F6\u95F4\u6BB5\u6682\u65E0\u5BA2\u6237\u7AEF\u8C03\u7528\u8BB0\u5F55\u3002", "No requests recorded in this range.")));
         } else {
           const list = createDomNode("div", "source-list");

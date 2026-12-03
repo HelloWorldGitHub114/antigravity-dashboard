@@ -94,7 +94,7 @@ const server=createServer(async(req,res)=>{
   }
   if(path==='/api/usage/open'){for await(const _ of req){}res.end(JSON.stringify({openedInHost:false}));return;}
   if(path==='/api/usage/accounts'){for await(const _ of req){}res.end(JSON.stringify({accounts:[{id:'default',name:'Local User',email:'local@example.com',active:true}],active:'default'}));return;}
-  if(path.startsWith('/api/usage/')){for await(const _ of req){}res.end(JSON.stringify({ok:true,projects:[],totals:{},months:[],availableMonths:[]}));return;}
+  if(path.startsWith('/api/usage/')){for await(const _ of req){}res.end(JSON.stringify({ok:true,projects:[],sources:[],totals:{},months:[],availableMonths:[]}));return;}
   if(req.method==='POST'){let text='';for await(const chunk of req)text+=chunk;prefs={...prefs,...JSON.parse(text),revision:prefs.revision+1};}
   res.end(JSON.stringify(prefs));return;
  }
