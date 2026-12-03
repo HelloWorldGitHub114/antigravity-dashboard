@@ -368,7 +368,7 @@ export function createStackedBarController(
 
       const showX =
         state.period === 'day'
-          ? i % 3 === 0 || i === buckets.length - 1
+          ? buckets.length <= 31 || i % 3 === 0 || i === buckets.length - 1
           : state.period === 'custom'
             ? buckets.length > 31
               ? i % Math.ceil(buckets.length / 15) === 0 || i === buckets.length - 1

@@ -343,6 +343,11 @@ export interface SpeedMetrics {
   savedAt?: string | null;
 }
 
+export interface UsageTotalsSnapshot {
+  todayTokens: number;
+  monthTokens: number;
+}
+
 export interface QuotaWindowUnavailable {
   available: false;
   reason: string;
@@ -429,6 +434,7 @@ export interface MetricsSnapshot {
   enabled?: boolean;
   quotaWindows?: Record<string, QuotaWindowUsage>;
   usage?: UsageSummarySnapshot | null;
+  usageTotals?: UsageTotalsSnapshot | null;
   preferences?: PreferencesSnapshot;
   theme?: HostThemeConfig;
   integration?: IntegrationHealth;

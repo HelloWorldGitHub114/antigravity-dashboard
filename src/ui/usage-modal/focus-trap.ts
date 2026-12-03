@@ -17,6 +17,7 @@ export interface FocusTrapController {
 
 export function createFocusTrap(ctx: UsageDomContext, handlers: FocusTrapHandlers): FocusTrapController {
   const { dialog, view, state, $ } = ctx;
+  const isFullpage = ctx.options.displayMode === 'fullpage';
   const within = (event: Event): boolean => event.composedPath().includes(dialog);
 
   let docListenersAttached = false;
@@ -30,18 +31,31 @@ export function createFocusTrap(ctx: UsageDomContext, handlers: FocusTrapHandler
   const containKeys = (event: KeyboardEvent): void => {
     if (state.disposed || !dialog.open) return;
     if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopImmediatePropagation();
       const pricingModal = $('pricing-modal');
       const manualModal = $('manual-modal');
-      if (pricingModal && !pricingModal.hidden) handlers.onClosePricingModal?.();
-      else if (manualModal && !manualModal.hidden) handlers.onCloseManualModal();
-      else if (handlers.onIsYearOpen()) handlers.onCloseYear();
-      else if (handlers.onCloseSubPopovers?.()) return;
-      else close();
+      if (pricingModal && !pricingModal.hidden) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        handlers.onClosePricingModal?.();
+      } else if (manualModal && !manualModal.hidden) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        handlers.onCloseManualModal();
+      } else if (handlers.onIsYearOpen()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        handlers.onCloseYear();
+      } else if (handlers.onCloseSubPopovers?.()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      } else if (!isFullpage) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        close();
+      }
       return;
     }
-    if (event.key !== 'Tab') return;
+    if (isFullpage || event.key !== 'Tab') return;
     if (handlers.onIsYearOpen()) handlers.onCloseYear(false);
     const controls = [...view.querySelectorAll<HTMLElement>('button,input,select,a[href],[tabindex]')].filter(
       (n) => n.tabIndex >= 0 && !(n as HTMLButtonElement).disabled && n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden',
@@ -76,46 +90,57 @@ export function createFocusTrap(ctx: UsageDomContext, handlers: FocusTrapHandler
   const attachDocListeners = (): void => {
     if (docListenersAttached) return;
     docListenersAttached = true;
-    document.addEventListener('focusin', containFocus, true);
-    document.addEventListener('keydown', containKeys, true);
-    document.addEventListener('wheel', containScroll, { capture: true, passive: false });
-    document.addEventListener('touchmove', containScroll, { capture: true, passive: false });
-    for (const type of ['pointerdown', 'mousedown', 'click'] as const) {
-      document.addEventListener(type, containPointer as EventListener, true);
+    if (!isFullpage) {
+      document.addEventListener('focusin', containFocus, true);
+      document.addEventListener('wheel', containScroll, { capture: true, passive: false });
+      document.addEventListener('touchmove', containScroll, { capture: true, passive: false });
+      for (const type of ['pointerdown', 'mousedown', 'click'] as const) {
+        document.addEventListener(type, containPointer as EventListener, true);
+      }
     }
+    document.addEventListener('keydown', containKeys, true);
   };
 
   const detachDocListeners = (): void => {
     if (!docListenersAttached) return;
     docListenersAttached = false;
-    document.removeEventListener('focusin', containFocus, true);
     document.removeEventListener('keydown', containKeys, true);
-    document.removeEventListener('wheel', containScroll, true);
-    document.removeEventListener('touchmove', containScroll, true);
-    for (const type of ['pointerdown', 'mousedown', 'click'] as const) {
-      document.removeEventListener(type, containPointer as EventListener, true);
+    if (!isFullpage) {
+      document.removeEventListener('focusin', containFocus, true);
+      document.removeEventListener('wheel', containScroll, true);
+      document.removeEventListener('touchmove', containScroll, true);
+      for (const type of ['pointerdown', 'mousedown', 'click'] as const) {
+        document.removeEventListener(type, containPointer as EventListener, true);
+      }
     }
   };
 
   const present = (): void => {
-    if (dialog.matches(':popover-open')) return;
-    attachDocListeners();
+    if (isFullpage) {
+      if (!dialog.hasAttribute('open')) dialog.setAttribute('open', '');
+      attachDocListeners();
+      return;
+    }
+    if (dialog.matches(':popover-open')) {
+      attachDocListeners();
+      return;
+    }
     dialog.removeAttribute('open');
     dialog.showPopover();
     dialog.setAttribute('open', '');
+    attachDocListeners();
     $('locale')?.focus({ preventScroll: true });
   };
 
   const conceal = (): void => {
     detachDocListeners();
-    if (dialog.matches(':popover-open')) dialog.hidePopover();
+    if (!isFullpage && dialog.matches(':popover-open')) dialog.hidePopover();
     dialog.removeAttribute('open');
   };
 
   const close = (): void => {
     handlers.onCloseYear(false);
     handlers.onCloseSubPopovers?.();
-    conceal();
     const tip = $('tip');
     if (tip) {
       try {
@@ -125,22 +150,26 @@ export function createFocusTrap(ctx: UsageDomContext, handlers: FocusTrapHandler
       }
       tip.hidden = true;
     }
+    if (isFullpage) return;
+    conceal();
     state.opener?.focus({ preventScroll: true });
   };
 
-  $('close')?.addEventListener('click', close);
-  dialog.addEventListener('cancel', (event) => {
-    event.preventDefault();
-    close();
-  });
-  dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) {
-      const r = dialog.getBoundingClientRect();
-      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) {
-        close();
+  if (!isFullpage) {
+    $('close')?.addEventListener('click', close);
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      close();
+    });
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) {
+        const r = dialog.getBoundingClientRect();
+        if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) {
+          close();
+        }
       }
-    }
-  });
+    });
+  }
 
   return {
     present,

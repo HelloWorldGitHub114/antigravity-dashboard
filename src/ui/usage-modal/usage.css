@@ -371,6 +371,11 @@
 .logs-page-actions button { height: 28px; min-width: 28px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--pulse-border); background: var(--pulse-control); color: var(--pulse-foreground); font-size: calc(11px * var(--pulse-usage-font-scale, 1)); }
 .logs-page-actions button:hover:not(:disabled) { background: var(--pulse-hover); }
 .logs-page-actions strong { min-width: 54px; text-align: center; font-size: calc(11.5px * var(--pulse-usage-font-scale, 1)); font-weight: 550; }
+.page[data-display-mode="fullpage"] { max-width: 100%; }
+.page[data-display-mode="fullpage"] #close { display: none; }
+@media (min-width: 651px) {
+  .page[data-display-mode="fullpage"] { padding: 28px max(32px, calc((100% - 1296px) / 2)) 24px; }
+}
 @media (max-width: 720px) {
   .proj-detail-grid { grid-template-columns: 1fr; }
 }

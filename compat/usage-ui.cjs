@@ -1196,6 +1196,11 @@ module.exports = function createUsageDashboard(...args) {
   .logs-page-actions button { height: 28px; min-width: 28px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--pulse-border); background: var(--pulse-control); color: var(--pulse-foreground); font-size: calc(11px * var(--pulse-usage-font-scale, 1)); }
   .logs-page-actions button:hover:not(:disabled) { background: var(--pulse-hover); }
   .logs-page-actions strong { min-width: 54px; text-align: center; font-size: calc(11.5px * var(--pulse-usage-font-scale, 1)); font-weight: 550; }
+  .page[data-display-mode="fullpage"] { max-width: 100%; }
+  .page[data-display-mode="fullpage"] #close { display: none; }
+  @media (min-width: 651px) {
+    .page[data-display-mode="fullpage"] { padding: 28px max(32px, calc((100% - 1296px) / 2)) 24px; }
+  }
   @media (max-width: 720px) {
     .proj-detail-grid { grid-template-columns: 1fr; }
   }
@@ -1410,6 +1415,8 @@ module.exports = function createUsageDashboard(...args) {
     }
     var BACKDROP_STYLE = "#usage-dashboard{position:fixed;inset:0;margin:auto;width:min(1040px,calc(100vw - 40px));max-width:none;height:min(820px,calc(100dvh - 64px));max-height:none;border-radius:18px;pointer-events:none;opacity:0;transition:opacity 100ms ease,display 100ms,overlay 100ms;transition-behavior:allow-discrete}#usage-dashboard:is(:popover-open,.\\:popover-open,[open]){pointer-events:auto;opacity:1}@starting-style{#usage-dashboard:popover-open,#usage-dashboard[open]{opacity:0}}#usage-dashboard::backdrop{background:#0006;backdrop-filter:blur(3px);pointer-events:none;opacity:0;transition:opacity 100ms ease,display 100ms,overlay 100ms;transition-behavior:allow-discrete}#usage-dashboard:is(:popover-open,.\\:popover-open,[open])::backdrop{pointer-events:auto;opacity:1}@starting-style{#usage-dashboard:popover-open::backdrop,#usage-dashboard[open]::backdrop{opacity:0}}@media(prefers-reduced-motion:no-preference){#usage-dashboard{scale:.98;transition:opacity 140ms ease,scale 150ms cubic-bezier(.2,.9,.3,1),display 150ms,overlay 150ms;transition-behavior:allow-discrete}#usage-dashboard:is(:popover-open,.\\:popover-open,[open]){scale:1}@starting-style{#usage-dashboard:popover-open,#usage-dashboard[open]{opacity:0;scale:.975}}#usage-dashboard::backdrop{transition:opacity 140ms ease,display 140ms,overlay 140ms;transition-behavior:allow-discrete}}@media(max-width:640px){#usage-dashboard{width:calc(100vw - 12px);height:calc(100dvh - 12px);border-radius:12px}}@media(max-width:480px){#usage-dashboard{width:100vw;height:100dvh;border-radius:0;border-width:0}}";
     var DIALOG_STYLE = "box-sizing:border-box;overflow:hidden;visibility:visible;padding:0;border:1px solid var(--pulse-border);background:var(--pulse-background);color:var(--pulse-foreground);box-shadow:0 24px 100px #0006";
+    var FULLPAGE_HOST_STYLE = '#usage-dashboard[data-display-mode="fullpage"]{position:static;display:block;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:var(--pulse-background);color:var(--pulse-foreground);overflow:hidden;opacity:1;pointer-events:auto}';
+    var FULLPAGE_DIALOG_STYLE = "box-sizing:border-box;overflow:hidden;visibility:visible;padding:0;border:0;background:var(--pulse-background);color:var(--pulse-foreground);box-shadow:none";
     var PAGE_MARKUP = '<header class="top"><div><div class="eyebrow">ANTIGRAVITY DASHBOARD</div><h1 id="title"></h1><div class="sub"><span class="live-dot"></span><span id="subtitle"></span></div></div><div class="top-controls"><div class="actions"><button id="locale" type="button" aria-label="Language"><span id="locale-label" class="locale-label">\u4E2D</span></button><button id="refresh" type="button" aria-label="Refresh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 7a5 5 0 1 0-1.3 4.4M13 3v4H9"/></svg></button><button id="pricing-settings" type="button" class="pricing-trigger" aria-label="API pricing"><span>$</span></button><button id="font-settings" type="button" class="font-trigger" aria-label="Font size settings"><span>Aa</span></button><button id="close" type="button" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div><button id="add-manual" type="button" class="btn-manual" aria-label="Add manual usage"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span id="add-manual-label">\u5F55\u5165\u8FDC\u7A0B\u7528\u91CF</span></button></div></header><div class="tabs-bar"><nav class="tabs" role="tablist"><button id="overview-tab" role="tab" aria-controls="overview"></button><button id="details-tab" role="tab" aria-controls="details"></button><button id="logs-tab" role="tab" aria-controls="logs"></button></nav><span id="account-switcher-slot"></span></div><div class="totals" id="totals"></div><section id="usage-waiting" class="usage-waiting" role="status" hidden></section><section id="overview" role="tabpanel"><div class="section-head"><div><h2 id="activity-title"></h2><div class="muted" id="heat-sub"></div></div><div class="chart-controls"><div class="seg" id="heat-controls"><button data-heat="day"></button><button data-heat="week"></button></div><div class="year-picker"><button id="year" type="button" class="year-trigger" aria-label="Year" aria-haspopup="listbox" aria-controls="year-menu" aria-expanded="false"><span id="year-label"></span><svg class="year-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="year-menu" class="year-menu" role="listbox" aria-label="Year" popover="manual"></div></div></div></div><div class="heat-wrap"><div class="calendar"><div class="months" id="months"></div><div class="heat-row"><div class="weekdays" id="weekdays"></div><div class="heat" id="heat"></div></div></div></div><div class="heat-footer"><span id="heat-summary"></span><div class="scale"><span id="less"></span><i class="swatch"></i><i class="swatch" data-level="1"></i><i class="swatch" data-level="2"></i><i class="swatch" data-level="3"></i><i class="swatch" data-level="4"></i><span id="more"></span></div></div><div class="selected"><div><div class="title" id="selection-title"></div><span class="muted" id="selection-value"></span></div><button id="selection-details"></button></div><div id="overview-insights" class="overview-insights"></div></section><section id="details" role="tabpanel" hidden><div class="section-head details-head"><div class="details-head-row details-head-primary"><div class="detail-picker-row"><div class="picker" id="dim-picker"><button id="dim-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="dim-menu" aria-expanded="false"><span id="dim-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="dim-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="picker" id="model-view-picker"><button id="model-view-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="model-view-menu" aria-expanded="false"><span id="model-view-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="model-view-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div id="cycle-controls" class="cycle-controls" hidden><div class="picker" id="cycle-group-picker"><button id="cycle-group-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="cycle-group-menu" aria-expanded="false"><span id="cycle-group-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="cycle-group-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="seg cycle-window-seg" id="cycle-window-controls"><button type="button" data-cycle-window="weekly"></button><button type="button" data-cycle-window="5h"></button></div></div></div><div class="seg details-period-seg" id="period-controls"><button data-period="day"></button><button data-period="week"></button><button data-period="month"></button><button data-period="cycle"></button><button data-period="custom"></button></div></div><div class="details-head-row details-head-secondary"><div class="details-meta-left"><div id="detail-summary-row" class="detail-summary-row"></div><span id="cycle-status-note" class="project-scope-note cycle-status-note" hidden></span><span id="project-scope-note" class="project-scope-note" hidden></span></div><div class="details-range-slot"><div class="range"><button id="previous" aria-label="Previous">\u2039</button><button id="range-label" type="button" class="range-picker-trigger" aria-haspopup="dialog" aria-expanded="false"></button><div id="range-picker-menu" class="range-picker-menu" role="dialog" popover="manual" hidden></div><button id="next" aria-label="Next">\u203A</button></div><div id="custom-range-controls" class="custom-range-controls" hidden></div></div></div></div><div class="legend" id="legend"></div><div class="chart-wrap"><div class="chart"><div class="axis" id="axis"></div><div class="plot" id="plot"></div></div></div><div class="hourly-section" id="hourly-section"><div class="hourly-header"><button id="hourly-toggle" type="button" class="hourly-toggle" aria-expanded="true"><span id="hourly-toggle-title"></span><span id="hourly-title"></span><span id="hourly-subtitle" class="muted"></span><svg class="hourly-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="hourly-mode-seg" id="hourly-mode-controls"><button id="hourly-mode-rolling" type="button" data-hourly-mode="rolling24h"></button><button id="hourly-mode-today" type="button" data-hourly-mode="today"></button><button id="hourly-mode-combined" type="button" data-hourly-mode="combined"></button></div></div><div id="hourly-content" class="hourly-content"><div class="hourly-chart-wrap" id="hourly-chart"></div></div></div><section class="project-detail-section" id="project-detail-section" hidden></section><div class="table-wrap"><table class="table"><thead><tr id="table-head"></tr></thead><tbody id="table-body"></tbody></table></div><div class="manual-section" id="manual-section"><div class="section-head"><h2 id="manual-title"></h2></div><div class="table-wrap"><table class="table" id="manual-table"><thead><tr id="manual-table-head"></tr></thead><tbody id="manual-table-body"></tbody></table></div></div></section><section id="logs" role="tabpanel" hidden><div class="logs-toolbar"><div class="logs-toolbar-group"><div class="seg" id="logs-range-controls"><button type="button" data-logs-range="today"></button><button type="button" data-logs-range="7d"></button><button type="button" data-logs-range="30d"></button><button type="button" data-logs-range="all"></button><button type="button" data-logs-range="custom"></button></div><div id="logs-date-controls" class="custom-range-controls" hidden></div></div><div class="logs-toolbar-group logs-toolbar-filters"><div class="picker" id="logs-model-picker"><button id="logs-model-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="logs-model-menu" aria-expanded="false"><span id="logs-model-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="logs-model-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="picker" id="logs-cache-picker"><button id="logs-cache-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="logs-cache-menu" aria-expanded="false"><span id="logs-cache-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="logs-cache-menu" class="picker-menu" role="listbox" popover="manual"></div></div><button id="logs-reset" type="button" class="logs-reset-btn" hidden></button></div></div><div class="logs-summary-strip" id="logs-summary"></div><div class="table-wrap logs-table-wrap"><table class="table logs-table"><thead><tr id="logs-table-head"></tr></thead><tbody id="logs-table-body"></tbody></table></div><div class="logs-pagination" id="logs-pagination" hidden><span id="logs-page-info" class="muted"></span><div class="logs-page-actions"><button id="logs-first" type="button" aria-label="First page">\xAB</button><button id="logs-prev" type="button"></button><strong id="logs-page-label"></strong><button id="logs-next" type="button"></button><button id="logs-last" type="button" aria-label="Last page">\xBB</button></div></div></section><div id="manual-modal" class="modal-layer" hidden></div><div id="pricing-modal" class="modal-layer" hidden></div><div class="alert" id="alert" hidden></div><footer class="footer"><span id="coverage"></span><span id="timezone"></span></footer><div class="tip" id="tip" role="status" popover="manual" hidden></div>';
     var INTRO_MARKUP = '<div class="intro-heading"><span class="intro-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 2 10 2 10 0V4M3 8c0 2 10 2 10 0"/></svg></span><h2 id="usage-intro-title"></h2></div><div class="intro-copy"><p id="usage-intro-history"></p><p id="usage-intro-scope"></p><p id="usage-intro-storage"></p></div><div class="intro-bottom"><span id="usage-intro-error" role="status"></span><button id="usage-intro-done" type="button"></button></div>';
     function createDomNode(tag, className = "", content) {
@@ -1428,19 +1435,24 @@ module.exports = function createUsageDashboard(...args) {
     }
     function mountUsageDomShell(options, state) {
       const { root, language, setMarkup } = options;
+      const isFullpage = options.displayMode === "fullpage";
       const dialog = document.createElement("dialog");
       dialog.id = "usage-dashboard";
-      dialog.setAttribute("popover", "manual");
-      dialog.setAttribute("aria-modal", "true");
+      if (isFullpage) {
+        dialog.dataset.displayMode = "fullpage";
+      } else {
+        dialog.setAttribute("popover", "manual");
+        dialog.setAttribute("aria-modal", "true");
+      }
       dialog.setAttribute("aria-label", language.language === "zh-CN" ? "\u7528\u91CF\u7EDF\u8BA1" : "Token usage");
-      dialog.style.cssText = DIALOG_STYLE;
+      dialog.style.cssText = isFullpage ? FULLPAGE_DIALOG_STYLE : DIALOG_STYLE;
       const shell = document.createElement("div");
       const view = shell.attachShadow({ mode: "open" });
       shell.style.height = "100%";
       dialog.append(shell);
       root.append(dialog);
       const backdrop = document.createElement("style");
-      backdrop.textContent = BACKDROP_STYLE;
+      backdrop.textContent = isFullpage ? FULLPAGE_HOST_STYLE : BACKDROP_STYLE;
       root.append(backdrop);
       const css = document.createElement("style");
       css.textContent = `${usage_sections_default}
@@ -1449,7 +1461,12 @@ module.exports = function createUsageDashboard(...args) {
       view.append(css);
       const page = document.createElement("div");
       page.className = "page";
+      if (isFullpage) page.dataset.displayMode = "fullpage";
       setMarkup(page, PAGE_MARKUP);
+      if (isFullpage) {
+        const closeBtn = page.querySelector("#close");
+        if (closeBtn) closeBtn.hidden = true;
+      }
       view.append(page);
       const accSelect = el("select", { id: "account-switcher", class: "account-switcher", "aria-label": "Account", hidden: true });
       page.querySelector("#account-switcher-slot")?.replaceWith(accSelect);
@@ -3515,6 +3532,7 @@ module.exports = function createUsageDashboard(...args) {
     // src/ui/usage-modal/focus-trap.ts
     function createFocusTrap(ctx, handlers) {
       const { dialog, view, state, $ } = ctx;
+      const isFullpage = ctx.options.displayMode === "fullpage";
       const within = (event) => event.composedPath().includes(dialog);
       let docListenersAttached = false;
       const containFocus = (event) => {
@@ -3525,18 +3543,31 @@ module.exports = function createUsageDashboard(...args) {
       const containKeys = (event) => {
         if (state.disposed || !dialog.open) return;
         if (event.key === "Escape") {
-          event.preventDefault();
-          event.stopImmediatePropagation();
           const pricingModal = $("pricing-modal");
           const manualModal = $("manual-modal");
-          if (pricingModal && !pricingModal.hidden) handlers.onClosePricingModal?.();
-          else if (manualModal && !manualModal.hidden) handlers.onCloseManualModal();
-          else if (handlers.onIsYearOpen()) handlers.onCloseYear();
-          else if (handlers.onCloseSubPopovers?.()) return;
-          else close();
+          if (pricingModal && !pricingModal.hidden) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            handlers.onClosePricingModal?.();
+          } else if (manualModal && !manualModal.hidden) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            handlers.onCloseManualModal();
+          } else if (handlers.onIsYearOpen()) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            handlers.onCloseYear();
+          } else if (handlers.onCloseSubPopovers?.()) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          } else if (!isFullpage) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            close();
+          }
           return;
         }
-        if (event.key !== "Tab") return;
+        if (isFullpage || event.key !== "Tab") return;
         if (handlers.onIsYearOpen()) handlers.onCloseYear(false);
         const controls = [...view.querySelectorAll("button,input,select,a[href],[tabindex]")].filter(
           (n) => n.tabIndex >= 0 && !n.disabled && n.getClientRects().length && getComputedStyle(n).visibility !== "hidden"
@@ -3568,42 +3599,53 @@ module.exports = function createUsageDashboard(...args) {
       const attachDocListeners = () => {
         if (docListenersAttached) return;
         docListenersAttached = true;
-        document.addEventListener("focusin", containFocus, true);
-        document.addEventListener("keydown", containKeys, true);
-        document.addEventListener("wheel", containScroll, { capture: true, passive: false });
-        document.addEventListener("touchmove", containScroll, { capture: true, passive: false });
-        for (const type of ["pointerdown", "mousedown", "click"]) {
-          document.addEventListener(type, containPointer, true);
+        if (!isFullpage) {
+          document.addEventListener("focusin", containFocus, true);
+          document.addEventListener("wheel", containScroll, { capture: true, passive: false });
+          document.addEventListener("touchmove", containScroll, { capture: true, passive: false });
+          for (const type of ["pointerdown", "mousedown", "click"]) {
+            document.addEventListener(type, containPointer, true);
+          }
         }
+        document.addEventListener("keydown", containKeys, true);
       };
       const detachDocListeners = () => {
         if (!docListenersAttached) return;
         docListenersAttached = false;
-        document.removeEventListener("focusin", containFocus, true);
         document.removeEventListener("keydown", containKeys, true);
-        document.removeEventListener("wheel", containScroll, true);
-        document.removeEventListener("touchmove", containScroll, true);
-        for (const type of ["pointerdown", "mousedown", "click"]) {
-          document.removeEventListener(type, containPointer, true);
+        if (!isFullpage) {
+          document.removeEventListener("focusin", containFocus, true);
+          document.removeEventListener("wheel", containScroll, true);
+          document.removeEventListener("touchmove", containScroll, true);
+          for (const type of ["pointerdown", "mousedown", "click"]) {
+            document.removeEventListener(type, containPointer, true);
+          }
         }
       };
       const present = () => {
-        if (dialog.matches(":popover-open")) return;
-        attachDocListeners();
+        if (isFullpage) {
+          if (!dialog.hasAttribute("open")) dialog.setAttribute("open", "");
+          attachDocListeners();
+          return;
+        }
+        if (dialog.matches(":popover-open")) {
+          attachDocListeners();
+          return;
+        }
         dialog.removeAttribute("open");
         dialog.showPopover();
         dialog.setAttribute("open", "");
+        attachDocListeners();
         $("locale")?.focus({ preventScroll: true });
       };
       const conceal = () => {
         detachDocListeners();
-        if (dialog.matches(":popover-open")) dialog.hidePopover();
+        if (!isFullpage && dialog.matches(":popover-open")) dialog.hidePopover();
         dialog.removeAttribute("open");
       };
       const close = () => {
         handlers.onCloseYear(false);
         handlers.onCloseSubPopovers?.();
-        conceal();
         const tip = $("tip");
         if (tip) {
           try {
@@ -3612,21 +3654,25 @@ module.exports = function createUsageDashboard(...args) {
           }
           tip.hidden = true;
         }
+        if (isFullpage) return;
+        conceal();
         state.opener?.focus({ preventScroll: true });
       };
-      $("close")?.addEventListener("click", close);
-      dialog.addEventListener("cancel", (event) => {
-        event.preventDefault();
-        close();
-      });
-      dialog.addEventListener("click", (event) => {
-        if (event.target === dialog) {
-          const r = dialog.getBoundingClientRect();
-          if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) {
-            close();
+      if (!isFullpage) {
+        $("close")?.addEventListener("click", close);
+        dialog.addEventListener("cancel", (event) => {
+          event.preventDefault();
+          close();
+        });
+        dialog.addEventListener("click", (event) => {
+          if (event.target === dialog) {
+            const r = dialog.getBoundingClientRect();
+            if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) {
+              close();
+            }
           }
-        }
-      });
+        });
+      }
       return {
         present,
         conceal,
@@ -3684,8 +3730,7 @@ module.exports = function createUsageDashboard(...args) {
       const openYear = () => {
         const menu = $("year-menu");
         if (!menu) return;
-        const tip = $("tip");
-        if (tip) tip.hidden = true;
+        tooltip.hide();
         menu.showPopover();
         $("year")?.setAttribute("aria-expanded", "true");
         positionYear();
@@ -6544,7 +6589,7 @@ module.exports = function createUsageDashboard(...args) {
           }
           if (!bucket.total) stack.append(createDomNode("i", "empty-bar"));
           button.append(stack);
-          const showX = state.period === "day" ? i % 3 === 0 || i === buckets.length - 1 : state.period === "custom" ? buckets.length > 31 ? i % Math.ceil(buckets.length / 15) === 0 || i === buckets.length - 1 : true : true;
+          const showX = state.period === "day" ? buckets.length <= 31 || i % 3 === 0 || i === buckets.length - 1 : state.period === "custom" ? buckets.length > 31 ? i % Math.ceil(buckets.length / 15) === 0 || i === buckets.length - 1 : true : true;
           if (showX) {
             const xTxt = bucket.xLabel ? bucket.xLabel : state.period === "day" ? buckets.length <= 31 && /^\d{4}-\d{2}-\d{2}$/.test(bucket.from) ? String(Number(bucket.from.slice(8))) : String(i + 1) : state.period === "week" ? bucket.from.slice(5) : state.period === "month" ? bucket.from.slice(0, 7) : bucket.from.slice(5);
             button.append(createDomNode("span", "x-label", xTxt));
@@ -7100,6 +7145,7 @@ module.exports = function createUsageDashboard(...args) {
           render();
         },
         restoreModal() {
+          if (options.displayMode === "fullpage") return;
           if (!state.disposed && dialog.open && dialog.isConnected && !dialog.matches(":popover-open")) {
             heatmap.closeYear(false);
             focusTrap.present();

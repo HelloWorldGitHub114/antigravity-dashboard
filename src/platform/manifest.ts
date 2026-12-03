@@ -12,10 +12,30 @@ export const IDE_EXTENSION_ID = `${IDE_PUBLISHER}.${IDE_PACKAGE_NAME}`;
 
 export const CLI_INSTALL_NAME = 'antigravity-dashboard-cli';
 
-export const DESKTOP_RUNTIME_ROOTS = ['assets', 'compat', 'sidecars', 'plugin.json'] as const;
+export const DESKTOP_RUNTIME_ROOTS = ['assets', 'compat', 'mcp', 'sidecars', 'mcp_config.json', 'plugin.json'] as const;
+
+export const DESKTOP_RUNTIME_EXCLUDED_DIRS = new Set<string>([
+  'tests',
+]);
+
+export const DESKTOP_RUNTIME_EXCLUDED_REL_FILES = new Set<string>([
+  'sidecars/panel/toolbar-preview.html',
+]);
+
+export const DESKTOP_RUNTIME_IGNORED_SUFFIXES = new Set<string>([
+  '.pyc',
+  '.log',
+  '.pdb',
+  '.exp',
+  '.lib',
+  '.exe',
+]);
 
 export const DESKTOP_REQUIRED_FILES = [
   'plugin.json',
+  'mcp_config.json',
+  'mcp/server.mjs',
+  'mcp/apps/usage.html',
   'compat/inline-widget.cjs',
   'compat/runtime-ui.mjs',
   'compat/i18n.cjs',
@@ -137,7 +157,9 @@ export const CLI_RUNTIME_FILES = [
 
 export const DIST_RELEASE_FILES = [
   'plugin.json',
+  'mcp_config.json',
   'assets',
+  'mcp',
   'sidecars',
   'compat',
   'cli',
@@ -164,6 +186,9 @@ export const DIST_RELEASE_FILES = [
 ] as const;
 
 export const RELEASE_ZIP_REQUIRED_FILES = [
+  'mcp_config.json',
+  'mcp/server.mjs',
+  'mcp/apps/usage.html',
   'ide/package.json',
   'ide/manage.mjs',
   'ide/manage.py',

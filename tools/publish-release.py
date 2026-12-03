@@ -31,7 +31,7 @@ def checked_assets(root, tag, require_native=None):
         manifest = json.loads(archive.read(prefix + 'plugin.json'))
         if manifest['version'] != version:
             raise ValueError('Packaged version differs')
-        for required in ['ide/package.json', 'ide/manage.mjs', 'ide/manage.py', 'ide/package.mjs', 'ide/package.py', 'ide/README.md']:
+        for required in ['mcp_config.json', 'mcp/server.mjs', 'mcp/apps/usage.html', 'ide/package.json', 'ide/manage.mjs', 'ide/manage.py', 'ide/package.mjs', 'ide/package.py', 'ide/README.md']:
             archive.getinfo(prefix + required)
         for required in ['compat/usage-ui.cjs', 'sidecars/panel/rate-quality.mjs', 'sidecars/panel/usage.mjs']:
             archive.getinfo(prefix + required)

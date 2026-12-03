@@ -56,10 +56,11 @@ export function renderSpeedContextCacheCards(params: {
     !inlinePrefs.inlineBarCollapsed &&
     inlinePrefs.inlineShowSpeed &&
     Boolean(lastConversation || surface?.showEmpty);
+  const hasUsageSummary = Boolean(data.usage ?? data.usageTotals);
   const showCacheChip =
     !inlinePrefs.inlineBarCollapsed &&
     inlinePrefs.inlineShowCache &&
-    Boolean(lastConversation || surface?.showEmpty || data.usage);
+    Boolean(lastConversation || surface?.showEmpty || hasUsageSummary);
   const showContextChip = !inlinePrefs.inlineBarCollapsed && inlinePrefs.inlineShowContext;
 
   toggleHidden(root.querySelector<HTMLElement>('[data-card="speed"]'), !showSpeedChip);

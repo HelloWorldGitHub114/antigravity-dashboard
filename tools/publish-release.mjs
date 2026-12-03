@@ -54,6 +54,9 @@ var RELEASE_NATIVE_ALLOWED_FILES = /* @__PURE__ */ new Set([
   ...RELEASE_NATIVE_CLI_BINS
 ]);
 var RELEASE_ZIP_REQUIRED_FILES = [
+  "mcp_config.json",
+  "mcp/server.mjs",
+  "mcp/apps/usage.html",
   "ide/package.json",
   "ide/manage.mjs",
   "ide/manage.py",
@@ -228,6 +231,7 @@ function readZipArchive(data) {
 }
 
 // src/lifecycle/fs-helpers.ts
+import * as nodeFs from "node:fs";
 import {
   copyFileSync,
   existsSync,
@@ -237,7 +241,9 @@ import {
   readFileSync as readFileSync2,
   realpathSync,
   renameSync as renameSync2,
-  statSync
+  rmSync,
+  statSync,
+  unlinkSync as unlinkSync2
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname as dirname2, join, resolve } from "node:path";
@@ -308,6 +314,7 @@ function readJsonObjectSync(filePath, fallback = {}) {
   }
   return parsed;
 }
+var isCaseInsensitivePlatform = process.platform === "win32" || process.platform === "darwin";
 
 // src/lifecycle/packager.ts
 function sha256Hex(bytes) {
