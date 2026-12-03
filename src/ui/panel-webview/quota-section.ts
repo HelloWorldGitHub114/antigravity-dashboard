@@ -717,7 +717,7 @@ function renderContextAndCacheCards(
   const monitorPrefs = resolveMonitorPrefs(value.preferences);
   const contextLoad = hasCapacity && !isCompacted ? resolveContextLoad(context.usedFraction, monitorPrefs) : 'normal';
   const contextTab = $('context-tab');
-  if (contextTab) contextTab.dataset.load = contextLoad;
+  setAttr(contextTab, 'data-load', contextLoad);
 
   const fillScale = hasCapacity && context.usedFraction != null ? String(clampRatio(context.usedFraction)) : '0';
   const ctxColor =
@@ -769,20 +769,18 @@ function renderContextAndCacheCards(
     setText(cacheTabLabel, t(labelKey));
   }
   const cacheTab = $('cache-tab');
-  if (cacheTab) {
-    if (useTurnScope && turnCacheSummary.status !== 'idle') {
-      cacheTab.dataset.cacheStatus = turnCacheSummary.status;
-    } else {
-      delete cacheTab.dataset.cacheStatus;
-    }
-  }
+  setAttr(
+    cacheTab,
+    'data-cache-status',
+    useTurnScope && turnCacheSummary.status !== 'idle' ? turnCacheSummary.status : null,
+  );
   setText($('strip-cache'), percent(useTurnScope ? turnCacheSummary.hitRate : cache?.hitRate));
   setText($('cache-rate'), percent(cache?.hitRate));
 
   const turnCacheBox = $('panel-turn-cache');
   if (turnCacheBox) {
     setHidden(turnCacheBox, !turnCacheView.visible);
-    turnCacheBox.dataset.cacheStatus = turnCacheView.status;
+    setAttr(turnCacheBox, 'data-cache-status', turnCacheView.status);
     setText($('panel-turn-cache-text'), turnCacheView.headline);
     setText($('panel-turn-cache-meta'), turnCacheView.meta);
     setStyle($('panel-turn-cache-fill'), 'width', `${turnCacheView.barPct}%`);
@@ -864,7 +862,7 @@ export function updatePanelMonitorLive(ctx: PanelDomContext, nowMs = Date.now())
   const banner = $('panel-alert-banner');
   if (banner) {
     setHidden(banner, !badge.visible);
-    banner.dataset.severity = badge.severity;
+    setAttr(banner, 'data-severity', badge.severity);
     if (badge.visible) {
       setText($('panel-alert-title'), badge.label);
       const hasVisibleErr = Boolean(err && err.kind !== 'none' && err.kind !== 'canceled');

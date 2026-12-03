@@ -38,7 +38,7 @@ export function renderSpeedContextCacheCards(params: {
   if (collapseBtn) {
     setAttr(collapseBtn, 'aria-expanded', String(!inlinePrefs.inlineBarCollapsed));
     const tip = inlinePrefs.inlineBarCollapsed ? t('inlineExpandTip') : t('inlineCollapseTip');
-    collapseBtn.title = tip;
+    setAttr(collapseBtn, 'title', tip);
     setAttr(collapseBtn, 'aria-label', tip);
   }
 
@@ -155,7 +155,7 @@ export function renderSpeedContextCacheCards(params: {
   const monitorPrefs = resolveMonitorPrefs(data.preferences);
   const contextLoad = hasCapacity && !isCompacted ? resolveContextLoad(context.usedFraction, monitorPrefs) : 'normal';
   const contextChip = root.querySelector<HTMLElement>('[data-card="context"]');
-  if (contextChip) contextChip.dataset.load = contextLoad;
+  setAttr(contextChip, 'data-load', contextLoad);
 
   const contextFill = $('context-fill') as HTMLElement | null;
   setStyle(contextFill, 'width', hasCapacity ? `${Math.min(1, context.usedFraction ?? 0) * 100}%` : '0%');
@@ -248,17 +248,15 @@ export function renderSpeedContextCacheCards(params: {
   setText($('cache-detail-rate'), percent(cache?.hitRate));
 
   const cacheChip = root.querySelector<HTMLElement>('[data-card="cache"]');
-  if (cacheChip) {
-    if (useTurnScope && turnCacheSummary.status !== 'idle') {
-      cacheChip.dataset.cacheStatus = turnCacheSummary.status;
-    } else {
-      delete cacheChip.dataset.cacheStatus;
-    }
-  }
+  setAttr(
+    cacheChip,
+    'data-cache-status',
+    useTurnScope && turnCacheSummary.status !== 'idle' ? turnCacheSummary.status : null,
+  );
   const turnCacheSec = $('turn-cache-section') as HTMLElement | null;
   if (turnCacheSec) {
     toggleHidden(turnCacheSec, !turnCacheView.visible);
-    turnCacheSec.dataset.cacheStatus = turnCacheView.status;
+    setAttr(turnCacheSec, 'data-cache-status', turnCacheView.status);
     setText($('turn-cache-text'), turnCacheView.headline);
     setText($('turn-cache-meta'), turnCacheView.meta);
     setStyle($('turn-cache-fill') as HTMLElement | null, 'width', `${turnCacheView.barPct}%`);
@@ -358,7 +356,7 @@ export function tickInlineMonitorLive(
   const alertChip = root.querySelector<HTMLElement>('[data-card="alert"]');
   if (alertChip) {
     toggleHidden(alertChip, !showAlertChip);
-    alertChip.dataset.severity = badge.severity;
+    setAttr(alertChip, 'data-severity', badge.severity);
     if (showAlertChip) setText($('alert-chip-text'), badge.label);
   }
   if (!showAlertChip) {

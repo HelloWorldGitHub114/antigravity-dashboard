@@ -4334,7 +4334,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
       if (collapseBtn) {
         setAttr(collapseBtn, "aria-expanded", String(!inlinePrefs.inlineBarCollapsed));
         const tip = inlinePrefs.inlineBarCollapsed ? t("inlineExpandTip") : t("inlineCollapseTip");
-        collapseBtn.title = tip;
+        setAttr(collapseBtn, "title", tip);
         setAttr(collapseBtn, "aria-label", tip);
       }
       const closeHiddenCard = (cardId) => {
@@ -4429,7 +4429,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
       const monitorPrefs = resolveMonitorPrefs(data.preferences);
       const contextLoad = hasCapacity && !isCompacted ? resolveContextLoad(context.usedFraction, monitorPrefs) : "normal";
       const contextChip = root.querySelector('[data-card="context"]');
-      if (contextChip) contextChip.dataset.load = contextLoad;
+      setAttr(contextChip, "data-load", contextLoad);
       const contextFill = $("context-fill");
       setStyle(contextFill, "width", hasCapacity ? `${Math.min(1, context.usedFraction ?? 0) * 100}%` : "0%");
       setStyle(
@@ -4496,17 +4496,15 @@ module.exports = function installAgPulseInlineWidget(...args) {
       setText($("cache-rate"), percent(useTurnScope ? turnCacheSummary.hitRate : cache?.hitRate));
       setText($("cache-detail-rate"), percent(cache?.hitRate));
       const cacheChip = root.querySelector('[data-card="cache"]');
-      if (cacheChip) {
-        if (useTurnScope && turnCacheSummary.status !== "idle") {
-          cacheChip.dataset.cacheStatus = turnCacheSummary.status;
-        } else {
-          delete cacheChip.dataset.cacheStatus;
-        }
-      }
+      setAttr(
+        cacheChip,
+        "data-cache-status",
+        useTurnScope && turnCacheSummary.status !== "idle" ? turnCacheSummary.status : null
+      );
       const turnCacheSec = $("turn-cache-section");
       if (turnCacheSec) {
         toggleHidden(turnCacheSec, !turnCacheView.visible);
-        turnCacheSec.dataset.cacheStatus = turnCacheView.status;
+        setAttr(turnCacheSec, "data-cache-status", turnCacheView.status);
         setText($("turn-cache-text"), turnCacheView.headline);
         setText($("turn-cache-meta"), turnCacheView.meta);
         setStyle($("turn-cache-fill"), "width", `${turnCacheView.barPct}%`);
@@ -4574,7 +4572,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
       const alertChip = root.querySelector('[data-card="alert"]');
       if (alertChip) {
         toggleHidden(alertChip, !showAlertChip);
-        alertChip.dataset.severity = badge.severity;
+        setAttr(alertChip, "data-severity", badge.severity);
         if (showAlertChip) setText($("alert-chip-text"), badge.label);
       }
       if (!showAlertChip) {
