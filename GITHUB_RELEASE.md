@@ -1,17 +1,23 @@
-# Antigravity Dashboard v1.0.1
+# AGY Dashboard Plus v1.0.2 (`antigravity-dashboard`)
 
 > [!NOTE]
-> **Maintenance Release (`v1.0.1`):**
+> **Feature Release (`v1.0.2`):**
 > Built by [`HelloWorldGitHub114/antigravity-dashboard`](https://github.com/HelloWorldGitHub114/antigravity-dashboard) on top of the MIT-licensed [`ShZbz/antigravity-dashboard`](https://github.com/ShZbz/antigravity-dashboard) (continuation of `antigrative-dashboard` by `AG Pulse contributors`), incorporating telemetry, quota forecasting, alerting, and cost-audit inspirations from [`ATtacK030130/antigrative-dashboard`](https://github.com/ATtacK030130/antigrative-dashboard), [`Lumidarin/agy-capsule`](https://github.com/Lumidarin/agy-capsule), and [`QuantumNous/new-api`](https://github.com/QuantumNous/new-api).
 
 > [!IMPORTANT]
 > **Prebuilt 5-Platform Rust Native Binaries Included (`pulse-accel` & `ag-pulse-statusline`):**
-> Both `antigravity-dashboard-1.0.1.zip` and `antigravity-dashboard-ide-1.0.1.vsix` bundle prebuilt `pulse-accel.<platform>-<arch>.node` native addons for all 5 platforms (`win32-x64`, `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`), and the ZIP also ships standalone `ag-pulse-statusline` binaries under `cli/bin/`. Runtime native acceleration can be disabled with `PULSE_DISABLE_NATIVE_ACCEL=1` for pure TypeScript fallback.
+> Both `antigravity-dashboard-1.0.2.zip` and `antigravity-dashboard-ide-1.0.2.vsix` bundle prebuilt `pulse-accel.<platform>-<arch>.node` native addons for all 5 platforms (`win32-x64`, `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`), and the ZIP also ships standalone `ag-pulse-statusline` binaries under `cli/bin/`. Runtime native acceleration can be disabled with `PULSE_DISABLE_NATIVE_ACCEL=1` for pure TypeScript fallback.
 
-## What's Fixed in v1.0.1
+## What's New in v1.0.2
+
+- **Passive Remaining Quota Trend & Forecast Card (`quota-history.json`, `src/ui/usage-modal/quota-trend.ts`):** passively records `5h` and `weekly` remaining quota snapshots from existing local cache reads (zero active quota polling, RLE plateau compression, 35-day retention) and renders a collapsible curve with a dashed linear exhaustion forecast inside `Usage Details`.
+- **One-Click Jump from Sidebar Quota Rows (`src/ui/panel-webview/quota-section.ts`):** click any `Weekly` or `5h` quota bar in the sidebar popover to jump straight to `Usage Details → Quota Cycle` for that pool & window with the trend chart expanded.
+- **Updated Display Name (`plugin.json`):** displays as `AGY Dashboard Plus · 全能用量看板` while preserving plugin ID `antigravity-dashboard` and existing local data paths for seamless upgrades.
+
+## Included from v1.0.1
 
 - **Inline Cache Card USD Cost Summary (`src/telemetry/ledger/backfill.ts`, `src/ui/inline-widget/mount-dom.ts`):** include cached `todayCost` and `monthCost` inside compact `usageTotals` polling payloads so today and monthly API USD estimates render accurately without opening the full Usage Modal.
-- **Conservative Quota Polling (`src/telemetry/store/metrics-store.ts`):** keep all automatic background quota refreshes strictly on passive local `language_server` cache reads (`RetrieveUserQuotaSummary` without `forceRefresh`), reserving `forceRefresh: true` exclusively for explicit manual refresh clicks with a 30-second cooldown.
+- **Conservative Quota Polling (`src/telemetry/store/metrics-store.ts`):** keep all automatic background quota refreshes strictly on passive local `language_server` cache reads (`RetrieveUserQuotaSummary` without `forceRefresh`), reserving `forceRefresh: true` exclusively for explicit user-triggered refreshes with a 30-second cooldown.
 
 ## Included from v1.0.0
 
@@ -31,8 +37,8 @@
 
 ## Downloads & Installation
 
-- **App / CLI / MCP Plugin:** `antigravity-dashboard-1.0.1.zip` and `antigravity-dashboard-1.0.1.zip.sha256`
-- **Standalone Antigravity IDE:** `antigravity-dashboard-ide-1.0.1.vsix` and `antigravity-dashboard-ide-1.0.1.vsix.sha256`
+- **App / CLI / MCP Plugin:** `antigravity-dashboard-1.0.2.zip` and `antigravity-dashboard-1.0.2.zip.sha256`
+- **Standalone Antigravity IDE:** `antigravity-dashboard-ide-1.0.2.vsix` and `antigravity-dashboard-ide-1.0.2.vsix.sha256`
 - **Install via AGY Market CLI:**
   ```bash
   npx --yes github:azwosile/agy-market add https://github.com/HelloWorldGitHub114/antigravity-dashboard
@@ -45,15 +51,21 @@ Details: [full changelog](CHANGELOG.md) · [English README](README.md) · [IDE g
 
 ---
 
-## 中文发布说明（v1.0.1）
+## 中文发布说明（v1.0.2）
 
 > [!NOTE]
-> **维护更新发布（`v1.0.1`）：**
+> **功能升级发布（`v1.0.2`）：**
 > 本版本由 [`HelloWorldGitHub114/antigravity-dashboard`](https://github.com/HelloWorldGitHub114/antigravity-dashboard) 基于 MIT 协议开源项目 [`ShZbz/antigravity-dashboard`](https://github.com/ShZbz/antigravity-dashboard)（原 `antigrative-dashboard` / `AG Pulse contributors`）独立增强维护，并参考吸收了 [`ATtacK030130/antigrative-dashboard`](https://github.com/ATtacK030130/antigrative-dashboard)、[`Lumidarin/agy-capsule`](https://github.com/Lumidarin/agy-capsule) 与 [`QuantumNous/new-api`](https://github.com/QuantumNous/new-api) 的设计思路。
 
 > [!IMPORTANT]
 > **已内置 5 平台预编译 Rust 原生加速库：**
-> `antigravity-dashboard-1.0.1.zip` 与 `antigravity-dashboard-ide-1.0.1.vsix` 均完整打包 `win32-x64`、`darwin-arm64`、`darwin-x64`、`linux-x64`、`linux-arm64` 五平台的 `pulse-accel.<platform>-<arch>.node` 原生模块，ZIP 内 `cli/bin/` 同步提供独立 `ag-pulse-statusline` 状态栏可执行文件。可通过 `PULSE_DISABLE_NATIVE_ACCEL=1` 随时切回纯 TypeScript 模式。
+> `antigravity-dashboard-1.0.2.zip` 与 `antigravity-dashboard-ide-1.0.2.vsix` 均完整打包 `win32-x64`、`darwin-arm64`、`darwin-x64`、`linux-x64`、`linux-arm64` 五平台的 `pulse-accel.<platform>-<arch>.node` 原生模块，ZIP 内 `cli/bin/` 同步提供独立 `ag-pulse-statusline` 状态栏可执行文件。可通过 `PULSE_DISABLE_NATIVE_ACCEL=1` 随时切回纯 TypeScript 模式。
+
+### v1.0.2 新增内容
+
+- **零轮询本地缓存「剩余额度趋势」折线与预测卡片**：基于既有本地额度缓存被动采样记录 `5h` 与 `weekly` 剩余比例（含 `100%` 重置点、RLE 平台压缩、10 分钟心跳与 35 天自动裁剪），在「用量详情」内提供可折叠的剩余额度走势图与线性耗尽预测虚线，全程不额外触发主动额度请求。
+- **侧边栏配额卡片一键直达**：点击侧边栏悬浮配额条中的任意「周额度 / 5 小时」条目，可直接打开「用量详情 → 额度周期」并自动聚焦到对应池子的剩余额度趋势图。
+- **展示名称升级**：扩展展示名更新为 `AGY Dashboard Plus · 全能用量看板`，底层插件 ID（`antigravity-dashboard`）与本地账本路径保持不变，老用户可无痛升级。
 
 ### v1.0.1 修复与加固
 
@@ -71,8 +83,8 @@ Details: [full changelog](CHANGELOG.md) · [English README](README.md) · [IDE g
 
 ### 下载产物与安装方式
 
-- **App / CLI / MCP 插件：** `antigravity-dashboard-1.0.1.zip`、`antigravity-dashboard-1.0.1.zip.sha256`
-- **独立 Antigravity IDE：** `antigravity-dashboard-ide-1.0.1.vsix`、`antigravity-dashboard-ide-1.0.1.vsix.sha256`
+- **App / CLI / MCP 插件：** `antigravity-dashboard-1.0.2.zip`、`antigravity-dashboard-1.0.2.zip.sha256`
+- **独立 Antigravity IDE：** `antigravity-dashboard-ide-1.0.2.vsix`、`antigravity-dashboard-ide-1.0.2.vsix.sha256`
 - **通过 AGY Market 一键安装：**
   ```bash
   npx --yes github:azwosile/agy-market add https://github.com/HelloWorldGitHub114/antigravity-dashboard

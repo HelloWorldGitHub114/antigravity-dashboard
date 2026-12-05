@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 — 2026-12-05
+
+- **Passive Local-Cache Quota Trend & Exhaustion Forecast Card (`src/contracts/usage.ts`, `src/telemetry/ledger/quota-cycles.ts`, `src/ui/usage-modal/{dom-shell,quota-trend-helpers,quota-trend,events,stacked-bar,index}.ts`)**: passively record remaining `5h` / `weekly` quota snapshots (including `100%` idle resets, RLE plateau compression, 10-minute heartbeats, and 35-day pruning) to `quota-history.json` with zero active polling, and render a collapsible `Remaining Quota Trend` curve + linear exhaustion forecast inside `Usage Details`.
+- **One-Click Jump from Sidebar Quota Popover (`src/ui/panel-webview/{quota-section,index}.ts`, `src/telemetry/main.ts`, `src/ui/runtime-ui/runtime-ui.ts`, `src/ui/inline-widget/index.ts`)**: clicking any `Weekly` or `5h` row in the sidebar quota popover opens `Usage Details → Quota Cycle` directly for that quota pool and window while expanding and scrolling to the trend chart.
+- **Rebrand Display Name (`plugin.json`)**: update display name to `AGY Dashboard Plus · 全能用量看板` while keeping the underlying plugin ID (`antigravity-dashboard`) unchanged for seamless upgrades and zero ledger migration loss.
+
 ## 1.0.1 — 2026-12-04
 
 - **Inline Hover Card Cost Display (`src/contracts/metrics.ts`, `src/telemetry/ledger/backfill.ts`, `src/telemetry/main.ts`, `src/ui/inline-widget/mount-dom.ts`)**: include cached `todayCost` and `monthCost` (invalidated cleanly across date, ledger revision, and `modelPricingOverrides` changes) in compact `usageTotals` responses so the inline Cache card displays real estimated today/month USD costs even while the full Usage Modal is closed.
