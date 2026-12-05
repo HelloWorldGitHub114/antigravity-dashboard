@@ -1204,14 +1204,22 @@ var RuntimeUi = class {
       this.busy = false;
     }
   }
-  async openUsageModal() {
+  async openUsageModal(openOptions) {
     if (this.stopping || !await this.owns() || !await this.enabled()) return false;
+    const sanitized = openOptions && typeof openOptions === "object" ? {
+      ...openOptions.tab === "overview" || openOptions.tab === "details" || openOptions.tab === "logs" ? { tab: openOptions.tab } : {},
+      ...openOptions.period === "day" || openOptions.period === "week" || openOptions.period === "month" || openOptions.period === "cycle" || openOptions.period === "custom" ? { period: openOptions.period } : {},
+      ...typeof openOptions.quotaGroupId === "string" && openOptions.quotaGroupId.trim() ? { quotaGroupId: openOptions.quotaGroupId.trim().slice(0, 128) } : {},
+      ...openOptions.quotaWindow === "5h" || openOptions.quotaWindow === "weekly" ? { quotaWindow: openOptions.quotaWindow } : {},
+      ...openOptions.focusQuotaTrend === true ? { focusQuotaTrend: true } : {}
+    } : void 0;
+    const argExpr = sanitized && Object.keys(sanitized).length > 0 ? JSON.stringify(sanitized) : "";
     for (const connection of this.sessions.values()) {
       if (connection.closed || !connection.mounted) continue;
       try {
         const res = await connection.command("Runtime.evaluate", {
           returnByValue: true,
-          expression: this.rendererGuard("Boolean(window.__agPulseOpenUsage?.())")
+          expression: this.rendererGuard(`Boolean(window.__agPulseOpenUsage?.(${argExpr}))`)
         });
         if (!res.exceptionDetails && res.result?.value === true) return true;
       } catch {

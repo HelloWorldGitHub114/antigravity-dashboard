@@ -683,8 +683,45 @@ if (isSidecar) {
       });
     }
   }, 'POST');
-  app.api('/api/usage/open', async () => {
-    const openedInHost = await integration.openUsageModal();
+  app.api('/api/usage/open', async (data) => {
+    const raw = data && typeof data === 'object' ? (data as Record<string, unknown>) : null;
+    const tab: 'overview' | 'details' | 'logs' | undefined =
+      raw?.tab === 'overview'
+        ? 'overview'
+        : raw?.tab === 'details'
+          ? 'details'
+          : raw?.tab === 'logs'
+            ? 'logs'
+            : undefined;
+    const period: 'day' | 'week' | 'month' | 'cycle' | 'custom' | undefined =
+      raw?.period === 'day'
+        ? 'day'
+        : raw?.period === 'week'
+          ? 'week'
+          : raw?.period === 'month'
+            ? 'month'
+            : raw?.period === 'cycle'
+              ? 'cycle'
+              : raw?.period === 'custom'
+                ? 'custom'
+                : undefined;
+    const quotaWindow: '5h' | 'weekly' | undefined =
+      raw?.quotaWindow === '5h' ? '5h' : raw?.quotaWindow === 'weekly' ? 'weekly' : undefined;
+    const quotaGroupId =
+      typeof raw?.quotaGroupId === 'string' && raw.quotaGroupId.trim()
+        ? raw.quotaGroupId.trim().slice(0, 128)
+        : undefined;
+    const focusQuotaTrend = raw?.focusQuotaTrend === true ? true : undefined;
+    const openOptions = raw
+      ? {
+          ...(tab ? { tab } : {}),
+          ...(period ? { period } : {}),
+          ...(quotaGroupId ? { quotaGroupId } : {}),
+          ...(quotaWindow ? { quotaWindow } : {}),
+          ...(focusQuotaTrend ? { focusQuotaTrend } : {}),
+        }
+      : undefined;
+    const openedInHost = await integration.openUsageModal(openOptions);
     return { openedInHost };
   }, 'POST');
   app.api('/api/usage/accounts', () => proUsageBridge.getAccounts(), 'POST');

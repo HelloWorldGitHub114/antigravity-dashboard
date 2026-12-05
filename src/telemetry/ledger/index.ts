@@ -5,6 +5,7 @@ export { UsageLedger, addManualUsage, deleteManualUsage } from './summary.ts';
 export { summarizeQuotaWindows } from './quota-windows.ts';
 export {
   recordQuotaCycleBoundaries,
+  recordQuotaHistorySamples,
   queryQuotaCycleUsage,
   type QueryQuotaCycleUsageOptions,
 } from './quota-cycles.ts';

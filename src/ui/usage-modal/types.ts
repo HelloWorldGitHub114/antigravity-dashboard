@@ -44,9 +44,17 @@ export interface UsageDashboardOptions {
   onPreferencesSaved?: (prefs: PreferencesSnapshot) => void;
 }
 
+export interface UsageOpenOptions {
+  tab?: UsageTab;
+  period?: UsagePeriod;
+  quotaGroupId?: string | null;
+  quotaWindow?: QuotaCycleWindow;
+  focusQuotaTrend?: boolean;
+}
+
 export interface UsageDashboardHandle {
   readonly isOpen: boolean;
-  open(data: UsageSummarySnapshot | null | undefined, trigger: Element | null): void;
+  open(data: UsageSummarySnapshot | null | undefined, trigger: Element | null, openOptions?: UsageOpenOptions): void;
   update(data: UsageSummarySnapshot | null | undefined): void;
   restoreModal(): void;
   close(): void;
@@ -116,6 +124,7 @@ export interface UsageModalState {
   opener: HTMLElement | null;
   selectedBar: UsageTotalsResult | null;
   hourlyExpanded: boolean;
+  quotaTrendExpanded: boolean;
   customStart: string;
   customEnd: string;
   disposed: boolean;

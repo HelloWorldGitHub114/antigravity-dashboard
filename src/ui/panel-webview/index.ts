@@ -4,7 +4,7 @@ import { setAttr, setHidden, setMarkup, setText } from '../../shared/dom.ts';
 import createDashboardI18n from '../i18n/index.ts';
 import { FONT_CONTROL_CSS } from '../shared/font-popover.ts';
 import createAgPulseTheme from '../theme/index.ts';
-import type { UsageDashboardHandle, UsageDashboardOptions } from '../usage-modal/types.ts';
+import type { UsageDashboardHandle, UsageDashboardOptions, UsageOpenOptions } from '../usage-modal/types.ts';
 import { createCardSwitcher, createDomLookup, setExpandedState, syncPinBottom } from './dom-motion.ts';
 import { bindModelMixEvents, renderModelMix } from './model-mix.ts';
 import { createPanelController } from './polling.ts';
@@ -666,13 +666,15 @@ function initPanel(): void {
   };
 
   const openUsageBtn = ctx.$<HTMLButtonElement>('open-usage-button');
-  openUsageBtn?.addEventListener('click', () => {
-    if (openUsageBtn.disabled) return;
-    openUsageBtn.disabled = true;
+  let usageOpening = false;
+  const triggerOpenUsage = (trigger: HTMLElement | null, openOptions?: UsageOpenOptions): void => {
+    if (usageOpening) return;
+    usageOpening = true;
+    if (openUsageBtn) openUsageBtn.disabled = true;
     void (async () => {
       try {
         try {
-          const res = await controller.apiJson<{ openedInHost?: boolean }>('/api/usage/open', {});
+          const res = await controller.apiJson<{ openedInHost?: boolean }>('/api/usage/open', openOptions || {});
           if (res?.openedInHost) return;
         } catch {
           // Fall back to embedded local usage modal when host CDP modal is unavailable.
@@ -683,7 +685,7 @@ function initPanel(): void {
         ]);
         if (pageDisposed || !state.snapshot?.usage) return;
         const dashboard = ensureLocalUsage(usageFactory);
-        dashboard.open(state.snapshot.usage, openUsageBtn);
+        dashboard.open(state.snapshot.usage, trigger || openUsageBtn, openOptions);
       } catch (err) {
         const note = ctx.$('health-note');
         if (note) {
@@ -691,9 +693,27 @@ function initPanel(): void {
           note.classList.add('warning');
         }
       } finally {
-        openUsageBtn.disabled = false;
+        usageOpening = false;
+        if (openUsageBtn) openUsageBtn.disabled = false;
       }
     })();
+  };
+
+  openUsageBtn?.addEventListener('click', () => triggerOpenUsage(openUsageBtn));
+  quotaPopover?.addEventListener('click', (event) => {
+    const row = (event.target as Element | null)?.closest<HTMLElement>('.quota-pop-row.is-clickable[data-quota-group-id]');
+    if (!row) return;
+    const quotaGroupId = row.dataset.quotaGroupId || null;
+    const quotaWindow = row.dataset.quotaWindow === '5h' ? '5h' : 'weekly';
+    if (!quotaGroupId) return;
+    closeQuotaPopoverNow();
+    triggerOpenUsage(quotaPill || openUsageBtn, {
+      tab: 'details',
+      period: 'cycle',
+      quotaGroupId,
+      quotaWindow,
+      focusQuotaTrend: true,
+    });
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {

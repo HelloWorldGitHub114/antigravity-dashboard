@@ -4,11 +4,13 @@ import { createDomNode } from './dom-shell.ts';
 import { renderHourlySpline } from './hourly-spline.ts';
 import { effectiveModelKey, modelLabel, type UsagePalette } from './palette.ts';
 import { buildQuotaCycleView, formatQuotaCycleEmptyMessage, formatQuotaCycleStatus } from './quota-cycle.ts';
+import { renderQuotaTrend } from './quota-trend.ts';
 import type { TooltipController } from './tooltip.ts';
 import type { UsageDomContext, UsageTotalsResult } from './types.ts';
 
 export interface StackedBarController {
   renderChart(): void;
+  renderQuotaTrendOnly(): void;
   updateDrilldownView(): void;
 }
 
@@ -65,7 +67,8 @@ export function createStackedBarController(
 
     const isCycle = state.period === 'cycle';
     const dim = isCycle ? 'model' : state.dimension;
-    if (isCycle) handlers.onQuotaCycle?.();
+    // 在「用量详情」下被动加载额度周期数据，使剩余额度走势折线卡片常驻可见
+    handlers.onQuotaCycle?.();
 
     if (state.period === 'custom') {
       state.customStart ||= addDays(state.value.today, -14);
@@ -404,7 +407,13 @@ export function createStackedBarController(
     }
     if (dim === 'project') handlers.onRenderProjectDetail?.();
     else renderHourlySpline(ctx, dayIndex, tooltip);
+    renderQuotaTrend(ctx, tooltip);
   };
 
-  return { renderChart, updateDrilldownView };
+  const renderQuotaTrendOnly = (): void => {
+    handlers.onSyncPickers?.();
+    renderQuotaTrend(ctx, tooltip);
+  };
+
+  return { renderChart, renderQuotaTrendOnly, updateDrilldownView };
 }

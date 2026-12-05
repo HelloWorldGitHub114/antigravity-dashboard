@@ -387,6 +387,18 @@ body:not(.standalone) > .widget {
   color: var(--pulse-muted);
 }
 .quota-pop-row + .quota-pop-row { margin-top: 8px; }
+.quota-pop-row.is-clickable {
+  cursor: pointer;
+  margin-left: -6px;
+  margin-right: -6px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  transition: background-color var(--pulse-dur-fast) ease;
+}
+.quota-pop-row.is-clickable:hover {
+  background: color-mix(in srgb, var(--pulse-hover) 75%, transparent);
+}
+.quota-pop-row.is-clickable + .quota-pop-row.is-clickable { margin-top: 4px; }
 .quota-pop-meta {
   display: flex;
   align-items: baseline;

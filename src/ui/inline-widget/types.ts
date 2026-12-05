@@ -10,6 +10,7 @@ import type {
   UpdatePluginState,
   UsageSummarySnapshot,
 } from '../../contracts/index.ts';
+import type { UsageOpenOptions } from '../usage-modal/types.ts';
 
 export type ComposerKind = 'main' | 'subagent' | 'ide';
 
@@ -94,7 +95,7 @@ export interface WidgetThemeFactory {
 
 export interface UsageDashboardHandle {
   readonly isOpen: boolean;
-  open(data: UsageSummarySnapshot | null | undefined, trigger: Element | null): void;
+  open(data: UsageSummarySnapshot | null | undefined, trigger: Element | null, openOptions?: UsageOpenOptions): void;
   update(data: UsageSummarySnapshot | null | undefined): void;
   restoreModal(): void;
   syncGuideDismissed(): void;
@@ -136,7 +137,7 @@ export type WidgetMetricsSnapshot = MetricsSnapshot & {
 export interface WidgetWindow extends Window {
   agPulseHost?: RuntimeBridgeApi;
   __agPulseInlineInstalled?: boolean;
-  __agPulseOpenUsage?: () => boolean;
+  __agPulseOpenUsage?: (options?: UsageOpenOptions) => boolean;
   __agPulseDispose?: () => void;
   __agPulseI18nFactory?: (initialLanguage: string | null) => WidgetLanguage;
   __agPulseThemeFactory?: () => WidgetThemeFactory;

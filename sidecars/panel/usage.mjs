@@ -2412,7 +2412,12 @@ var MAX_STORED_PER_SERIES = 120;
 var MAX_INFERRED_WEEKLY_OFFSET = 104;
 var MAX_INFERRED_5H_OFFSET = 200;
 var CYCLES_FILENAME = "quota-cycles.json";
+var HISTORY_FILENAME = "quota-history.json";
+var HISTORY_RETENTION_MS = 35 * 24 * 60 * 60 * 1e3;
+var MAX_HISTORY_POINTS_PER_SERIES = 400;
+var HEARTBEAT_FLUSH_MS = 10 * 60 * 1e3;
 var recordedSigByLedger = /* @__PURE__ */ new WeakMap();
+var historyThrottleByLedger = /* @__PURE__ */ new WeakMap();
 var queryCacheByLedger = /* @__PURE__ */ new WeakMap();
 var hmFormatterCache = /* @__PURE__ */ new Map();
 function durationForWindow(window) {
@@ -2468,6 +2473,126 @@ function validPersistedCycle(item) {
   const c = item;
   return typeof c.groupId === "string" && c.groupId.length > 0 && typeof c.groupName === "string" && (c.window === "weekly" || c.window === "5h") && typeof c.startAt === "number" && Number.isFinite(c.startAt) && typeof c.endAt === "number" && Number.isFinite(c.endAt) && c.endAt > c.startAt;
 }
+function clampFraction(value) {
+  return Math.round(Math.min(1, Math.max(0, value)) * 1e4) / 1e4;
+}
+function validPersistedHistoryEntry(item) {
+  if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+  const s = item;
+  return typeof s.groupId === "string" && s.groupId.length > 0 && (s.window === "weekly" || s.window === "5h") && typeof s.at === "number" && Number.isFinite(s.at) && s.at > 0 && typeof s.remaining === "number" && Number.isFinite(s.remaining) && s.remaining >= 0 && s.remaining <= 1;
+}
+async function readPersistedQuotaHistory(ledger, accountScope) {
+  if (!HASH_RE.test(accountScope)) return [];
+  const file = join6(ledger.directory, accountScope, HISTORY_FILENAME);
+  try {
+    const raw = await ledger.fs.readFile(file, "utf8");
+    if (raw.length > MAX_LEDGER_JSON_BYTES) return [];
+    const parsed = JSON.parse(raw);
+    if (parsed.schema !== 1 || parsed.account !== accountScope || !Array.isArray(parsed.samples)) {
+      return [];
+    }
+    return parsed.samples.filter(validPersistedHistoryEntry);
+  } catch (error) {
+    if (isErrno(error, "ENOENT", "ENOTDIR") || error instanceof SyntaxError) return [];
+    return [];
+  }
+}
+function mergeHistorySample(existing, incoming, nowMs) {
+  const cutoff = nowMs - HISTORY_RETENTION_MS;
+  const bySeries = /* @__PURE__ */ new Map();
+  let prunedOld = false;
+  for (const item of existing) {
+    if (item.at < cutoff) {
+      prunedOld = true;
+      continue;
+    }
+    const key = `${item.groupId}:${item.window}`;
+    const arr = bySeries.get(key) || [];
+    arr.push({ ...item });
+    bySeries.set(key, arr);
+  }
+  for (const arr of bySeries.values()) {
+    arr.sort((a, b) => a.at - b.at);
+  }
+  let dirty = prunedOld;
+  for (const sample of incoming) {
+    const key = `${sample.groupId}:${sample.window}`;
+    const arr = bySeries.get(key) || [];
+    const prev1 = arr.at(-1);
+    const prev2 = arr.at(-2);
+    if (prev1 && prev2 && Math.abs(prev1.remaining - sample.remaining) < 5e-4 && Math.abs(prev2.remaining - sample.remaining) < 5e-4) {
+      if (sample.at > prev1.at) {
+        prev1.at = sample.at;
+        dirty = true;
+      }
+    } else if (!prev1 || Math.abs(prev1.remaining - sample.remaining) >= 5e-4 || sample.at - prev1.at >= HEARTBEAT_FLUSH_MS) {
+      arr.push({ ...sample });
+      dirty = true;
+    }
+    if (arr.length > MAX_HISTORY_POINTS_PER_SERIES) {
+      bySeries.set(key, arr.slice(arr.length - MAX_HISTORY_POINTS_PER_SERIES));
+      dirty = true;
+    } else {
+      bySeries.set(key, arr);
+    }
+  }
+  const merged = [];
+  for (const arr of bySeries.values()) {
+    merged.push(...arr);
+  }
+  return { merged, dirty };
+}
+async function recordQuotaHistorySamples(ledger, accountScope, groups, nowMs = Date.now()) {
+  if (!accountScope || !HASH_RE.test(accountScope)) return false;
+  const groupList = Array.isArray(groups) ? groups : [];
+  if (!groupList.length) return false;
+  const incoming = [];
+  for (const g of groupList) {
+    if (!g || typeof g.id !== "string" || !g.id) continue;
+    for (const winKey of ["weekly", "5h"]) {
+      const rem = quotaRemaining(g.windows?.[winKey]);
+      if (typeof rem === "number" && Number.isFinite(rem)) {
+        incoming.push({
+          groupId: g.id,
+          window: winKey,
+          at: nowMs,
+          remaining: clampFraction(rem)
+        });
+      }
+    }
+  }
+  if (!incoming.length) return false;
+  const sig = incoming.map((s) => `${s.groupId}:${s.window}:${s.remaining}`).sort().join("|");
+  let throttleMap = historyThrottleByLedger.get(ledger);
+  if (!throttleMap) {
+    throttleMap = /* @__PURE__ */ new Map();
+    historyThrottleByLedger.set(ledger, throttleMap);
+  }
+  const prevThrottle = throttleMap.get(accountScope);
+  if (prevThrottle && prevThrottle.sig === sig && nowMs - prevThrottle.at < HEARTBEAT_FLUSH_MS) {
+    return false;
+  }
+  const changed = await ledger.enqueueWrite(async () => {
+    const existing = await readPersistedQuotaHistory(ledger, accountScope);
+    const { merged, dirty } = mergeHistorySample(existing, incoming, nowMs);
+    if (!dirty) return false;
+    const dir = join6(ledger.directory, accountScope);
+    const file = join6(dir, HISTORY_FILENAME);
+    const doc = {
+      schema: 1,
+      account: accountScope,
+      updatedAt: new Date(nowMs).toISOString(),
+      samples: merged
+    };
+    await ledger._atomicWrite(dir, file, JSON.stringify(doc));
+    return true;
+  });
+  throttleMap.set(accountScope, { sig, at: nowMs });
+  if (changed) {
+    queryCacheByLedger.get(ledger)?.clear();
+  }
+  return changed;
+}
 async function readPersistedCycles(ledger, accountScope) {
   if (!HASH_RE.test(accountScope)) return [];
   const file = join6(ledger.directory, accountScope, CYCLES_FILENAME);
@@ -2513,6 +2638,7 @@ function mergeCycleEntry(list, incoming) {
 async function recordQuotaCycleBoundaries(ledger, accountScope, groups, precomputedSpecs) {
   if (!accountScope || !HASH_RE.test(accountScope)) return false;
   const groupList = Array.isArray(groups) ? groups : [];
+  await recordQuotaHistorySamples(ledger, accountScope, groupList).catch(() => false);
   const specs = precomputedSpecs ? [...precomputedSpecs] : buildQuotaWindowSpecs(groupList).specs;
   const locked = specs.filter((s) => !s.idle && Number.isFinite(s.startAt) && Number.isFinite(s.endAt) && s.endAt > s.startAt);
   if (!locked.length) return false;
@@ -2807,6 +2933,7 @@ async function queryQuotaCycleUsage(options) {
     hasOlder: false,
     cycle: null,
     slices: [],
+    quotaHistory: [],
     hours: Array(24).fill(0),
     totalTokens: 0,
     requests: 0,
@@ -2842,6 +2969,19 @@ async function queryQuotaCycleUsage(options) {
     cycle.remaining ?? "",
     groupOptions.map((g) => `${g.id}:${g.weeklyResetAt || ""}:${g.fiveHourResetAt || ""}:${g.weeklyRemaining ?? ""}:${g.fiveHourRemaining ?? ""}`).join(",")
   ].join("|");
+  const appendLivePoint = (base, targetCycle, nowMs = Date.now()) => {
+    const out = base.map((p) => ({ ...p }));
+    if (!targetCycle || targetCycle.source !== "live" || typeof targetCycle.remaining !== "number" || !Number.isFinite(targetCycle.remaining)) {
+      return out;
+    }
+    const liveAt = Math.max(targetCycle.startAt, Math.min(nowMs, targetCycle.endAt));
+    const liveRem = clampFraction(targetCycle.remaining);
+    const prev = out.at(-1);
+    if (!prev || liveAt - prev.at > 6e4 || Math.abs(prev.remaining - liveRem) >= 5e-4) {
+      out.push({ at: liveAt, remaining: liveRem });
+    }
+    return out;
+  };
   let ledgerCache = queryCacheByLedger.get(ledger);
   if (!ledgerCache) {
     ledgerCache = /* @__PURE__ */ new Map();
@@ -2850,7 +2990,10 @@ async function queryQuotaCycleUsage(options) {
   const cacheSlotKey = `${resolvedScope}:${selectedGroup.id}:${window}:${offset}`;
   const cached = ledgerCache.get(cacheSlotKey);
   if (cached && cached.revision === ledger.revision && cached.cycleSig === cycleSig) {
-    return cached.value;
+    return {
+      ...cached.value,
+      quotaHistory: appendLivePoint(cached.value.quotaHistory, cached.value.cycle)
+    };
   }
   const startRevision = ledger.revision;
   const scopeDir = join6(ledger.directory, resolvedScope);
@@ -2906,6 +3049,14 @@ async function queryQuotaCycleUsage(options) {
     if (gid === selectedGroup.id) matchedRecords.push(row);
   }
   const aggregated = window === "5h" ? buildFiveHourSlices(cycle, matchedRecords, timeZone) : buildWeeklySlices(cycle, matchedRecords, timeZone);
+  const persistedHistory = await readPersistedQuotaHistory(ledger, resolvedScope);
+  const maxSampleAt = Math.min(cycle.endAt, Date.now() + 6e4);
+  const storedHistory = persistedHistory.filter(
+    (s) => s.groupId === selectedGroup.id && s.window === window && s.at >= cycle.startAt - 6e4 && s.at <= maxSampleAt
+  ).map((s) => ({
+    at: Math.max(cycle.startAt, Math.min(cycle.endAt, s.at)),
+    remaining: clampFraction(s.remaining)
+  })).sort((a, b) => a.at - b.at);
   const hasOlder = offset > -maxBack && hasOlderData;
   const result = {
     accountKey: resolvedScope,
@@ -2919,6 +3070,7 @@ async function queryQuotaCycleUsage(options) {
     hasOlder,
     cycle,
     slices: aggregated.slices,
+    quotaHistory: appendLivePoint(storedHistory, cycle),
     hours: aggregated.hours,
     totalTokens: aggregated.totalTokens,
     requests: aggregated.requests,
@@ -2926,7 +3078,11 @@ async function queryQuotaCycleUsage(options) {
   };
   if (ledger.revision === startRevision) {
     if (ledgerCache.size > 24) ledgerCache.clear();
-    ledgerCache.set(cacheSlotKey, { revision: startRevision, cycleSig, value: result });
+    ledgerCache.set(cacheSlotKey, {
+      revision: startRevision,
+      cycleSig,
+      value: { ...result, quotaHistory: storedHistory }
+    });
   }
   return result;
 }
@@ -6534,6 +6690,7 @@ export {
   queryQuotaCycleUsage,
   queryUsageRequestLogs,
   recordQuotaCycleBoundaries,
+  recordQuotaHistorySamples,
   smIsStrictRateLimit429Line,
   smParseGlogTimestampMs,
   summarizeQuotaWindows,

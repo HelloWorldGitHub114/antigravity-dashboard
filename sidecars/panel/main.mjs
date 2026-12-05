@@ -2366,8 +2366,21 @@ if (isSidecar) {
       });
     }
   }, "POST");
-  app.api("/api/usage/open", async () => {
-    const openedInHost = await integration.openUsageModal();
+  app.api("/api/usage/open", async (data) => {
+    const raw = data && typeof data === "object" ? data : null;
+    const tab = raw?.tab === "overview" ? "overview" : raw?.tab === "details" ? "details" : raw?.tab === "logs" ? "logs" : void 0;
+    const period = raw?.period === "day" ? "day" : raw?.period === "week" ? "week" : raw?.period === "month" ? "month" : raw?.period === "cycle" ? "cycle" : raw?.period === "custom" ? "custom" : void 0;
+    const quotaWindow = raw?.quotaWindow === "5h" ? "5h" : raw?.quotaWindow === "weekly" ? "weekly" : void 0;
+    const quotaGroupId = typeof raw?.quotaGroupId === "string" && raw.quotaGroupId.trim() ? raw.quotaGroupId.trim().slice(0, 128) : void 0;
+    const focusQuotaTrend = raw?.focusQuotaTrend === true ? true : void 0;
+    const openOptions = raw ? {
+      ...tab ? { tab } : {},
+      ...period ? { period } : {},
+      ...quotaGroupId ? { quotaGroupId } : {},
+      ...quotaWindow ? { quotaWindow } : {},
+      ...focusQuotaTrend ? { focusQuotaTrend } : {}
+    } : void 0;
+    const openedInHost = await integration.openUsageModal(openOptions);
     return { openedInHost };
   }, "POST");
   app.api("/api/usage/accounts", () => proUsageBridge.getAccounts(), "POST");

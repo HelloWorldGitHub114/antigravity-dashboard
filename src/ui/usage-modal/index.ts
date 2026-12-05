@@ -57,6 +57,7 @@ export default function createUsageDashboard(options: UsageDashboardOptions): Us
     opener: null,
     selectedBar: null,
     hourlyExpanded: true,
+    quotaTrendExpanded: true,
     customStart: '',
     customEnd: '',
     disposed: false,
@@ -252,6 +253,7 @@ export default function createUsageDashboard(options: UsageDashboardOptions): Us
       if (!state.disposed && myEpoch === cycleReqEpoch) {
         state.cycleLoading = false;
         if (state.tab === 'details' && state.period === 'cycle') chart.renderChart();
+        else if (state.tab === 'details') chart.renderQuotaTrendOnly();
       }
     }
   };
@@ -344,6 +346,9 @@ export default function createUsageDashboard(options: UsageDashboardOptions): Us
     tooltip,
     heatmap,
     chart,
+    onRequestQuotaCycle: () => {
+      void ensureQuotaCycleUsage();
+    },
     onCloseExtraPopovers: () => requestLogs.closeSubPopovers(),
     render,
   });
@@ -370,13 +375,39 @@ export default function createUsageDashboard(options: UsageDashboardOptions): Us
   }
 
   return {
-    open(data, trigger) {
+    open(data, trigger, openOptions) {
       if (!data || state.disposed) return;
       state.accountKey = data.accountKey;
       state.value = data;
       state.opener = (trigger as HTMLElement | null) ?? null;
       state.year ||= data.today.slice(0, 4);
       state.anchor ||= data.today;
+      if (openOptions) {
+        if (openOptions.tab === 'overview' || openOptions.tab === 'details' || openOptions.tab === 'logs') {
+          state.tab = openOptions.tab;
+        }
+        if (
+          openOptions.period === 'day' ||
+          openOptions.period === 'week' ||
+          openOptions.period === 'month' ||
+          openOptions.period === 'cycle' ||
+          openOptions.period === 'custom'
+        ) {
+          state.period = openOptions.period;
+        }
+        if (openOptions.quotaGroupId !== undefined) {
+          state.cycleGroupId = openOptions.quotaGroupId || null;
+          state.cycleOffset = 0;
+        }
+        if (openOptions.quotaWindow === '5h' || openOptions.quotaWindow === 'weekly') {
+          state.cycleWindow = openOptions.quotaWindow;
+          state.cycleOffset = 0;
+        }
+        if (openOptions.focusQuotaTrend) {
+          state.quotaTrendExpanded = true;
+        }
+        state.selectedBar = null;
+      }
       state.cycleDataKey = '';
       state.logsDataKey = '';
       overviewInsights.invalidate();
@@ -385,6 +416,11 @@ export default function createUsageDashboard(options: UsageDashboardOptions): Us
       events.loadPreferencesIfNeeded();
       render();
       focusTrap.present();
+      if (openOptions?.focusQuotaTrend) {
+        requestAnimationFrame(() => {
+          $('quota-trend-section')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+      }
     },
     update(data) {
       if (state.disposed) return;

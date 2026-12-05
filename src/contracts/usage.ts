@@ -145,6 +145,14 @@ export type QuotaCycleWindow = 'weekly' | '5h';
 export type QuotaCycleSource = 'live' | 'recorded' | 'inferred';
 
 /**
+ * 额度剩余百分比的本地被动采样点（0–1 之间）。
+ */
+export interface QuotaHistoryPoint {
+  at: number;
+  remaining: number;
+}
+
+/**
  * 额度重置周期的起止边界及元信息。
  */
 export interface QuotaCycleRecord {
@@ -200,6 +208,7 @@ export interface QuotaCycleUsageSnapshot {
   hasOlder: boolean;
   cycle: QuotaCycleRecord | null;
   slices: QuotaCycleSliceBucket[];
+  quotaHistory: QuotaHistoryPoint[];
   hours: number[];
   totalTokens: number;
   requests: number;

@@ -4220,9 +4220,15 @@ ${FONT_CONTROL_CSS}
     if (!bucket) {
       setHidden(rowRef.row, true);
       delete rowRef.numsEl.dataset.resetAt;
+      delete rowRef.row.dataset.quotaGroupId;
+      delete rowRef.row.dataset.quotaWindow;
+      rowRef.row.classList.remove("is-clickable");
       return;
     }
     setHidden(rowRef.row, false);
+    rowRef.row.dataset.quotaGroupId = groupId;
+    rowRef.row.dataset.quotaWindow = windowKey;
+    rowRef.row.classList.add("is-clickable");
     setText(rowRef.labelEl, label);
     const pctText = percent(bucket.remaining);
     const resetText = bucket.resetAt ? language.countdown(bucket.resetAt, now, true) : "";
@@ -6359,13 +6365,15 @@ ${FONT_CONTROL_CSS}
       }
     };
     const openUsageBtn = ctx.$("open-usage-button");
-    openUsageBtn?.addEventListener("click", () => {
-      if (openUsageBtn.disabled) return;
-      openUsageBtn.disabled = true;
+    let usageOpening = false;
+    const triggerOpenUsage = (trigger, openOptions) => {
+      if (usageOpening) return;
+      usageOpening = true;
+      if (openUsageBtn) openUsageBtn.disabled = true;
       void (async () => {
         try {
           try {
-            const res = await controller.apiJson("/api/usage/open", {});
+            const res = await controller.apiJson("/api/usage/open", openOptions || {});
             if (res?.openedInHost) return;
           } catch {
           }
@@ -6375,7 +6383,7 @@ ${FONT_CONTROL_CSS}
           ]);
           if (pageDisposed || !state.snapshot?.usage) return;
           const dashboard = ensureLocalUsage(usageFactory);
-          dashboard.open(state.snapshot.usage, openUsageBtn);
+          dashboard.open(state.snapshot.usage, trigger || openUsageBtn, openOptions);
         } catch (err) {
           const note = ctx.$("health-note");
           if (note) {
@@ -6383,9 +6391,26 @@ ${FONT_CONTROL_CSS}
             note.classList.add("warning");
           }
         } finally {
-          openUsageBtn.disabled = false;
+          usageOpening = false;
+          if (openUsageBtn) openUsageBtn.disabled = false;
         }
       })();
+    };
+    openUsageBtn?.addEventListener("click", () => triggerOpenUsage(openUsageBtn));
+    quotaPopover?.addEventListener("click", (event) => {
+      const row = event.target?.closest(".quota-pop-row.is-clickable[data-quota-group-id]");
+      if (!row) return;
+      const quotaGroupId = row.dataset.quotaGroupId || null;
+      const quotaWindow = row.dataset.quotaWindow === "5h" ? "5h" : "weekly";
+      if (!quotaGroupId) return;
+      closeQuotaPopoverNow();
+      triggerOpenUsage(quotaPill || openUsageBtn, {
+        tab: "details",
+        period: "cycle",
+        quotaGroupId,
+        quotaWindow,
+        focusQuotaTrend: true
+      });
     });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {

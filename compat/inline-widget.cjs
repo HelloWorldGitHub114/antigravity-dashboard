@@ -5281,11 +5281,11 @@ module.exports = function installAgPulseInlineWidget(...args) {
         root = null;
         polling.invalidateEpoch();
       }
-      function openUsage(trigger) {
+      function openUsage(trigger, openOptions) {
         if (!usageDashboard || polling.isDisposed || !node?.isConnected) return false;
         cards.hide();
         if (polling.data?.usage) {
-          usageDashboard.open(polling.data.usage, trigger);
+          usageDashboard.open(polling.data.usage, trigger, openOptions);
           return true;
         }
         if (pendingUsageOpen) return true;
@@ -5298,7 +5298,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
             return;
           }
           cards.hide();
-          activeDashboard.open(usage, trigger);
+          activeDashboard.open(usage, trigger, openOptions);
         }).catch(() => {
         }).finally(() => {
           if (pendingUsageOpen === req) {
@@ -5430,7 +5430,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
       };
       document.addEventListener("visibilitychange", onVisibilityChange);
       const timerId = setInterval(runHeartbeat, 1e3);
-      win.__agPulseOpenUsage = () => openUsage(null);
+      win.__agPulseOpenUsage = (openOptions) => openUsage(null, openOptions);
       win.__agPulseDispose = () => {
         pendingUsageOpen = null;
         polling.dispose();

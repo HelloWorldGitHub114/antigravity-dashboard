@@ -17,6 +17,7 @@ import {
   resolveConversationId,
 } from './composer-probe.ts';
 import { DensityMotionController } from './density-motion.ts';
+import type { UsageOpenOptions } from '../usage-modal/types.ts';
 import {
   connectWidgetPreferences,
   LanguageGuideController,
@@ -196,11 +197,11 @@ export default function installAgPulseInlineWidget(): void {
     polling.invalidateEpoch();
   }
 
-  function openUsage(trigger: Element | null): boolean {
+  function openUsage(trigger: Element | null, openOptions?: UsageOpenOptions): boolean {
     if (!usageDashboard || polling.isDisposed || !node?.isConnected) return false;
     cards.hide();
     if (polling.data?.usage) {
-      usageDashboard.open(polling.data.usage, trigger);
+      usageDashboard.open(polling.data.usage, trigger, openOptions);
       return true;
     }
     if (pendingUsageOpen) return true;
@@ -222,7 +223,7 @@ export default function installAgPulseInlineWidget(): void {
           return;
         }
         cards.hide();
-        activeDashboard.open(usage, trigger);
+        activeDashboard.open(usage, trigger, openOptions);
       })
       .catch(() => {
         // Non-fatal; next click or poll can retry.
@@ -338,7 +339,7 @@ export default function installAgPulseInlineWidget(): void {
   document.addEventListener('visibilitychange', onVisibilityChange);
   const timerId = setInterval(runHeartbeat, 1000);
 
-  win.__agPulseOpenUsage = () => openUsage(null);
+  win.__agPulseOpenUsage = (openOptions?: UsageOpenOptions) => openUsage(null, openOptions);
 
   win.__agPulseDispose = () => {
     pendingUsageOpen = null;

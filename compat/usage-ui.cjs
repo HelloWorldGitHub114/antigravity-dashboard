@@ -1042,6 +1042,39 @@ module.exports = function createUsageDashboard(...args) {
   .cycle-window-seg { padding: 2px; border-radius: 7px; }
   .cycle-window-seg button { padding: 3px 9px; font-size: calc(11px * var(--pulse-usage-font-scale, 1)); }
   .cycle-status-note[hidden] { display: none; }
+  .quota-trend-section { margin: 18px 0; border: 1px solid var(--pulse-border); border-radius: 12px; background: var(--pulse-control); overflow: hidden; }
+  .quota-trend-section[hidden] { display: none; }
+  .quota-trend-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; gap: 12px; flex-wrap: wrap; }
+  .quota-trend-toggle { display: flex; align-items: center; gap: 10px; border: 0; background: transparent; color: var(--pulse-foreground); cursor: pointer; padding: 0; text-align: left; flex: 1; min-width: 0; flex-wrap: wrap; }
+  .quota-trend-toggle:hover { color: var(--pulse-accent); }
+  .quota-trend-toggle:active { transform: none; }
+  .quota-trend-toggle[aria-expanded=true] .hourly-chevron { transform: rotate(180deg); }
+  #quota-trend-title { font-size: calc(12px * var(--pulse-usage-font-scale, 1)); font-weight: 600; flex: none; }
+  .quota-trend-status { font-size: calc(11.5px * var(--pulse-usage-font-scale, 1)); font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
+  .quota-trend-status[hidden] { display: none; }
+  .quota-trend-status.is-green { color: var(--pulse-quota-green, var(--pulse-success)); }
+  .quota-trend-status.is-yellow { color: var(--pulse-quota-yellow, var(--pulse-warning)); }
+  .quota-trend-status.is-red { color: var(--pulse-quota-red, var(--pulse-danger)); }
+  .quota-trend-status.is-muted { color: var(--pulse-muted); }
+  .quota-trend-controls { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+  .quota-trend-controls[hidden] { display: none; }
+  .picker-trigger-sm { height: 24px; padding: 0 8px; font-size: calc(10.5px * var(--pulse-usage-font-scale, 1)); }
+  .quota-trend-content { padding: 10px 16px 14px; border-top: 1px solid var(--pulse-separator); }
+  .quota-trend-content[hidden] { display: none; }
+  .quota-trend-content:not([hidden]) { animation: pulse-reveal 160ms cubic-bezier(.22, 1, .36, 1); }
+  .quota-trend-forecast-dot { transition: r 120ms ease; }
+  .quota-trend-chart { width: 100%; overflow-x: auto; }
+  .quota-trend-chart svg { width: 100%; max-width: 100%; height: auto; display: block; }
+  .quota-trend-legend { display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex-wrap: wrap; margin-top: 6px; font-size: calc(10.5px * var(--pulse-usage-font-scale, 1)); color: var(--pulse-muted); }
+  .quota-trend-legend[hidden] { display: none; }
+  .quota-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .quota-legend-swatch { display: inline-block; flex: none; }
+  .quota-legend-swatch.is-solid { width: 14px; height: 2px; border-radius: 1px; background: var(--swatch-color, var(--pulse-success)); }
+  .quota-legend-swatch.is-dashed { width: 14px; height: 0; border-top: 2px dashed var(--swatch-color, var(--pulse-warning)); }
+  .quota-trend-empty, .quota-trend-note { color: var(--pulse-muted); font-size: calc(11.5px * var(--pulse-usage-font-scale, 1)); }
+  .quota-trend-empty { padding: 18px 8px; text-align: center; }
+  .quota-trend-note { margin-top: 6px; text-align: center; font-size: calc(11px * var(--pulse-usage-font-scale, 1)); }
+  .seg[hidden], .detail-summary-row[hidden] { display: none; }
   .table tr.project-row { cursor: pointer; transition: background-color 120ms ease; }
   .table tr.project-row:hover { background: var(--pulse-hover); }
   .table tr.project-row.is-selected { background: color-mix(in srgb, var(--pulse-accent) 12%, transparent); }
@@ -1221,7 +1254,8 @@ module.exports = function createUsageDashboard(...args) {
     .intro-bottom span { line-height: 1.5; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .hourly-content:not([hidden]) { animation: none !important; }
+    .hourly-content:not([hidden]),
+    .quota-trend-content:not([hidden]) { animation: none !important; }
     .bar-segment,
     .proj-bar-fill,
     .hourly-chevron,
@@ -1411,7 +1445,7 @@ module.exports = function createUsageDashboard(...args) {
     var DIALOG_STYLE = "box-sizing:border-box;overflow:hidden;visibility:visible;padding:0;border:1px solid var(--pulse-border);background:var(--pulse-background);color:var(--pulse-foreground);box-shadow:0 24px 100px #0006";
     var FULLPAGE_HOST_STYLE = '#usage-dashboard[data-display-mode="fullpage"]{position:static;display:block;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:var(--pulse-background);color:var(--pulse-foreground);overflow:hidden;opacity:1;pointer-events:auto}';
     var FULLPAGE_DIALOG_STYLE = "box-sizing:border-box;overflow:hidden;visibility:visible;padding:0;border:0;background:var(--pulse-background);color:var(--pulse-foreground);box-shadow:none";
-    var PAGE_MARKUP = '<header class="top"><div><div class="eyebrow">ANTIGRAVITY DASHBOARD</div><h1 id="title"></h1><div class="sub"><span class="live-dot"></span><span id="subtitle"></span></div></div><div class="top-controls"><div class="actions"><button id="locale" type="button" aria-label="Language"><span id="locale-label" class="locale-label">\u4E2D</span></button><button id="refresh" type="button" aria-label="Refresh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 7a5 5 0 1 0-1.3 4.4M13 3v4H9"/></svg></button><button id="pricing-settings" type="button" class="pricing-trigger" aria-label="API pricing"><span>$</span></button><button id="font-settings" type="button" class="font-trigger" aria-label="Font size settings"><span>Aa</span></button><button id="close" type="button" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div><button id="add-manual" type="button" class="btn-manual" aria-label="Add manual usage"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span id="add-manual-label">\u5F55\u5165\u8FDC\u7A0B\u7528\u91CF</span></button></div></header><div class="tabs-bar"><nav class="tabs" role="tablist"><button id="overview-tab" role="tab" aria-controls="overview"></button><button id="details-tab" role="tab" aria-controls="details"></button><button id="logs-tab" role="tab" aria-controls="logs"></button></nav><span id="account-switcher-slot"></span></div><div class="totals" id="totals"></div><section id="usage-waiting" class="usage-waiting" role="status" hidden></section><section id="overview" role="tabpanel"><div class="section-head"><div><h2 id="activity-title"></h2><div class="muted" id="heat-sub"></div></div><div class="chart-controls"><div class="seg" id="heat-controls"><button data-heat="day"></button><button data-heat="week"></button></div><div class="year-picker"><button id="year" type="button" class="year-trigger" aria-label="Year" aria-haspopup="listbox" aria-controls="year-menu" aria-expanded="false"><span id="year-label"></span><svg class="year-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="year-menu" class="year-menu" role="listbox" aria-label="Year" popover="manual"></div></div></div></div><div class="heat-wrap"><div class="calendar"><div class="months" id="months"></div><div class="heat-row"><div class="weekdays" id="weekdays"></div><div class="heat" id="heat"></div></div></div></div><div class="heat-footer"><span id="heat-summary"></span><div class="scale"><span id="less"></span><i class="swatch"></i><i class="swatch" data-level="1"></i><i class="swatch" data-level="2"></i><i class="swatch" data-level="3"></i><i class="swatch" data-level="4"></i><span id="more"></span></div></div><div class="selected"><div><div class="title" id="selection-title"></div><span class="muted" id="selection-value"></span></div><button id="selection-details"></button></div><div id="overview-insights" class="overview-insights"></div></section><section id="details" role="tabpanel" hidden><div class="section-head details-head"><div class="details-head-row details-head-primary"><div class="detail-picker-row"><div class="picker" id="dim-picker"><button id="dim-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="dim-menu" aria-expanded="false"><span id="dim-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="dim-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="picker" id="model-view-picker"><button id="model-view-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="model-view-menu" aria-expanded="false"><span id="model-view-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="model-view-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div id="cycle-controls" class="cycle-controls" hidden><div class="picker" id="cycle-group-picker"><button id="cycle-group-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="cycle-group-menu" aria-expanded="false"><span id="cycle-group-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="cycle-group-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="seg cycle-window-seg" id="cycle-window-controls"><button type="button" data-cycle-window="weekly"></button><button type="button" data-cycle-window="5h"></button></div></div></div><div class="seg details-period-seg" id="period-controls"><button data-period="day"></button><button data-period="week"></button><button data-period="month"></button><button data-period="cycle"></button><button data-period="custom"></button></div></div><div class="details-head-row details-head-secondary"><div class="details-meta-left"><div id="detail-summary-row" class="detail-summary-row"></div><span id="cycle-status-note" class="project-scope-note cycle-status-note" hidden></span><span id="project-scope-note" class="project-scope-note" hidden></span></div><div class="details-range-slot"><div class="range"><button id="previous" aria-label="Previous">\u2039</button><button id="range-label" type="button" class="range-picker-trigger" aria-haspopup="dialog" aria-expanded="false"></button><div id="range-picker-menu" class="range-picker-menu" role="dialog" popover="manual" hidden></div><button id="next" aria-label="Next">\u203A</button></div><div id="custom-range-controls" class="custom-range-controls" hidden></div></div></div></div><div class="legend" id="legend"></div><div class="chart-wrap"><div class="chart"><div class="axis" id="axis"></div><div class="plot" id="plot"></div></div></div><div class="hourly-section" id="hourly-section"><div class="hourly-header"><button id="hourly-toggle" type="button" class="hourly-toggle" aria-expanded="true"><span id="hourly-toggle-title"></span><span id="hourly-title"></span><span id="hourly-subtitle" class="muted"></span><svg class="hourly-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="hourly-mode-seg" id="hourly-mode-controls"><button id="hourly-mode-rolling" type="button" data-hourly-mode="rolling24h"></button><button id="hourly-mode-today" type="button" data-hourly-mode="today"></button><button id="hourly-mode-combined" type="button" data-hourly-mode="combined"></button></div></div><div id="hourly-content" class="hourly-content"><div class="hourly-chart-wrap" id="hourly-chart"></div></div></div><section class="project-detail-section" id="project-detail-section" hidden></section><div class="table-wrap"><table class="table"><thead><tr id="table-head"></tr></thead><tbody id="table-body"></tbody></table></div><div class="manual-section" id="manual-section"><div class="section-head"><h2 id="manual-title"></h2></div><div class="table-wrap"><table class="table" id="manual-table"><thead><tr id="manual-table-head"></tr></thead><tbody id="manual-table-body"></tbody></table></div></div></section><section id="logs" role="tabpanel" hidden><div class="logs-toolbar"><div class="logs-toolbar-group"><div class="seg" id="logs-range-controls"><button type="button" data-logs-range="today"></button><button type="button" data-logs-range="7d"></button><button type="button" data-logs-range="30d"></button><button type="button" data-logs-range="all"></button><button type="button" data-logs-range="custom"></button></div><div id="logs-date-controls" class="custom-range-controls" hidden></div></div><div class="logs-toolbar-group logs-toolbar-filters"><div class="picker" id="logs-model-picker"><button id="logs-model-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="logs-model-menu" aria-expanded="false"><span id="logs-model-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="logs-model-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="picker" id="logs-cache-picker"><button id="logs-cache-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="logs-cache-menu" aria-expanded="false"><span id="logs-cache-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="logs-cache-menu" class="picker-menu" role="listbox" popover="manual"></div></div><button id="logs-reset" type="button" class="logs-reset-btn" hidden></button></div></div><div class="logs-summary-strip" id="logs-summary"></div><div class="table-wrap logs-table-wrap"><table class="table logs-table"><thead><tr id="logs-table-head"></tr></thead><tbody id="logs-table-body"></tbody></table></div><div class="logs-pagination" id="logs-pagination" hidden><span id="logs-page-info" class="muted"></span><div class="logs-page-actions"><button id="logs-first" type="button" aria-label="First page">\xAB</button><button id="logs-prev" type="button"></button><strong id="logs-page-label"></strong><button id="logs-next" type="button"></button><button id="logs-last" type="button" aria-label="Last page">\xBB</button></div></div></section><div id="manual-modal" class="modal-layer" hidden></div><div id="pricing-modal" class="modal-layer" hidden></div><div class="alert" id="alert" hidden></div><footer class="footer"><span id="coverage"></span><span id="timezone"></span></footer><div class="tip" id="tip" role="status" popover="manual" hidden></div>';
+    var PAGE_MARKUP = '<header class="top"><div><div class="eyebrow">ANTIGRAVITY DASHBOARD</div><h1 id="title"></h1><div class="sub"><span class="live-dot"></span><span id="subtitle"></span></div></div><div class="top-controls"><div class="actions"><button id="locale" type="button" aria-label="Language"><span id="locale-label" class="locale-label">\u4E2D</span></button><button id="refresh" type="button" aria-label="Refresh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 7a5 5 0 1 0-1.3 4.4M13 3v4H9"/></svg></button><button id="pricing-settings" type="button" class="pricing-trigger" aria-label="API pricing"><span>$</span></button><button id="font-settings" type="button" class="font-trigger" aria-label="Font size settings"><span>Aa</span></button><button id="close" type="button" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div><button id="add-manual" type="button" class="btn-manual" aria-label="Add manual usage"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span id="add-manual-label">\u5F55\u5165\u8FDC\u7A0B\u7528\u91CF</span></button></div></header><div class="tabs-bar"><nav class="tabs" role="tablist"><button id="overview-tab" role="tab" aria-controls="overview"></button><button id="details-tab" role="tab" aria-controls="details"></button><button id="logs-tab" role="tab" aria-controls="logs"></button></nav><span id="account-switcher-slot"></span></div><div class="totals" id="totals"></div><section id="usage-waiting" class="usage-waiting" role="status" hidden></section><section id="overview" role="tabpanel"><div class="section-head"><div><h2 id="activity-title"></h2><div class="muted" id="heat-sub"></div></div><div class="chart-controls"><div class="seg" id="heat-controls"><button data-heat="day"></button><button data-heat="week"></button></div><div class="year-picker"><button id="year" type="button" class="year-trigger" aria-label="Year" aria-haspopup="listbox" aria-controls="year-menu" aria-expanded="false"><span id="year-label"></span><svg class="year-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="year-menu" class="year-menu" role="listbox" aria-label="Year" popover="manual"></div></div></div></div><div class="heat-wrap"><div class="calendar"><div class="months" id="months"></div><div class="heat-row"><div class="weekdays" id="weekdays"></div><div class="heat" id="heat"></div></div></div></div><div class="heat-footer"><span id="heat-summary"></span><div class="scale"><span id="less"></span><i class="swatch"></i><i class="swatch" data-level="1"></i><i class="swatch" data-level="2"></i><i class="swatch" data-level="3"></i><i class="swatch" data-level="4"></i><span id="more"></span></div></div><div class="selected"><div><div class="title" id="selection-title"></div><span class="muted" id="selection-value"></span></div><button id="selection-details"></button></div><div id="overview-insights" class="overview-insights"></div></section><section id="details" role="tabpanel" hidden><div class="section-head details-head"><div class="details-head-row details-head-primary"><div class="detail-picker-row"><div class="picker" id="dim-picker"><button id="dim-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="dim-menu" aria-expanded="false"><span id="dim-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="dim-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="picker" id="model-view-picker"><button id="model-view-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="model-view-menu" aria-expanded="false"><span id="model-view-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="model-view-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div id="cycle-controls" class="cycle-controls" hidden><div class="picker" id="cycle-group-picker"><button id="cycle-group-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="cycle-group-menu" aria-expanded="false"><span id="cycle-group-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="cycle-group-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="seg cycle-window-seg" id="cycle-window-controls"><button type="button" data-cycle-window="weekly"></button><button type="button" data-cycle-window="5h"></button></div></div></div><div class="seg details-period-seg" id="period-controls"><button data-period="day"></button><button data-period="week"></button><button data-period="month"></button><button data-period="cycle"></button><button data-period="custom"></button></div></div><div class="details-head-row details-head-secondary"><div class="details-meta-left"><div id="detail-summary-row" class="detail-summary-row"></div><span id="cycle-status-note" class="project-scope-note cycle-status-note" hidden></span><span id="project-scope-note" class="project-scope-note" hidden></span></div><div class="details-range-slot"><div class="range"><button id="previous" aria-label="Previous">\u2039</button><button id="range-label" type="button" class="range-picker-trigger" aria-haspopup="dialog" aria-expanded="false"></button><div id="range-picker-menu" class="range-picker-menu" role="dialog" popover="manual" hidden></div><button id="next" aria-label="Next">\u203A</button></div><div id="custom-range-controls" class="custom-range-controls" hidden></div></div></div></div><div class="legend" id="legend"></div><div class="chart-wrap"><div class="chart"><div class="axis" id="axis"></div><div class="plot" id="plot"></div></div></div><div class="hourly-section" id="hourly-section"><div class="hourly-header"><button id="hourly-toggle" type="button" class="hourly-toggle" aria-expanded="true"><span id="hourly-toggle-title"></span><span id="hourly-title"></span><span id="hourly-subtitle" class="muted"></span><svg class="hourly-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="hourly-mode-seg" id="hourly-mode-controls"><button id="hourly-mode-rolling" type="button" data-hourly-mode="rolling24h"></button><button id="hourly-mode-today" type="button" data-hourly-mode="today"></button><button id="hourly-mode-combined" type="button" data-hourly-mode="combined"></button></div></div><div id="hourly-content" class="hourly-content"><div class="hourly-chart-wrap" id="hourly-chart"></div></div></div><div class="quota-trend-section" id="quota-trend-section"><div class="quota-trend-header"><button id="quota-trend-toggle" type="button" class="quota-trend-toggle" aria-expanded="true"><span id="quota-trend-title"></span><span id="quota-trend-status" class="quota-trend-status"></span><span id="quota-trend-subtitle" class="muted"></span><svg class="hourly-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="quota-trend-controls" id="quota-trend-controls"><div class="picker" id="quota-card-group-picker"><button id="quota-card-group-trigger" type="button" class="picker-trigger picker-trigger-sm" aria-haspopup="listbox" aria-controls="quota-card-group-menu" aria-expanded="false"><span id="quota-card-group-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="quota-card-group-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="hourly-mode-seg" id="quota-card-window-controls"><button type="button" data-quota-card-window="weekly"></button><button type="button" data-quota-card-window="5h"></button></div></div></div><div id="quota-trend-content" class="quota-trend-content"><div class="quota-trend-chart" id="quota-trend-chart"></div><div class="quota-trend-legend" id="quota-trend-legend" hidden></div></div></div><section class="project-detail-section" id="project-detail-section" hidden></section><div class="table-wrap"><table class="table"><thead><tr id="table-head"></tr></thead><tbody id="table-body"></tbody></table></div><div class="manual-section" id="manual-section"><div class="section-head"><h2 id="manual-title"></h2></div><div class="table-wrap"><table class="table" id="manual-table"><thead><tr id="manual-table-head"></tr></thead><tbody id="manual-table-body"></tbody></table></div></div></section><section id="logs" role="tabpanel" hidden><div class="logs-toolbar"><div class="logs-toolbar-group"><div class="seg" id="logs-range-controls"><button type="button" data-logs-range="today"></button><button type="button" data-logs-range="7d"></button><button type="button" data-logs-range="30d"></button><button type="button" data-logs-range="all"></button><button type="button" data-logs-range="custom"></button></div><div id="logs-date-controls" class="custom-range-controls" hidden></div></div><div class="logs-toolbar-group logs-toolbar-filters"><div class="picker" id="logs-model-picker"><button id="logs-model-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="logs-model-menu" aria-expanded="false"><span id="logs-model-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="logs-model-menu" class="picker-menu" role="listbox" popover="manual"></div></div><div class="picker" id="logs-cache-picker"><button id="logs-cache-trigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-controls="logs-cache-menu" aria-expanded="false"><span id="logs-cache-label"></span><svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="logs-cache-menu" class="picker-menu" role="listbox" popover="manual"></div></div><button id="logs-reset" type="button" class="logs-reset-btn" hidden></button></div></div><div class="logs-summary-strip" id="logs-summary"></div><div class="table-wrap logs-table-wrap"><table class="table logs-table"><thead><tr id="logs-table-head"></tr></thead><tbody id="logs-table-body"></tbody></table></div><div class="logs-pagination" id="logs-pagination" hidden><span id="logs-page-info" class="muted"></span><div class="logs-page-actions"><button id="logs-first" type="button" aria-label="First page">\xAB</button><button id="logs-prev" type="button"></button><strong id="logs-page-label"></strong><button id="logs-next" type="button"></button><button id="logs-last" type="button" aria-label="Last page">\xBB</button></div></div></section><div id="manual-modal" class="modal-layer" hidden></div><div id="pricing-modal" class="modal-layer" hidden></div><div class="alert" id="alert" hidden></div><footer class="footer"><span id="coverage"></span><span id="timezone"></span></footer><div class="tip" id="tip" role="status" popover="manual" hidden></div>';
     var INTRO_MARKUP = '<div class="intro-heading"><span class="intro-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 2 10 2 10 0V4M3 8c0 2 10 2 10 0"/></svg></span><h2 id="usage-intro-title"></h2></div><div class="intro-copy"><p id="usage-intro-history"></p><p id="usage-intro-scope"></p><p id="usage-intro-storage"></p></div><div class="intro-bottom"><span id="usage-intro-error" role="status"></span><button id="usage-intro-done" type="button"></button></div>';
     function createDomNode(tag, className = "", content) {
       const n = document.createElement(tag);
@@ -1745,6 +1779,9 @@ module.exports = function createUsageDashboard(...args) {
       };
       for (const b of view.querySelectorAll("[data-cycle-window]")) {
         b.textContent = cycleWindowLabels[b.dataset.cycleWindow || ""] || "";
+      }
+      for (const b of view.querySelectorAll("[data-quota-card-window]")) {
+        b.textContent = cycleWindowLabels[b.dataset.quotaCardWindow || ""] || "";
       }
       $("overview-tab")?.setAttribute("aria-selected", String(state.tab === "overview"));
       $("details-tab")?.setAttribute("aria-selected", String(state.tab === "details"));
@@ -3160,7 +3197,7 @@ module.exports = function createUsageDashboard(...args) {
     // src/ui/usage-modal/events.ts
     function bindUsageModalEvents(ctx, options, deps) {
       const { $, view, page, dialog, state, text, zh, w } = ctx;
-      const { palette, dayIndex, tooltip, heatmap, chart, onCloseExtraPopovers, render } = deps;
+      const { palette, dayIndex, tooltip, heatmap, chart, onRequestQuotaCycle, onCloseExtraPopovers, render } = deps;
       const applyUsageFontScale = (scale) => {
         const resolved = String(resolveFontScale(scale));
         dialog.style.setProperty("--pulse-usage-font-scale", resolved);
@@ -3274,6 +3311,31 @@ module.exports = function createUsageDashboard(...args) {
           chart.renderChart();
         }
       }) : null;
+      const qcgTrigger = $("quota-card-group-trigger");
+      const qcgMenu = $("quota-card-group-menu");
+      const qcgLabel = $("quota-card-group-label");
+      const quotaCardGroupPicker = qcgTrigger && qcgMenu && qcgLabel ? createPopoverListbox({
+        trigger: qcgTrigger,
+        menu: qcgMenu,
+        labelEl: qcgLabel,
+        dialog,
+        view,
+        setMarkup: options.setMarkup,
+        getSelected: () => state.cycleGroupId || state.cycleData?.selectedGroupId || "",
+        placeholder: () => w("\u9009\u62E9\u989D\u5EA6\u6C60", "Quota pool"),
+        onSelect: (val) => {
+          state.cycleGroupId = val || null;
+          state.cycleOffset = 0;
+          state.disabledModels.clear();
+          if (state.period === "cycle") {
+            state.selectedBar = null;
+            chart.renderChart();
+          } else {
+            onRequestQuotaCycle?.();
+            chart.renderQuotaTrendOnly();
+          }
+        }
+      }) : null;
       const datePicker = createRangeDatePicker(ctx, dayIndex, (pickedDate) => {
         state.selectedBar = null;
         state.anchor = pickedDate;
@@ -3296,16 +3358,16 @@ module.exports = function createUsageDashboard(...args) {
           w("\u89C6\u56FE\u6A21\u5F0F", "View mode")
         );
         const cycleGroups = state.cycleData?.groups || [];
-        cycleGroupPicker?.setOptions(
-          cycleGroups.map((g) => {
-            const rem = state.cycleWindow === "5h" ? g.fiveHourRemaining : g.weeklyRemaining;
-            const resetAt = state.cycleWindow === "5h" ? g.fiveHourResetAt : g.weeklyResetAt;
-            const hint = typeof rem === "number" && Number.isFinite(rem) ? rem >= 0.9995 && !resetAt ? w("\u6EE1\u989D\u7A7A\u95F2", "Idle 100%") : w(`\u5269 ${Math.round(rem * 100)}%`, `${Math.round(rem * 100)}% left`) : void 0;
-            return { value: g.id, label: g.name || g.id, hint };
-          }),
-          w("\u989D\u5EA6\u6C60", "Quota pool")
-        );
+        const cycleGroupOpts = cycleGroups.map((g) => {
+          const rem = state.cycleWindow === "5h" ? g.fiveHourRemaining : g.weeklyRemaining;
+          const resetAt = state.cycleWindow === "5h" ? g.fiveHourResetAt : g.weeklyResetAt;
+          const hint = typeof rem === "number" && Number.isFinite(rem) ? rem >= 0.9995 && !resetAt ? w("\u6EE1\u989D\u7A7A\u95F2", "Idle 100%") : w(`\u5269 ${Math.round(rem * 100)}%`, `${Math.round(rem * 100)}% left`) : void 0;
+          return { value: g.id, label: g.name || g.id, hint };
+        });
+        cycleGroupPicker?.setOptions(cycleGroupOpts, w("\u989D\u5EA6\u6C60", "Quota pool"));
+        quotaCardGroupPicker?.setOptions(cycleGroupOpts, w("\u989D\u5EA6\u6C60", "Quota pool"));
         if (cgTrigger) cgTrigger.disabled = cycleGroups.length <= 1;
+        if (qcgTrigger) qcgTrigger.disabled = cycleGroups.length <= 1;
         datePicker.syncTrigger();
         fontPopover?.localize();
       };
@@ -3325,6 +3387,10 @@ module.exports = function createUsageDashboard(...args) {
         }
         if (cycleGroupPicker?.isOpen()) {
           cycleGroupPicker.close();
+          closed = true;
+        }
+        if (quotaCardGroupPicker?.isOpen()) {
+          quotaCardGroupPicker.close();
           closed = true;
         }
         if (fontPopover?.element.matches(":popover-open")) {
@@ -3390,6 +3456,33 @@ module.exports = function createUsageDashboard(...args) {
           chart.renderChart();
         });
       }
+      for (const b of view.querySelectorAll("[data-quota-card-window]")) {
+        b.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const next = b.dataset.quotaCardWindow === "5h" ? "5h" : "weekly";
+          if (state.cycleWindow === next) {
+            if (!state.quotaTrendExpanded) {
+              state.quotaTrendExpanded = true;
+              chart.renderQuotaTrendOnly();
+            }
+            return;
+          }
+          state.cycleWindow = next;
+          state.cycleOffset = 0;
+          state.quotaTrendExpanded = true;
+          if (state.period === "cycle") {
+            state.selectedBar = null;
+            chart.renderChart();
+          } else {
+            onRequestQuotaCycle?.();
+            chart.renderQuotaTrendOnly();
+          }
+        });
+      }
+      $("quota-trend-toggle")?.addEventListener("click", () => {
+        state.quotaTrendExpanded = !state.quotaTrendExpanded;
+        chart.renderQuotaTrendOnly();
+      });
       const handleCustomChange = () => {
         const s = $("custom-start")?.value || "";
         const e = $("custom-end")?.value || "";
@@ -3517,6 +3610,7 @@ module.exports = function createUsageDashboard(...args) {
           dimPicker?.dispose();
           modelViewPicker?.dispose();
           cycleGroupPicker?.dispose();
+          quotaCardGroupPicker?.dispose();
           datePicker.dispose();
           fontPopover?.dispose();
         }
@@ -5996,7 +6090,18 @@ module.exports = function createUsageDashboard(...args) {
               state.cycleLoading ? w("\u6B63\u5728\u52A0\u8F7D\u989D\u5EA6\u5468\u671F\u6570\u636E\u2026", "Loading quota cycle usage\u2026") : state.cycleError || formatQuotaCycleEmptyMessage(state.cycleData, state.cycleWindow, w)
             )
           );
+          tableHead.replaceChildren();
           tableBody.replaceChildren();
+          const emptyTr = createDomNode("tr");
+          const emptyTd = createDomNode(
+            "td",
+            "muted",
+            state.cycleLoading ? w("\u6B63\u5728\u52A0\u8F7D\u989D\u5EA6\u5468\u671F\u6A21\u578B\u660E\u7EC6\u2026", "Loading quota cycle breakdown\u2026") : state.cycleError || formatQuotaCycleEmptyMessage(state.cycleData, state.cycleWindow, w)
+          );
+          emptyTd.style.textAlign = "center";
+          emptyTd.style.padding = "18px";
+          emptyTr.append(emptyTd);
+          tableBody.append(emptyTr);
         }
         return;
       }
@@ -6286,6 +6391,703 @@ module.exports = function createUsageDashboard(...args) {
       }
     }
 
+    // src/shared/quota-forecast.ts
+    var FIVE_HOUR_MS = 5 * 60 * 60 * 1e3;
+    var WEEKLY_MS = 7 * 24 * 60 * 60 * 1e3;
+    var DEFAULT_QUOTA_FORECAST_OPTIONS = {
+      minSample5hMs: 5 * 60 * 1e3,
+      minSampleWeeklyMs: 12 * 60 * 60 * 1e3,
+      warmupUsedThreshold5h: 0.1,
+      warmupUsedThresholdWeekly: 0.25,
+      weeklyMinEffectiveElapsedMs: 24 * 60 * 60 * 1e3
+    };
+    function quotaRemaining(bucket) {
+      if (!bucket || bucket.available !== true || bucket.disabled === true) return null;
+      const value = bucket.remaining;
+      if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1) return null;
+      return value;
+    }
+    function shortEta(ms) {
+      if (typeof ms !== "number" || !Number.isFinite(ms) || ms <= 0) return "\u2014";
+      const totalMin = Math.max(1, Math.round(ms / 6e4));
+      if (totalMin < 60) return `${totalMin}m`;
+      if (totalMin < 1440) {
+        const h2 = Math.floor(totalMin / 60);
+        const m = totalMin % 60;
+        return `${h2}h${m ? ` ${m}m` : ""}`;
+      }
+      const totalH = Math.round(ms / 36e5);
+      const d = Math.floor(totalH / 24);
+      const h = totalH % 24;
+      return `${d}d${h ? ` ${h}h` : ""}`;
+    }
+    function quotaForecast(bucket, windowKey, now = Date.now(), options = {}) {
+      const remaining = quotaRemaining(bucket);
+      if (remaining === null) return null;
+      const used = Math.max(0, Math.min(1, 1 - remaining));
+      const resetAt = bucket && bucket.available === true ? bucket.resetAt : null;
+      const resetMs = typeof resetAt === "string" ? Date.parse(resetAt) : NaN;
+      if (!Number.isFinite(resetMs) || resetMs <= now) {
+        return used === 0 ? {
+          remaining: 1,
+          used: 0,
+          timeRemaining: null,
+          pace: "idle",
+          paceDelta: 0,
+          forecastReady: false,
+          warmingUp: false,
+          projectedUsed: 0,
+          projectedRemaining: 1,
+          willExhaust: false,
+          exhaustInMs: null,
+          earlyByMs: null,
+          outlook: "idle"
+        } : null;
+      }
+      const cfg = { ...DEFAULT_QUOTA_FORECAST_OPTIONS, ...options };
+      const durationMs = windowKey === "5h" ? FIVE_HOUR_MS : WEEKLY_MS;
+      const leftMs = Math.max(0, Math.min(durationMs, resetMs - now));
+      const elapsedMs = durationMs - leftMs;
+      const timeRemaining = leftMs / durationMs;
+      const effectiveElapsedMs = windowKey === "weekly" ? Math.min(durationMs, Math.max(elapsedMs, cfg.weeklyMinEffectiveElapsedMs)) : elapsedMs;
+      const effectiveElapsed = effectiveElapsedMs / durationMs;
+      const paceDelta = remaining - (1 - effectiveElapsed);
+      let pace = used < 5e-4 ? "idle" : paceDelta < -0.05 ? "fast" : paceDelta > 0.08 ? "slow" : "steady";
+      const minSampleMs = windowKey === "5h" ? cfg.minSample5hMs : cfg.minSampleWeeklyMs;
+      const warmupThreshold = windowKey === "5h" ? cfg.warmupUsedThreshold5h : cfg.warmupUsedThresholdWeekly;
+      let forecastReady = false;
+      let warmingUp = false;
+      let projectedUsed = null;
+      let projectedRemaining = null;
+      let willExhaust = false;
+      let exhaustInMs = null;
+      if (used < 5e-4) {
+        forecastReady = true;
+        projectedUsed = 0;
+        projectedRemaining = 1;
+      } else if (elapsedMs < minSampleMs && used < warmupThreshold) {
+        warmingUp = true;
+      } else {
+        const rawProjectedUsed = effectiveElapsed > 0 ? used / effectiveElapsed : Infinity;
+        projectedUsed = Math.min(1, rawProjectedUsed);
+        projectedRemaining = Math.max(0, 1 - rawProjectedUsed);
+        const candidateExhaustMs = used > 0 ? Math.max(6e4, Math.round(effectiveElapsedMs * (remaining / used))) : null;
+        willExhaust = rawProjectedUsed > 1.005 && candidateExhaustMs !== null && candidateExhaustMs < leftMs;
+        exhaustInMs = willExhaust ? candidateExhaustMs : null;
+        forecastReady = true;
+        if (willExhaust) pace = "fast";
+      }
+      const earlyByMs = willExhaust && exhaustInMs !== null ? Math.max(6e4, leftMs - exhaustInMs) : null;
+      const outlook = used < 5e-4 ? "idle" : !forecastReady ? null : willExhaust ? "exhaust" : (projectedRemaining ?? 1) < 0.2 ? "tight" : "ok";
+      return {
+        remaining,
+        used,
+        timeRemaining,
+        pace,
+        paceDelta,
+        forecastReady,
+        warmingUp,
+        projectedUsed,
+        projectedRemaining,
+        willExhaust,
+        exhaustInMs,
+        earlyByMs,
+        outlook
+      };
+    }
+
+    // src/ui/usage-modal/quota-trend-helpers.ts
+    var tickFormatterCache = /* @__PURE__ */ new Map();
+    function getTickFormatter(timeZone) {
+      const tz = timeZone || "Asia/Shanghai";
+      let dtf = tickFormatterCache.get(tz);
+      if (!dtf) {
+        try {
+          dtf = new Intl.DateTimeFormat("en-CA", {
+            timeZone: tz,
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23"
+          });
+        } catch {
+          dtf = new Intl.DateTimeFormat("en-CA", {
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23"
+          });
+        }
+        tickFormatterCache.set(tz, dtf);
+      }
+      return dtf;
+    }
+    function formatZonedParts(ms, timeZone) {
+      let month = "01";
+      let day = "01";
+      let hour = "00";
+      let minute = "00";
+      for (const p of getTickFormatter(timeZone).formatToParts(ms)) {
+        if (p.type === "month") month = p.value;
+        else if (p.type === "day") day = p.value;
+        else if (p.type === "hour") hour = p.value.padStart(2, "0");
+        else if (p.type === "minute") minute = p.value.padStart(2, "0");
+      }
+      return { md: `${month}/${day}`, hm: `${hour}:${minute}` };
+    }
+    function formatQuotaTrendDateTime(ms, timeZone = "Asia/Shanghai") {
+      const { md, hm } = formatZonedParts(ms, timeZone);
+      return `${md} ${hm}`;
+    }
+    function classifyQuotaTone(remaining) {
+      if (typeof remaining !== "number" || !Number.isFinite(remaining)) return "green";
+      if (remaining < 0.05) return "red";
+      if (remaining < 0.2) return "yellow";
+      return "green";
+    }
+    var fmt12 = (v) => Number.isFinite(v) ? v.toFixed(1) : "0.0";
+    function buildQuotaTrendGeometry(options) {
+      const {
+        cycle,
+        points,
+        timeZone = "Asia/Shanghai",
+        nowMs = Date.now(),
+        width = 615,
+        height = 156,
+        padL = 40,
+        padR = 15,
+        padT = 18,
+        padB = 24
+      } = options;
+      const plotW = Math.max(1, width - padL - padR);
+      const plotH = Math.max(1, height - padT - padB);
+      const baseY = padT + plotH;
+      const span = Math.max(1, cycle.endAt - cycle.startAt);
+      const clamped = [...points].filter((p) => p && Number.isFinite(p.at) && Number.isFinite(p.remaining)).map((p) => ({
+        at: Math.max(cycle.startAt, Math.min(cycle.endAt, p.at)),
+        remaining: Math.max(0, Math.min(1, p.remaining))
+      })).sort((a, b) => a.at - b.at);
+      const plotPoints = clamped.map((p, idx) => {
+        const xRatio = Math.max(0, Math.min(1, (p.at - cycle.startAt) / span));
+        const prev = idx > 0 ? clamped[idx - 1] : null;
+        const pct = Math.round(p.remaining * 1e3) / 10;
+        const deltaPct = prev ? Math.round((p.remaining - prev.remaining) * 1e3) / 10 : null;
+        return {
+          at: p.at,
+          remaining: p.remaining,
+          pct,
+          deltaPct,
+          x: padL + xRatio * plotW,
+          y: padT + (1 - p.remaining) * plotH
+        };
+      });
+      let pathD = "";
+      let areaD = "";
+      if (plotPoints.length >= 2) {
+        pathD = plotPoints.map((p, i) => `${i === 0 ? "M" : "L"} ${fmt12(p.x)},${fmt12(p.y)}`).join(" ");
+        const last = plotPoints.at(-1);
+        const first = plotPoints[0];
+        areaD = `${pathD} L ${fmt12(last.x)},${fmt12(baseY)} L ${fmt12(first.x)},${fmt12(baseY)} Z`;
+      }
+      const nowX = nowMs > cycle.startAt && nowMs < cycle.endAt ? padL + (nowMs - cycle.startAt) / span * plotW : null;
+      const ticks = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+        const ts = cycle.startAt + span * ratio;
+        const parts = formatZonedParts(ts, timeZone);
+        return {
+          ratio,
+          x: padL + ratio * plotW,
+          label: cycle.window === "5h" ? parts.hm : parts.md
+        };
+      });
+      const latestRemaining = plotPoints.at(-1)?.remaining ?? null;
+      let forecast = null;
+      let forecastSegment = null;
+      if (cycle.source === "live" && !cycle.idle) {
+        const liveRemaining = typeof cycle.remaining === "number" && Number.isFinite(cycle.remaining) ? Math.max(0, Math.min(1, cycle.remaining)) : latestRemaining;
+        if (typeof liveRemaining === "number") {
+          forecast = quotaForecast(
+            {
+              id: `${cycle.window}-trend`,
+              amount: liveRemaining,
+              available: true,
+              remaining: liveRemaining,
+              resetAt: new Date(cycle.endAt).toISOString(),
+              expired: false,
+              description: "",
+              disabled: false
+            },
+            cycle.window,
+            nowMs
+          );
+        }
+      }
+      if (forecast && forecast.forecastReady && forecast.outlook !== "idle" && plotPoints.length >= 1) {
+        const last = plotPoints.at(-1);
+        if (last.at < cycle.endAt) {
+          let endAt = null;
+          let endRemaining = null;
+          if (forecast.willExhaust && forecast.exhaustInMs !== null) {
+            endAt = Math.min(cycle.endAt, Math.max(last.at, nowMs + forecast.exhaustInMs));
+            endRemaining = 0;
+          } else if (typeof forecast.projectedRemaining === "number") {
+            endAt = cycle.endAt;
+            endRemaining = Math.max(0, Math.min(1, forecast.projectedRemaining));
+          }
+          if (endAt !== null && endRemaining !== null) {
+            const endRatio = Math.max(0, Math.min(1, (endAt - cycle.startAt) / span));
+            const x2 = padL + endRatio * plotW;
+            const y2 = padT + (1 - endRemaining) * plotH;
+            const segTone = forecast.willExhaust ? "red" : forecast.outlook === "tight" ? "yellow" : "green";
+            forecastSegment = {
+              x1: last.x,
+              y1: last.y,
+              x2,
+              y2,
+              endAt,
+              endRemaining,
+              endPct: Math.round(endRemaining * 1e3) / 10,
+              willExhaust: forecast.willExhaust,
+              exhaustInMs: forecast.exhaustInMs,
+              earlyByMs: forecast.earlyByMs,
+              projectedRemaining: forecast.projectedRemaining,
+              tone: segTone
+            };
+          }
+        }
+      }
+      return {
+        width,
+        height,
+        padL,
+        padR,
+        padT,
+        padB,
+        plotW,
+        plotH,
+        baseY,
+        points: plotPoints,
+        pathD,
+        areaD,
+        nowX,
+        ticks,
+        latestRemaining,
+        tone: classifyQuotaTone(latestRemaining),
+        forecast,
+        forecastSegment
+      };
+    }
+
+    // src/ui/usage-modal/quota-trend.ts
+    var SVG_NS3 = "http://www.w3.org/2000/svg";
+    function svgEl2(tag, attrs = {}, txt) {
+      const n = document.createElementNS(SVG_NS3, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+      if (txt !== void 0) n.textContent = txt;
+      return n;
+    }
+    function toneCssVar(tone) {
+      if (tone === "red") return "var(--pulse-quota-red, var(--pulse-danger))";
+      if (tone === "yellow") return "var(--pulse-quota-yellow, var(--pulse-warning))";
+      return "var(--pulse-quota-green, var(--pulse-success))";
+    }
+    function renderQuotaTrend(ctx, tooltip) {
+      const { $, view, text, state, w } = ctx;
+      const section = $("quota-trend-section");
+      const toggleBtn = $("quota-trend-toggle");
+      const contentEl = $("quota-trend-content");
+      const controlsEl = $("quota-trend-controls");
+      const statusEl = $("quota-trend-status");
+      const host = $("quota-trend-chart");
+      const legendEl = $("quota-trend-legend");
+      if (!section || !host) return;
+      if (state.tab !== "details") {
+        section.hidden = true;
+        return;
+      }
+      section.hidden = false;
+      toggleBtn?.setAttribute("aria-expanded", String(state.quotaTrendExpanded));
+      if (contentEl) contentEl.hidden = !state.quotaTrendExpanded;
+      if (controlsEl) controlsEl.hidden = state.period === "cycle";
+      for (const b of view.querySelectorAll("[data-quota-card-window]")) {
+        b.setAttribute("aria-pressed", String(b.dataset.quotaCardWindow === state.cycleWindow));
+      }
+      const snap = state.cycleData;
+      const tz = snap?.timeZone || state.value?.timeZone || "Asia/Shanghai";
+      const windowLabel = state.cycleWindow === "5h" ? w("5h \u7A97\u53E3", "5h window") : w("\u5468\u7A97\u53E3", "Weekly window");
+      const groupName = snap?.selectedGroupName || "";
+      const cycleRange = snap?.cycle && state.period !== "cycle" ? formatQuotaCycleRange(snap.cycle, tz) : "";
+      text("quota-trend-title", w("\u5269\u4F59\u989D\u5EA6\u8D8B\u52BF", "Remaining Quota Trend"));
+      text("quota-trend-subtitle", [groupName, windowLabel, cycleRange].filter(Boolean).join(" \xB7 "));
+      if (statusEl) {
+        statusEl.className = "quota-trend-status";
+        statusEl.textContent = "";
+        statusEl.hidden = true;
+        statusEl.removeAttribute("title");
+      }
+      if (legendEl) {
+        legendEl.replaceChildren();
+        legendEl.hidden = true;
+      }
+      const rawPoints = snap?.quotaHistory || [];
+      const geo = snap?.cycle ? buildQuotaTrendGeometry({
+        cycle: snap.cycle,
+        points: rawPoints,
+        timeZone: tz
+      }) : null;
+      if (statusEl && snap?.cycle && geo) {
+        const rem = typeof geo.latestRemaining === "number" ? geo.latestRemaining : typeof snap.cycle.remaining === "number" && Number.isFinite(snap.cycle.remaining) ? Math.max(0, Math.min(1, snap.cycle.remaining)) : null;
+        const remTone = classifyQuotaTone(rem);
+        const remText = rem !== null ? w(`\u5269 ${Math.round(rem * 100)}%`, `${Math.round(rem * 100)}% left`) : "";
+        let statusText = remText;
+        let statusTone = remTone;
+        if (snap.cycle.idle) {
+          statusText = w("\u6EE1\u989D\u7A7A\u95F2 100%", "Idle 100%");
+          statusTone = "green";
+        } else if (snap.cycle.source === "live" && geo.forecast) {
+          const f = geo.forecast;
+          if (f.willExhaust) {
+            statusText = [remText, w(`\u9884\u8BA1 ${shortEta(f.exhaustInMs)} \u540E\u8017\u5C3D`, `Depletes in ${shortEta(f.exhaustInMs)}`)].filter(Boolean).join(" \xB7 ");
+            statusTone = "red";
+            if (f.earlyByMs !== null) {
+              statusEl.title = w(
+                `\u8F83\u5468\u671F\u91CD\u7F6E\u63D0\u524D\u7EA6 ${shortEta(f.earlyByMs)}\uFF08\u6309\u5F53\u524D\u6D88\u8017\u8282\u594F\u4F30\u7B97\uFF09`,
+                `${shortEta(f.earlyByMs)} before reset at current pace`
+              );
+            }
+          } else if (f.warmingUp) {
+            statusText = [remText, w("\u9884\u70ED\u4E2D", "Warming up")].filter(Boolean).join(" \xB7 ");
+            statusTone = rem !== null ? remTone : "muted";
+          } else if (f.forecastReady && f.outlook !== "idle" && typeof f.projectedRemaining === "number") {
+            statusText = [
+              remText,
+              w(`\u9884\u8BA1\u7ED3\u675F\u5269 ${Math.round(f.projectedRemaining * 100)}%`, `Est. ${Math.round(f.projectedRemaining * 100)}% left`)
+            ].filter(Boolean).join(" \xB7 ");
+            statusTone = f.outlook === "tight" ? "yellow" : remTone;
+          }
+        }
+        if (statusText) {
+          statusEl.hidden = false;
+          statusEl.className = `quota-trend-status is-${statusTone}`;
+          statusEl.textContent = statusText;
+        }
+      }
+      if (!state.quotaTrendExpanded) return;
+      if (state.cycleLoading && !snap?.cycle) {
+        host.replaceChildren(createDomNode("div", "quota-trend-empty", w("\u6B63\u5728\u52A0\u8F7D\u989D\u5EA6\u8D70\u52BF\u2026", "Loading quota trend\u2026")));
+        return;
+      }
+      if (!snap?.cycle || !geo) {
+        host.replaceChildren(
+          createDomNode("div", "quota-trend-empty", formatQuotaCycleEmptyMessage(snap, state.cycleWindow, w))
+        );
+        return;
+      }
+      if (!rawPoints.length) {
+        host.replaceChildren(
+          createDomNode(
+            "div",
+            "quota-trend-empty",
+            w("\u8BE5\u5468\u671F\u6682\u65E0\u672C\u5730\u7F13\u5B58\u989D\u5EA6\u91C7\u6837\u8BB0\u5F55", "No cached quota samples recorded in this cycle")
+          )
+        );
+        return;
+      }
+      const strokeColor = toneCssVar(geo.tone);
+      const svg = svgEl2("svg", {
+        viewBox: `0 0 ${geo.width} ${geo.height}`,
+        width: "100%",
+        height: geo.height,
+        preserveAspectRatio: "none"
+      });
+      svg.style.overflow = "visible";
+      const defs = svgEl2("defs");
+      const grad = svgEl2("linearGradient", { id: "quota-trend-area-grad", x1: "0", y1: "0", x2: "0", y2: "1" });
+      grad.append(
+        svgEl2("stop", { offset: "0%", "stop-color": strokeColor, "stop-opacity": "0.26" }),
+        svgEl2("stop", { offset: "100%", "stop-color": strokeColor, "stop-opacity": "0.02" })
+      );
+      defs.append(grad);
+      svg.append(defs);
+      for (const r of [0, 0.25, 0.5, 0.75, 1]) {
+        const gy = geo.padT + geo.plotH * (1 - r);
+        const isMajor = r === 0 || r === 0.5 || r === 1;
+        svg.append(
+          svgEl2("line", {
+            x1: geo.padL,
+            y1: gy.toFixed(1),
+            x2: geo.padL + geo.plotW,
+            y2: gy.toFixed(1),
+            stroke: "var(--pulse-separator)",
+            "stroke-opacity": isMajor ? "1" : "0.45",
+            "stroke-width": "1",
+            ...isMajor ? {} : { "stroke-dasharray": "2 3" }
+          })
+        );
+        if (isMajor) {
+          svg.append(
+            svgEl2(
+              "text",
+              {
+                x: geo.padL - 6,
+                y: (gy + 3).toFixed(1),
+                "text-anchor": "end",
+                fill: "var(--pulse-muted)",
+                "font-size": "9.5"
+              },
+              `${Math.round(r * 100)}%`
+            )
+          );
+        }
+      }
+      if (geo.nowX !== null) {
+        svg.append(
+          svgEl2("line", {
+            x1: geo.nowX.toFixed(1),
+            y1: geo.padT,
+            x2: geo.nowX.toFixed(1),
+            y2: geo.baseY,
+            stroke: "var(--pulse-muted)",
+            "stroke-opacity": "0.5",
+            "stroke-width": "1",
+            "stroke-dasharray": "3 3"
+          }),
+          svgEl2(
+            "text",
+            {
+              x: geo.nowX.toFixed(1),
+              y: Math.max(9, geo.padT - 5),
+              "text-anchor": "middle",
+              fill: "var(--pulse-muted)",
+              "font-size": "9"
+            },
+            w("\u73B0\u5728", "Now")
+          )
+        );
+      }
+      if (geo.areaD && geo.pathD) {
+        svg.append(
+          svgEl2("path", { d: geo.areaD, fill: "url(#quota-trend-area-grad)", class: "quota-trend-area" }),
+          svgEl2("path", {
+            d: geo.pathD,
+            fill: "none",
+            stroke: strokeColor,
+            "stroke-width": "2",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            class: "quota-trend-line"
+          })
+        );
+      }
+      const fSeg = geo.forecastSegment;
+      let forecastDot = null;
+      if (fSeg) {
+        const segColor = toneCssVar(fSeg.tone);
+        svg.append(
+          svgEl2("line", {
+            x1: fSeg.x1.toFixed(1),
+            y1: fSeg.y1.toFixed(1),
+            x2: fSeg.x2.toFixed(1),
+            y2: fSeg.y2.toFixed(1),
+            stroke: segColor,
+            "stroke-opacity": "0.85",
+            "stroke-width": "1.8",
+            "stroke-dasharray": "4 3",
+            "stroke-linecap": "round",
+            class: "quota-trend-forecast-line"
+          })
+        );
+        forecastDot = svgEl2("circle", {
+          class: "quota-trend-forecast-dot",
+          cx: fSeg.x2.toFixed(1),
+          cy: fSeg.y2.toFixed(1),
+          r: "3.6",
+          fill: "var(--pulse-background)",
+          stroke: segColor,
+          "stroke-width": "2"
+        });
+        svg.append(forecastDot);
+      }
+      const crosshair = svgEl2("line", {
+        class: "hourly-crosshair",
+        x1: "0",
+        y1: geo.padT,
+        x2: "0",
+        y2: geo.baseY,
+        stroke: strokeColor,
+        "stroke-opacity": "0.5",
+        "stroke-width": "1",
+        "stroke-dasharray": "2 2"
+      });
+      crosshair.style.opacity = "0";
+      const focusRing = svgEl2("circle", {
+        class: "hourly-focus-ring",
+        cx: "0",
+        cy: "0",
+        r: "5.5",
+        fill: "none",
+        stroke: strokeColor,
+        "stroke-opacity": "0.75",
+        "stroke-width": "1.5"
+      });
+      focusRing.style.opacity = "0";
+      svg.append(crosshair);
+      const circles = geo.points.map((pt, idx) => {
+        const isEdge = idx === 0 || idx === geo.points.length - 1;
+        const baseR = geo.points.length === 1 ? "4" : isEdge ? "3" : "2.2";
+        const c = svgEl2("circle", {
+          class: "hourly-pt",
+          cx: pt.x.toFixed(1),
+          cy: pt.y.toFixed(1),
+          r: baseR,
+          fill: strokeColor,
+          "fill-opacity": isEdge ? "1" : "0.85"
+        });
+        svg.append(c);
+        return { c, baseR };
+      });
+      svg.append(focusRing);
+      for (const tk of geo.ticks) {
+        svg.append(
+          svgEl2(
+            "text",
+            {
+              x: tk.x.toFixed(1),
+              y: geo.height - 5,
+              "text-anchor": tk.ratio === 0 ? "start" : tk.ratio === 1 ? "end" : "middle",
+              fill: "var(--pulse-muted)",
+              "font-size": "9.5"
+            },
+            tk.label
+          )
+        );
+      }
+      geo.points.forEach((pt, idx) => {
+        const leftEdge = idx === 0 ? geo.padL : (geo.points[idx - 1].x + pt.x) / 2;
+        const rightEdge = idx === geo.points.length - 1 ? fSeg && fSeg.x2 - pt.x >= 6 ? Math.max(pt.x + 8, Math.min(geo.padL + geo.plotW, (pt.x + fSeg.x2) / 2)) : geo.padL + geo.plotW : (pt.x + geo.points[idx + 1].x) / 2;
+        const hitW = Math.max(10, rightEdge - leftEdge);
+        const hitX = Math.max(geo.padL, Math.min(geo.padL + geo.plotW - hitW, leftEdge));
+        const hit = svgEl2("rect", {
+          x: hitX.toFixed(1),
+          y: geo.padT,
+          width: hitW.toFixed(1),
+          height: geo.plotH,
+          fill: "transparent"
+        });
+        hit.style.cursor = "pointer";
+        const circle = circles[idx];
+        hit.addEventListener("pointerenter", () => {
+          crosshair.setAttribute("x1", pt.x.toFixed(1));
+          crosshair.setAttribute("x2", pt.x.toFixed(1));
+          crosshair.setAttribute("stroke", strokeColor);
+          crosshair.style.opacity = "1";
+          focusRing.setAttribute("cx", pt.x.toFixed(1));
+          focusRing.setAttribute("cy", pt.y.toFixed(1));
+          focusRing.setAttribute("stroke", strokeColor);
+          focusRing.style.opacity = "1";
+          circle.c.setAttribute("r", "4.2");
+          const deltaStr = pt.deltaPct === null || Math.abs(pt.deltaPct) < 0.05 ? "" : `${pt.deltaPct > 0 ? "+" : ""}${pt.deltaPct.toFixed(1)}%`;
+          const nodes = [
+            createDomNode("div", "tip-title", formatQuotaTrendDateTime(pt.at, tz)),
+            createDomNode("strong", "", w(`\u5269\u4F59 ${pt.pct.toFixed(1)}%`, `${pt.pct.toFixed(1)}% left`))
+          ];
+          if (deltaStr) {
+            nodes.push(createDomNode("div", "muted", w(`\u8F83\u4E0A\u4E00\u91C7\u6837 ${deltaStr}`, `${deltaStr} vs prior sample`)));
+          }
+          tooltip.showNodes(hit, nodes);
+        });
+        hit.addEventListener("pointerleave", () => {
+          crosshair.style.opacity = "0";
+          focusRing.style.opacity = "0";
+          circle.c.setAttribute("r", circle.baseR);
+          tooltip.hide();
+        });
+        svg.append(hit);
+      });
+      if (fSeg && forecastDot && fSeg.x2 - fSeg.x1 >= 6) {
+        const segColor = toneCssVar(fSeg.tone);
+        const fStart = Math.max(fSeg.x1 + 8, Math.min(fSeg.x2 - 14, (fSeg.x1 + fSeg.x2) / 2));
+        const fEnd = Math.min(geo.padL + geo.plotW, Math.max(fStart + 14, fSeg.x2 + 12));
+        const fHitW = Math.max(10, fEnd - fStart);
+        const fHitX = Math.max(geo.padL, Math.min(geo.padL + geo.plotW - fHitW, fStart));
+        const fHit = svgEl2("rect", {
+          x: fHitX.toFixed(1),
+          y: geo.padT,
+          width: fHitW.toFixed(1),
+          height: geo.plotH,
+          fill: "transparent"
+        });
+        fHit.style.cursor = "pointer";
+        fHit.addEventListener("pointerenter", () => {
+          crosshair.setAttribute("x1", fSeg.x2.toFixed(1));
+          crosshair.setAttribute("x2", fSeg.x2.toFixed(1));
+          crosshair.setAttribute("stroke", segColor);
+          crosshair.style.opacity = "1";
+          focusRing.setAttribute("cx", fSeg.x2.toFixed(1));
+          focusRing.setAttribute("cy", fSeg.y2.toFixed(1));
+          focusRing.setAttribute("stroke", segColor);
+          focusRing.style.opacity = "1";
+          forecastDot.setAttribute("r", "4.6");
+          const nodes = fSeg.willExhaust ? [
+            createDomNode(
+              "div",
+              "tip-title",
+              w(`\u9884\u8BA1\u8017\u5C3D \xB7 ${formatQuotaTrendDateTime(fSeg.endAt, tz)}`, `Projected depletion \xB7 ${formatQuotaTrendDateTime(fSeg.endAt, tz)}`)
+            ),
+            createDomNode("strong", "", w(`\u7EA6 ${shortEta(fSeg.exhaustInMs)} \u540E\u8017\u5C3D`, `Depletes in ${shortEta(fSeg.exhaustInMs)}`)),
+            createDomNode(
+              "div",
+              "muted",
+              w(`\u8F83\u5468\u671F\u91CD\u7F6E\u63D0\u524D ${shortEta(fSeg.earlyByMs)}\uFF08\u6309\u5F53\u524D\u8282\u594F\uFF09`, `${shortEta(fSeg.earlyByMs)} before reset (current pace)`)
+            )
+          ] : [
+            createDomNode(
+              "div",
+              "tip-title",
+              w(`\u5468\u671F\u91CD\u7F6E \xB7 ${formatQuotaTrendDateTime(fSeg.endAt, tz)}`, `Cycle reset \xB7 ${formatQuotaTrendDateTime(fSeg.endAt, tz)}`)
+            ),
+            createDomNode("strong", "", w(`\u9884\u8BA1\u7ED3\u675F\u5269 ${fSeg.endPct.toFixed(0)}%`, `Est. ${fSeg.endPct.toFixed(0)}% left`)),
+            createDomNode("div", "muted", w("\u6309\u5F53\u524D\u5468\u671F\u6D88\u8017\u8282\u594F\u7EBF\u6027\u5916\u63A8", "Linear projection at current pace"))
+          ];
+          tooltip.showNodes(fHit, nodes);
+        });
+        fHit.addEventListener("pointerleave", () => {
+          crosshair.style.opacity = "0";
+          focusRing.style.opacity = "0";
+          forecastDot.setAttribute("r", "3.6");
+          tooltip.hide();
+        });
+        svg.append(fHit);
+      }
+      if (legendEl && fSeg) {
+        const items = [];
+        const addLegendItem = (swatchClass, label, color) => {
+          const item = createDomNode("span", "quota-legend-item");
+          const sw = createDomNode("i", `quota-legend-swatch ${swatchClass}`);
+          sw.style.setProperty("--swatch-color", color);
+          item.append(sw, document.createTextNode(label));
+          items.push(item);
+        };
+        addLegendItem("is-solid", w("\u5269\u4F59\u989D\u5EA6", "Remaining quota"), strokeColor);
+        addLegendItem("is-dashed", w("\u7EBF\u6027\u9884\u6D4B", "Forecast"), toneCssVar(fSeg.tone));
+        legendEl.hidden = false;
+        legendEl.replaceChildren(...items);
+      }
+      if (geo.points.length === 1) {
+        host.replaceChildren(
+          svg,
+          createDomNode(
+            "div",
+            "quota-trend-note",
+            w("\u5DF2\u8BB0\u5F55 1 \u4E2A\u672C\u5730\u7F13\u5B58\u70B9\uFF0C\u989D\u5EA6\u53D8\u52A8\u540E\u5C06\u81EA\u52A8\u8FDE\u6210\u6298\u7EBF", "1 cached sample recorded; line connects as quota changes")
+          )
+        );
+        return;
+      }
+      host.replaceChildren(svg);
+    }
+
     // src/ui/usage-modal/stacked-bar.ts
     function createStackedBarController(ctx, dayIndex, palette, tooltip, getQuery, handlers = {}) {
       const { $, view, state, root, text, w, compactNum } = ctx;
@@ -6319,7 +7121,7 @@ module.exports = function createUsageDashboard(...args) {
         tooltip.hide();
         const isCycle = state.period === "cycle";
         const dim = isCycle ? "model" : state.dimension;
-        if (isCycle) handlers.onQuotaCycle?.();
+        handlers.onQuotaCycle?.();
         if (state.period === "custom") {
           state.customStart ||= addDays(state.value.today, -14);
           state.customEnd ||= state.value.today;
@@ -6592,8 +7394,13 @@ module.exports = function createUsageDashboard(...args) {
         }
         if (dim === "project") handlers.onRenderProjectDetail?.();
         else renderHourlySpline(ctx, dayIndex, tooltip);
+        renderQuotaTrend(ctx, tooltip);
       };
-      return { renderChart, updateDrilldownView };
+      const renderQuotaTrendOnly = () => {
+        handlers.onSyncPickers?.();
+        renderQuotaTrend(ctx, tooltip);
+      };
+      return { renderChart, renderQuotaTrendOnly, updateDrilldownView };
     }
 
     // src/ui/usage-modal/tooltip.ts
@@ -6769,6 +7576,7 @@ module.exports = function createUsageDashboard(...args) {
         opener: null,
         selectedBar: null,
         hourlyExpanded: true,
+        quotaTrendExpanded: true,
         customStart: "",
         customEnd: "",
         disposed: false,
@@ -6949,6 +7757,7 @@ module.exports = function createUsageDashboard(...args) {
           if (!state.disposed && myEpoch === cycleReqEpoch) {
             state.cycleLoading = false;
             if (state.tab === "details" && state.period === "cycle") chart.renderChart();
+            else if (state.tab === "details") chart.renderQuotaTrendOnly();
           }
         }
       };
@@ -7032,6 +7841,9 @@ module.exports = function createUsageDashboard(...args) {
         tooltip,
         heatmap,
         chart,
+        onRequestQuotaCycle: () => {
+          void ensureQuotaCycleUsage();
+        },
         onCloseExtraPopovers: () => requestLogs.closeSubPopovers(),
         render
       });
@@ -7054,13 +7866,33 @@ module.exports = function createUsageDashboard(...args) {
         themeObserver.observe(options.root.host, { attributes: true, attributeFilter: ["data-pulse-theme", "style"] });
       }
       return {
-        open(data, trigger) {
+        open(data, trigger, openOptions) {
           if (!data || state.disposed) return;
           state.accountKey = data.accountKey;
           state.value = data;
           state.opener = trigger ?? null;
           state.year ||= data.today.slice(0, 4);
           state.anchor ||= data.today;
+          if (openOptions) {
+            if (openOptions.tab === "overview" || openOptions.tab === "details" || openOptions.tab === "logs") {
+              state.tab = openOptions.tab;
+            }
+            if (openOptions.period === "day" || openOptions.period === "week" || openOptions.period === "month" || openOptions.period === "cycle" || openOptions.period === "custom") {
+              state.period = openOptions.period;
+            }
+            if (openOptions.quotaGroupId !== void 0) {
+              state.cycleGroupId = openOptions.quotaGroupId || null;
+              state.cycleOffset = 0;
+            }
+            if (openOptions.quotaWindow === "5h" || openOptions.quotaWindow === "weekly") {
+              state.cycleWindow = openOptions.quotaWindow;
+              state.cycleOffset = 0;
+            }
+            if (openOptions.focusQuotaTrend) {
+              state.quotaTrendExpanded = true;
+            }
+            state.selectedBar = null;
+          }
           state.cycleDataKey = "";
           state.logsDataKey = "";
           overviewInsights.invalidate();
@@ -7069,6 +7901,11 @@ module.exports = function createUsageDashboard(...args) {
           events.loadPreferencesIfNeeded();
           render();
           focusTrap.present();
+          if (openOptions?.focusQuotaTrend) {
+            requestAnimationFrame(() => {
+              $("quota-trend-section")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            });
+          }
         },
         update(data) {
           if (state.disposed) return;

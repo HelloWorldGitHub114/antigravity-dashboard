@@ -112,6 +112,9 @@ export function renderHeaderAndLabels(ctx: UsageDomContext, hostLabel: string): 
   for (const b of view.querySelectorAll<HTMLElement>('[data-cycle-window]')) {
     b.textContent = cycleWindowLabels[b.dataset.cycleWindow || ''] || '';
   }
+  for (const b of view.querySelectorAll<HTMLElement>('[data-quota-card-window]')) {
+    b.textContent = cycleWindowLabels[b.dataset.quotaCardWindow || ''] || '';
+  }
 
   $('overview-tab')?.setAttribute('aria-selected', String(state.tab === 'overview'));
   $('details-tab')?.setAttribute('aria-selected', String(state.tab === 'details'));

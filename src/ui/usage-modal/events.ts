@@ -40,12 +40,13 @@ export function bindUsageModalEvents(
     tooltip: TooltipController;
     heatmap: HeatmapController;
     chart: StackedBarController;
+    onRequestQuotaCycle?: () => void;
     onCloseExtraPopovers?: () => boolean;
     render: () => void;
   },
 ): UsageEventsCleanup {
   const { $, view, page, dialog, state, text, zh, w } = ctx;
-  const { palette, dayIndex, tooltip, heatmap, chart, onCloseExtraPopovers, render } = deps;
+  const { palette, dayIndex, tooltip, heatmap, chart, onRequestQuotaCycle, onCloseExtraPopovers, render } = deps;
 
   const applyUsageFontScale = (scale: unknown): void => {
     const resolved = String(resolveFontScale(scale));
@@ -192,6 +193,35 @@ export function bindUsageModalEvents(
         })
       : null;
 
+  const qcgTrigger = $<HTMLButtonElement>('quota-card-group-trigger');
+  const qcgMenu = $('quota-card-group-menu');
+  const qcgLabel = $('quota-card-group-label');
+  const quotaCardGroupPicker =
+    qcgTrigger && qcgMenu && qcgLabel
+      ? createPopoverListbox({
+          trigger: qcgTrigger,
+          menu: qcgMenu,
+          labelEl: qcgLabel,
+          dialog,
+          view,
+          setMarkup: options.setMarkup,
+          getSelected: () => state.cycleGroupId || state.cycleData?.selectedGroupId || '',
+          placeholder: () => w('选择额度池', 'Quota pool'),
+          onSelect: (val) => {
+            state.cycleGroupId = val || null;
+            state.cycleOffset = 0;
+            state.disabledModels.clear();
+            if (state.period === 'cycle') {
+              state.selectedBar = null;
+              chart.renderChart();
+            } else {
+              onRequestQuotaCycle?.();
+              chart.renderQuotaTrendOnly();
+            }
+          },
+        })
+      : null;
+
   const datePicker = createRangeDatePicker(ctx, dayIndex, (pickedDate) => {
     state.selectedBar = null;
     state.anchor = pickedDate;
@@ -215,21 +245,21 @@ export function bindUsageModalEvents(
       w('视图模式', 'View mode'),
     );
     const cycleGroups = state.cycleData?.groups || [];
-    cycleGroupPicker?.setOptions(
-      cycleGroups.map((g) => {
-        const rem = state.cycleWindow === '5h' ? g.fiveHourRemaining : g.weeklyRemaining;
-        const resetAt = state.cycleWindow === '5h' ? g.fiveHourResetAt : g.weeklyResetAt;
-        const hint =
-          typeof rem === 'number' && Number.isFinite(rem)
-            ? rem >= 0.9995 && !resetAt
-              ? w('满额空闲', 'Idle 100%')
-              : w(`剩 ${Math.round(rem * 100)}%`, `${Math.round(rem * 100)}% left`)
-            : undefined;
-        return { value: g.id, label: g.name || g.id, hint };
-      }),
-      w('额度池', 'Quota pool'),
-    );
+    const cycleGroupOpts = cycleGroups.map((g) => {
+      const rem = state.cycleWindow === '5h' ? g.fiveHourRemaining : g.weeklyRemaining;
+      const resetAt = state.cycleWindow === '5h' ? g.fiveHourResetAt : g.weeklyResetAt;
+      const hint =
+        typeof rem === 'number' && Number.isFinite(rem)
+          ? rem >= 0.9995 && !resetAt
+            ? w('满额空闲', 'Idle 100%')
+            : w(`剩 ${Math.round(rem * 100)}%`, `${Math.round(rem * 100)}% left`)
+          : undefined;
+      return { value: g.id, label: g.name || g.id, hint };
+    });
+    cycleGroupPicker?.setOptions(cycleGroupOpts, w('额度池', 'Quota pool'));
+    quotaCardGroupPicker?.setOptions(cycleGroupOpts, w('额度池', 'Quota pool'));
     if (cgTrigger) cgTrigger.disabled = cycleGroups.length <= 1;
+    if (qcgTrigger) qcgTrigger.disabled = cycleGroups.length <= 1;
     datePicker.syncTrigger();
     fontPopover?.localize();
   };
@@ -250,6 +280,10 @@ export function bindUsageModalEvents(
     }
     if (cycleGroupPicker?.isOpen()) {
       cycleGroupPicker.close();
+      closed = true;
+    }
+    if (quotaCardGroupPicker?.isOpen()) {
+      quotaCardGroupPicker.close();
       closed = true;
     }
     if (fontPopover?.element.matches(':popover-open')) {
@@ -319,6 +353,33 @@ export function bindUsageModalEvents(
       chart.renderChart();
     });
   }
+  for (const b of view.querySelectorAll<HTMLElement>('[data-quota-card-window]')) {
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const next: QuotaCycleWindow = b.dataset.quotaCardWindow === '5h' ? '5h' : 'weekly';
+      if (state.cycleWindow === next) {
+        if (!state.quotaTrendExpanded) {
+          state.quotaTrendExpanded = true;
+          chart.renderQuotaTrendOnly();
+        }
+        return;
+      }
+      state.cycleWindow = next;
+      state.cycleOffset = 0;
+      state.quotaTrendExpanded = true;
+      if (state.period === 'cycle') {
+        state.selectedBar = null;
+        chart.renderChart();
+      } else {
+        onRequestQuotaCycle?.();
+        chart.renderQuotaTrendOnly();
+      }
+    });
+  }
+  $('quota-trend-toggle')?.addEventListener('click', () => {
+    state.quotaTrendExpanded = !state.quotaTrendExpanded;
+    chart.renderQuotaTrendOnly();
+  });
 
   const handleCustomChange = (): void => {
     const s = $<HTMLInputElement>('custom-start')?.value || '';
@@ -458,6 +519,7 @@ export function bindUsageModalEvents(
       dimPicker?.dispose();
       modelViewPicker?.dispose();
       cycleGroupPicker?.dispose();
+      quotaCardGroupPicker?.dispose();
       datePicker.dispose();
       fontPopover?.dispose();
     },

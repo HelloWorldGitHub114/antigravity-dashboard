@@ -8,12 +8,14 @@ import {
   UsageLedger,
   queryQuotaCycleUsage,
   recordQuotaCycleBoundaries,
+  recordQuotaHistorySamples,
 } from '../usage.mjs';
 import {
   buildQuotaCycleView,
   formatQuotaCycleRange,
   formatQuotaCycleStatus,
 } from '../../../src/ui/usage-modal/quota-cycle.ts';
+import { buildQuotaTrendGeometry } from '../../../src/ui/usage-modal/quota-trend-helpers.ts';
 
 const hash = (s) => createHash('sha256').update(s).digest('hex');
 
@@ -390,6 +392,7 @@ test('buildQuotaCycleView computes API USD cost, supports custom pricing overrid
         },
       },
     ],
+    quotaHistory: [],
     hours: Array(24).fill(0),
     totalTokens: 3_000_000,
     requests: 7,
@@ -435,4 +438,209 @@ test('buildQuotaCycleView computes API USD cost, supports custom pricing overrid
   // allRangeTotals 不受过滤影响，仍保留两模型用于图例展示
   assert.equal(Object.keys(filteredView.allRangeTotals.models).length, 2);
 });
+
+test('recordQuotaHistorySamples compresses plateaus, prunes >35d history, and feeds queryQuotaCycleUsage', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ag-quota-hist-'));
+  try {
+    const scope = hash('acct-hist');
+    const ledger = new UsageLedger(dir, { timeZone: 'Asia/Shanghai' });
+    const now = Date.now();
+    const cycleStart = now - 2 * 60 * 60 * 1000;
+    const cycleEnd = now + 3 * 60 * 60 * 1000;
+    const resetIso = new Date(cycleEnd).toISOString();
+
+    // 40 天前的陈旧采样点应在后续落盘时被自动裁剪
+    const oldAt = now - 40 * 24 * 60 * 60 * 1000;
+    assert.equal(
+      await recordQuotaHistorySamples(
+        ledger,
+        scope,
+        makeGroups({ geminiWeeklyReset: resetIso, gemini5hReset: resetIso, claudeWeeklyReset: resetIso, gemini5hRem: 0.99 }),
+        oldAt,
+      ),
+      true,
+    );
+
+    // 周期内变动采样 + 连续 3 次 0.80 平台采样（仅保留首尾两点，避免冗余膨胀）
+    const t1 = cycleStart + 10 * 60 * 1000;
+    const t2 = cycleStart + 25 * 60 * 1000;
+    const t3 = cycleStart + 40 * 60 * 1000;
+    const t4 = cycleStart + 55 * 60 * 1000;
+    const t5 = cycleStart + 70 * 60 * 1000;
+    await recordQuotaHistorySamples(
+      ledger,
+      scope,
+      makeGroups({ geminiWeeklyReset: resetIso, gemini5hReset: resetIso, claudeWeeklyReset: resetIso, gemini5hRem: 1.0 }),
+      t1,
+    );
+    await recordQuotaHistorySamples(
+      ledger,
+      scope,
+      makeGroups({ geminiWeeklyReset: resetIso, gemini5hReset: resetIso, claudeWeeklyReset: resetIso, gemini5hRem: 0.8 }),
+      t2,
+    );
+    // 短间隔同值将被防抖跳过，超过 10 分钟会顺延平台终点而非新增中间冗余点
+    await recordQuotaHistorySamples(
+      ledger,
+      scope,
+      makeGroups({ geminiWeeklyReset: resetIso, gemini5hReset: resetIso, claudeWeeklyReset: resetIso, gemini5hRem: 0.8 }),
+      t3,
+    );
+    await recordQuotaHistorySamples(
+      ledger,
+      scope,
+      makeGroups({ geminiWeeklyReset: resetIso, gemini5hReset: resetIso, claudeWeeklyReset: resetIso, gemini5hRem: 0.8 }),
+      t4,
+    );
+    await recordQuotaHistorySamples(
+      ledger,
+      scope,
+      makeGroups({ geminiWeeklyReset: resetIso, gemini5hReset: resetIso, claudeWeeklyReset: resetIso, gemini5hRem: 0.55 }),
+      t5,
+    );
+
+    const raw = JSON.parse(await readFile(join(dir, scope, 'quota-history.json'), 'utf8'));
+    const gemini5hStored = raw.samples.filter((s) => s.groupId === 'gemini' && s.window === '5h');
+    assert.equal(gemini5hStored.some((s) => s.at === oldAt), false);
+    // t1(1.0), t2(0.8), t4(0.8 顺延平台终点), t5(0.55) -> 共 4 条压缩记录
+    assert.deepEqual(
+      gemini5hStored.map((s) => [s.at, s.remaining]),
+      [
+        [t1, 1],
+        [t2, 0.8],
+        [t4, 0.8],
+        [t5, 0.55],
+      ],
+    );
+
+    const queried = await queryQuotaCycleUsage({
+      ledger,
+      liveGroups: makeGroups({
+        geminiWeeklyReset: resetIso,
+        gemini5hReset: resetIso,
+        claudeWeeklyReset: resetIso,
+        gemini5hRem: 0.42,
+      }),
+      activeScope: scope,
+      input: { scope, groupId: 'gemini', window: '5h', offset: 0 },
+    });
+    assert.ok(queried.quotaHistory.length >= 4);
+    assert.equal(queried.quotaHistory.at(-1).remaining, 0.42);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('buildQuotaTrendGeometry maps coordinates cleanly without overshoot and handles now marker', () => {
+  const startAt = Date.parse('2026-12-04T02:00:00Z');
+  const endAt = Date.parse('2026-12-04T07:00:00Z');
+  const geo = buildQuotaTrendGeometry({
+    cycle: { startAt, endAt, window: '5h' },
+    points: [
+      { at: startAt, remaining: 1 },
+      { at: startAt + (endAt - startAt) * 0.5, remaining: 0.5 },
+      { at: endAt, remaining: 0 },
+    ],
+    timeZone: 'Asia/Shanghai',
+    nowMs: startAt + (endAt - startAt) * 0.25,
+    width: 600,
+    height: 120,
+    padL: 40,
+    padR: 20,
+    padT: 10,
+    padB: 20,
+  });
+
+  assert.equal(geo.points.length, 3);
+  assert.equal(geo.points[0].x, 40);
+  assert.equal(geo.points[0].y, 10);
+  assert.equal(geo.points[1].x, 310);
+  assert.equal(geo.points[1].y, 55);
+  assert.equal(geo.points[2].x, 580);
+  assert.equal(geo.points[2].y, 100);
+  assert.equal(geo.points[1].deltaPct, -50);
+  assert.equal(geo.tone, 'red');
+  assert.ok(geo.nowX !== null && Math.abs(geo.nowX - 175) < 1e-6);
+  assert.equal(geo.ticks.length, 5);
+  assert.match(geo.ticks[0].label, /^\d{2}:\d{2}$/);
+  assert.match(geo.pathD, /^M 40\.0,10\.0 L 310\.0,55\.0 L 580\.0,100\.0$/);
+  assert.equal(geo.forecast, null);
+  assert.equal(geo.forecastSegment, null);
+});
+
+test('buildQuotaTrendGeometry computes forecast segment for live cycles and skips archived or idle cycles', () => {
+  // 1. 实时 5h 周期高速消耗（1 小时消耗 50%，预计 1 小时后提前耗尽）
+  const start5h = Date.parse('2026-12-04T00:00:00Z');
+  const end5h = start5h + 5 * 3600_000;
+  const now5h = start5h + 1 * 3600_000;
+  const liveExhaust = buildQuotaTrendGeometry({
+    cycle: { startAt: start5h, endAt: end5h, window: '5h', source: 'live', remaining: 0.5, idle: false },
+    points: [
+      { at: start5h, remaining: 1 },
+      { at: now5h, remaining: 0.5 },
+    ],
+    nowMs: now5h,
+    width: 600,
+    height: 120,
+    padL: 40,
+    padR: 20,
+    padT: 10,
+    padB: 20,
+  });
+
+  assert.equal(liveExhaust.forecast?.willExhaust, true);
+  assert.ok(liveExhaust.forecastSegment);
+  assert.equal(liveExhaust.forecastSegment.willExhaust, true);
+  assert.equal(liveExhaust.forecastSegment.endRemaining, 0);
+  assert.equal(liveExhaust.forecastSegment.y2, liveExhaust.baseY);
+  assert.ok(liveExhaust.forecastSegment.x2 > liveExhaust.forecastSegment.x1);
+  assert.ok(liveExhaust.forecastSegment.x2 < liveExhaust.padL + liveExhaust.plotW);
+  assert.equal(liveExhaust.forecastSegment.tone, 'red');
+
+  // 2. 实时周周期温和消耗（第 3 天剩 80%，预计结束不会耗尽，延伸到周期终点）
+  const startWeek = Date.parse('2026-12-01T00:00:00Z');
+  const endWeek = startWeek + 7 * 86400_000;
+  const nowWeek = startWeek + 3 * 86400_000;
+  const liveSteady = buildQuotaTrendGeometry({
+    cycle: { startAt: startWeek, endAt: endWeek, window: 'weekly', source: 'live', remaining: 0.8, idle: false },
+    points: [
+      { at: startWeek, remaining: 1 },
+      { at: nowWeek, remaining: 0.8 },
+    ],
+    nowMs: nowWeek,
+    width: 600,
+    height: 120,
+    padL: 40,
+    padR: 20,
+    padT: 10,
+    padB: 20,
+  });
+
+  assert.equal(liveSteady.forecast?.willExhaust, false);
+  assert.ok(liveSteady.forecastSegment);
+  assert.equal(liveSteady.forecastSegment.willExhaust, false);
+  assert.equal(liveSteady.forecastSegment.x2, liveSteady.padL + liveSteady.plotW);
+  assert.equal(liveSteady.forecastSegment.endRemaining, liveSteady.forecast?.projectedRemaining);
+
+  // 3. 历史归档与满额空闲周期不应生成预测线段
+  const archived = buildQuotaTrendGeometry({
+    cycle: { startAt: start5h, endAt: end5h, window: '5h', source: 'recorded', remaining: 0.5, idle: false },
+    points: [
+      { at: start5h, remaining: 1 },
+      { at: now5h, remaining: 0.5 },
+    ],
+    nowMs: now5h,
+  });
+  assert.equal(archived.forecast, null);
+  assert.equal(archived.forecastSegment, null);
+
+  const idle = buildQuotaTrendGeometry({
+    cycle: { startAt: start5h, endAt: end5h, window: '5h', source: 'live', remaining: 1, idle: true },
+    points: [{ at: start5h, remaining: 1 }],
+    nowMs: now5h,
+  });
+  assert.equal(idle.forecast, null);
+  assert.equal(idle.forecastSegment, null);
+});
+
 

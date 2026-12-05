@@ -43,7 +43,20 @@ export function renderChartSummaryAndTable(
             : state.cycleError || formatQuotaCycleEmptyMessage(state.cycleData, state.cycleWindow, w),
         ),
       );
+      tableHead.replaceChildren();
       tableBody.replaceChildren();
+      const emptyTr = createDomNode('tr');
+      const emptyTd = createDomNode(
+        'td',
+        'muted',
+        state.cycleLoading
+          ? w('正在加载额度周期模型明细…', 'Loading quota cycle breakdown…')
+          : state.cycleError || formatQuotaCycleEmptyMessage(state.cycleData, state.cycleWindow, w),
+      );
+      emptyTd.style.textAlign = 'center';
+      emptyTd.style.padding = '18px';
+      emptyTr.append(emptyTd);
+      tableBody.append(emptyTr);
     }
     return;
   }

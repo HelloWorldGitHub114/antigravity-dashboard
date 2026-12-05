@@ -252,9 +252,15 @@ function syncPopoverRow(
   if (!bucket) {
     setHidden(rowRef.row, true);
     delete rowRef.numsEl.dataset.resetAt;
+    delete rowRef.row.dataset.quotaGroupId;
+    delete rowRef.row.dataset.quotaWindow;
+    rowRef.row.classList.remove('is-clickable');
     return;
   }
   setHidden(rowRef.row, false);
+  rowRef.row.dataset.quotaGroupId = groupId;
+  rowRef.row.dataset.quotaWindow = windowKey;
+  rowRef.row.classList.add('is-clickable');
   setText(rowRef.labelEl, label);
   const pctText = percent(bucket.remaining);
   const resetText = bucket.resetAt ? language.countdown(bucket.resetAt, now, true) : '';
