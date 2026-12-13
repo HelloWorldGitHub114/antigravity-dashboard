@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3 — 2026-12-13
+
+- **Interactive Quota Trend Focus Zoom & Pan (`src/ui/usage-modal/{dom-shell,events,index,quota-trend-helpers,quota-trend,types,usage.css}.ts`)**:
+  - **Click-to-Focus Zoom**: clicking any node (or timestamp) on the Remaining Quota Trend curve immediately expands around that point (`16h` window for weekly cycles, `1.5h` for 5h cycles) with adaptive `MM/DD HH:mm` / `HH:mm` axis ticks and SVG `<clipPath>` rendering.
+  - **Long-Image Drag Pan & Non-Hijacking Wheel Zoom**: once zoomed in, drag horizontally anywhere on the plot with the left mouse button to pan smoothly across the full cycle, and scroll directly on the chart to zoom in/out seamlessly (mouse-wheel zoom automatically yields back to normal page scrolling when zoomed all the way out or while unzoomed).
+  - **Double-Click Reset, Step Buttons & Nearest-Point Snapping**: double-click the chart or use the contextual `− / + / Reset` controls to adjust or exit zoom; lock the card at a crisp `176px` aspect-safe height and replace bar-strip hover targets with horizontal nearest-point snapping (`findNearestQuotaTrendPoint`) for dense clusters.
+
 ## 1.0.2 — 2026-12-05
 
 - **Passive Local-Cache Quota Trend & Exhaustion Forecast Card (`src/contracts/usage.ts`, `src/telemetry/ledger/quota-cycles.ts`, `src/ui/usage-modal/{dom-shell,quota-trend-helpers,quota-trend,events,stacked-bar,index}.ts`)**: passively record remaining `5h` / `weekly` quota snapshots (including `100%` idle resets, RLE plateau compression, 10-minute heartbeats, and 35-day pruning) to `quota-history.json` with zero active polling, and render a collapsible `Remaining Quota Trend` curve + linear exhaustion forecast inside `Usage Details`.

@@ -2,7 +2,7 @@
   "name": "antigravity-dashboard",
   "displayName": "AGY Dashboard Plus · 全能用量看板",
   "description": "Zero-polling enhanced Antigravity usage & quota dashboard: 5h/weekly quota trend & exhaustion forecast, live TPS/TTFT/cache hit rate, context window, subagent tree, per-request logs, API USD estimates, client sources, and read-only safety audit on Windows, Linux and macOS (EN/ZH).",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "logo": "assets/logo.svg",
   "author": {
     "name": "HelloWorldGitHub114",
