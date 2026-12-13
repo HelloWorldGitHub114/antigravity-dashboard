@@ -233,15 +233,26 @@
 .quota-trend-status.is-muted { color: var(--pulse-muted); }
 .quota-trend-controls { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .quota-trend-controls[hidden] { display: none; }
+.quota-trend-actions { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.quota-trend-actions[hidden] { display: none; }
+.quota-trend-action-btn { display: inline-flex; align-items: center; justify-content: center; height: 24px; padding: 0 8px; border: 1px solid var(--pulse-border); border-radius: 7px; background: var(--pulse-background); color: var(--pulse-foreground); font-size: calc(10.5px * var(--pulse-usage-font-scale, 1)); font-weight: 500; cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.quota-trend-action-btn:hover { background: var(--pulse-hover); }
+.quota-trend-action-btn[hidden] { display: none; }
+.quota-trend-step-btn { width: 24px; padding: 0; font-size: calc(13px * var(--pulse-usage-font-scale, 1)); line-height: 1; }
 .picker-trigger-sm { height: 24px; padding: 0 8px; font-size: calc(10.5px * var(--pulse-usage-font-scale, 1)); }
 .quota-trend-content { padding: 10px 16px 14px; border-top: 1px solid var(--pulse-separator); }
 .quota-trend-content[hidden] { display: none; }
 .quota-trend-content:not([hidden]) { animation: pulse-reveal 160ms cubic-bezier(.22, 1, .36, 1); }
 .quota-trend-forecast-dot { transition: r 120ms ease; }
-.quota-trend-chart { width: 100%; overflow-x: auto; }
-.quota-trend-chart svg { width: 100%; max-width: 100%; height: auto; display: block; }
-.quota-trend-legend { display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex-wrap: wrap; margin-top: 6px; font-size: calc(10.5px * var(--pulse-usage-font-scale, 1)); color: var(--pulse-muted); }
+.quota-trend-chart { width: 100%; overflow: hidden; user-select: none; }
+.quota-trend-chart svg { width: 100%; max-width: 100%; height: 176px; display: block; touch-action: pan-y; }
+.quota-trend-overlay.is-focus { cursor: zoom-in; }
+.quota-trend-overlay.is-pan { cursor: grab; }
+.quota-trend-overlay.is-pan.is-dragging { cursor: grabbing; }
+.quota-trend-legend { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; margin-top: 6px; font-size: calc(10.5px * var(--pulse-usage-font-scale, 1)); color: var(--pulse-muted); }
 .quota-trend-legend[hidden] { display: none; }
+.quota-trend-hint { font-variant-numeric: tabular-nums; }
+.quota-trend-swatches { display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-left: auto; }
 .quota-legend-item { display: inline-flex; align-items: center; gap: 5px; }
 .quota-legend-swatch { display: inline-block; flex: none; }
 .quota-legend-swatch.is-solid { width: 14px; height: 2px; border-radius: 1px; background: var(--swatch-color, var(--pulse-success)); }

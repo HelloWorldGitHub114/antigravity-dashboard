@@ -58,6 +58,9 @@ export default function createUsageDashboard(options: UsageDashboardOptions): Us
     selectedBar: null,
     hourlyExpanded: true,
     quotaTrendExpanded: true,
+    quotaTrendViewStart: null,
+    quotaTrendViewEnd: null,
+    quotaTrendViewKey: '',
     customStart: '',
     customEnd: '',
     disposed: false,
@@ -454,6 +457,9 @@ export default function createUsageDashboard(options: UsageDashboardOptions): Us
         state.cycleDataKey = '';
         state.cycleError = null;
         state.cycleRangeTotals = null;
+        state.quotaTrendViewStart = null;
+        state.quotaTrendViewEnd = null;
+        state.quotaTrendViewKey = '';
         state.logsModel = '';
         state.logsPage = 1;
         state.logsData = null;

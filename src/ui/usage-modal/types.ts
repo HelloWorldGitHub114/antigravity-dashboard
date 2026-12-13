@@ -125,6 +125,9 @@ export interface UsageModalState {
   selectedBar: UsageTotalsResult | null;
   hourlyExpanded: boolean;
   quotaTrendExpanded: boolean;
+  quotaTrendViewStart: number | null;
+  quotaTrendViewEnd: number | null;
+  quotaTrendViewKey: string;
   customStart: string;
   customEnd: string;
   disposed: boolean;

@@ -15,7 +15,14 @@ import {
   formatQuotaCycleRange,
   formatQuotaCycleStatus,
 } from '../../../src/ui/usage-modal/quota-cycle.ts';
-import { buildQuotaTrendGeometry } from '../../../src/ui/usage-modal/quota-trend-helpers.ts';
+import {
+  buildQuotaTrendGeometry,
+  clampQuotaTrendView,
+  findNearestQuotaTrendPoint,
+  focusQuotaTrendView,
+  panQuotaTrendView,
+  zoomQuotaTrendView,
+} from '../../../src/ui/usage-modal/quota-trend-helpers.ts';
 
 const hash = (s) => createHash('sha256').update(s).digest('hex');
 
@@ -641,6 +648,92 @@ test('buildQuotaTrendGeometry computes forecast segment for live cycles and skip
   });
   assert.equal(idle.forecast, null);
   assert.equal(idle.forecastSegment, null);
+});
+
+test('quota trend zoom, pan, nearest-point snap, and zoomed geometry behave accurately', () => {
+  const startAt = Date.parse('2026-12-01T00:00:00Z');
+  const endAt = startAt + 7 * 86400_000;
+
+  // 1. 接近整期范围（>=99.5%）或无效输入返回 null，超出边界贴边保留跨度
+  assert.equal(clampQuotaTrendView(startAt, endAt, startAt, endAt), null);
+  assert.deepEqual(clampQuotaTrendView(startAt, endAt, startAt, startAt + 1000 * 60), {
+    startAt,
+    endAt: startAt + Math.round(7 * 86400_000 * 0.003),
+  });
+
+  // 2. 围绕中心锚点缩放后，平移不缩水且贴边限幅
+  const zoomed = zoomQuotaTrendView(startAt, endAt, startAt, endAt, 0.5, 0.25);
+  assert.ok(zoomed);
+  const zoomedSpan = zoomed.endAt - zoomed.startAt;
+  assert.ok(Math.abs(zoomedSpan - 7 * 86400_000 * 0.25) < 5000);
+  const pannedLeft = panQuotaTrendView(startAt, endAt, zoomed.startAt, zoomed.endAt, -10 * 86400_000);
+  assert.ok(pannedLeft);
+  assert.equal(pannedLeft.startAt, startAt);
+  assert.equal(pannedLeft.endAt - pannedLeft.startAt, zoomedSpan);
+  const pannedRight = panQuotaTrendView(startAt, endAt, zoomed.startAt, zoomed.endAt, 10 * 86400_000);
+  assert.ok(pannedRight);
+  assert.equal(pannedRight.endAt, endAt);
+  assert.equal(pannedRight.endAt - pannedRight.startAt, zoomedSpan);
+
+  // 3. 局部视口几何与细化刻度 + 最近点吸附（忽略视口外点）
+  const vStart = startAt + 2 * 86400_000;
+  const vEnd = vStart + 8 * 3600_000; // 8 小时局部窗口 -> ticks 应显示时分
+  const geo = buildQuotaTrendGeometry({
+    cycle: { startAt, endAt, window: 'weekly', source: 'live', remaining: 0.4, idle: false },
+    points: [
+      { at: startAt + 1 * 86400_000, remaining: 0.9 },
+      { at: vStart + 2 * 3600_000, remaining: 0.7 },
+      { at: vStart + 4 * 3600_000, remaining: 0.5 },
+      { at: startAt + 6 * 86400_000, remaining: 0.4 },
+    ],
+    timeZone: 'Asia/Shanghai',
+    nowMs: vStart + 6 * 3600_000,
+    viewStartAt: vStart,
+    viewEndAt: vEnd,
+    width: 640,
+    height: 320,
+    padL: 40,
+    padR: 20,
+    padT: 20,
+    padB: 20,
+  });
+
+  assert.equal(geo.isZoomed, true);
+  assert.equal(geo.viewStartAt, vStart);
+  assert.equal(geo.viewEndAt, vEnd);
+  assert.deepEqual(
+    geo.points.map((p) => p.inView),
+    [false, true, true, false],
+  );
+  // 首刻度带 MM/DD HH:mm，后续显示 HH:mm
+  assert.match(geo.ticks[0].label, /^\d{2}\/\d{2} \d{2}:\d{2}$/);
+  assert.match(geo.ticks[2].label, /^\d{2}:\d{2}$/);
+  assert.ok(geo.nowX !== null && geo.nowX > geo.padL && geo.nowX < geo.padL + geo.plotW);
+  assert.ok(geo.forecast);
+
+  // 最近点吸附仅命中可见点
+  const snapped = findNearestQuotaTrendPoint(geo.points, geo.points[2].x + 5, 40);
+  assert.equal(snapped?.at, geo.points[2].at);
+  const miss = findNearestQuotaTrendPoint(geo.points, geo.padL + 1, 8);
+  assert.equal(miss, null);
+
+  // 4. 点击节点聚焦：周周期围绕目标点展开 16h（靠边贴合），5h 周期展开 1.5h
+  const midTarget = startAt + 3 * 86400_000;
+  const focusedMid = focusQuotaTrendView(startAt, endAt, midTarget);
+  assert.deepEqual(focusedMid, {
+    startAt: midTarget - 8 * 3600_000,
+    endAt: midTarget + 8 * 3600_000,
+  });
+  const focusedEdge = focusQuotaTrendView(startAt, endAt, startAt + 60_000);
+  assert.deepEqual(focusedEdge, {
+    startAt,
+    endAt: startAt + 16 * 3600_000,
+  });
+  const start5h = Date.parse('2026-12-01T10:00:00Z');
+  const end5h = start5h + 5 * 3600_000;
+  const focused5h = focusQuotaTrendView(start5h, end5h, start5h + 2.5 * 3600_000);
+  assert.ok(focused5h);
+  assert.equal(focused5h.endAt - focused5h.startAt, 1.5 * 3600_000);
 });
 
 

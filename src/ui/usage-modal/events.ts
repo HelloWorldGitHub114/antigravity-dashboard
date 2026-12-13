@@ -9,6 +9,7 @@ import type { HeatmapController } from './heatmap.ts';
 import { renderHourlySpline } from './hourly-spline.ts';
 import type { UsagePalette } from './palette.ts';
 import { createPopoverListbox } from './picker.ts';
+import { zoomQuotaTrendView } from './quota-trend-helpers.ts';
 import type { StackedBarController } from './stacked-bar.ts';
 import type { TooltipController } from './tooltip.ts';
 import type {
@@ -378,6 +379,30 @@ export function bindUsageModalEvents(
   }
   $('quota-trend-toggle')?.addEventListener('click', () => {
     state.quotaTrendExpanded = !state.quotaTrendExpanded;
+    chart.renderQuotaTrendOnly();
+  });
+  const stepQuotaZoom = (factor: number): void => {
+    const cycle = state.cycleData?.cycle;
+    if (!cycle) return;
+    const curStart = state.quotaTrendViewStart ?? cycle.startAt;
+    const curEnd = state.quotaTrendViewEnd ?? cycle.endAt;
+    const nextView = zoomQuotaTrendView(cycle.startAt, cycle.endAt, curStart, curEnd, 0.5, factor);
+    state.quotaTrendViewStart = nextView ? nextView.startAt : null;
+    state.quotaTrendViewEnd = nextView ? nextView.endAt : null;
+    chart.renderQuotaTrendOnly();
+  };
+  $('quota-trend-zoom-in')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    stepQuotaZoom(0.6);
+  });
+  $('quota-trend-zoom-out')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    stepQuotaZoom(1.65);
+  });
+  $('quota-trend-reset-zoom')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.quotaTrendViewStart = null;
+    state.quotaTrendViewEnd = null;
     chart.renderQuotaTrendOnly();
   });
 

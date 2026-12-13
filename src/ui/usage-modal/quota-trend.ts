@@ -4,13 +4,19 @@ import { formatQuotaCycleEmptyMessage, formatQuotaCycleRange } from './quota-cyc
 import {
   buildQuotaTrendGeometry,
   classifyQuotaTone,
+  findNearestQuotaTrendPoint,
+  focusQuotaTrendView,
   formatQuotaTrendDateTime,
+  panQuotaTrendView,
+  zoomQuotaTrendView,
+  type QuotaTrendPlotPoint,
   type QuotaTrendTone,
 } from './quota-trend-helpers.ts';
 import type { TooltipController } from './tooltip.ts';
 import type { UsageDomContext } from './types.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const CHART_HEIGHT = 176;
 
 function svgEl<K extends keyof SVGElementTagNameMap>(
   tag: K,
@@ -29,8 +35,23 @@ function toneCssVar(tone: QuotaTrendTone): string {
   return 'var(--pulse-quota-green, var(--pulse-success))';
 }
 
+interface ActivePanSession {
+  cycleStartAt: number;
+  cycleEndAt: number;
+  downClientX: number;
+  rectWidth: number;
+  plotW: number;
+  svgWidth: number;
+  downViewStart: number;
+  downViewEnd: number;
+  moved: boolean;
+}
+
+const activePans = new WeakMap<HTMLElement, ActivePanSession>();
+
 /**
- * 在「用量详情」中渲染基于本地被动缓存的可折叠剩余额度趋势与线性预测卡片。
+ * 在「用量详情」中渲染基于本地被动缓存的可折叠剩余额度趋势与线性预测卡片，
+ * 支持单击节点聚焦放大、放大后左键按住平移与滚轮无级缩放（未放大时不拦截页面滚动）。
  */
 export function renderQuotaTrend(ctx: UsageDomContext, tooltip: TooltipController): void {
   const { $, view, text, state, w } = ctx;
@@ -38,6 +59,10 @@ export function renderQuotaTrend(ctx: UsageDomContext, tooltip: TooltipControlle
   const toggleBtn = $<HTMLButtonElement>('quota-trend-toggle');
   const contentEl = $('quota-trend-content');
   const controlsEl = $('quota-trend-controls');
+  const actionsEl = $('quota-trend-actions');
+  const zoomInBtn = $<HTMLButtonElement>('quota-trend-zoom-in');
+  const zoomOutBtn = $<HTMLButtonElement>('quota-trend-zoom-out');
+  const resetZoomBtn = $<HTMLButtonElement>('quota-trend-reset-zoom');
   const statusEl = $('quota-trend-status');
   const host = $('quota-trend-chart');
   const legendEl = $('quota-trend-legend');
@@ -67,6 +92,15 @@ export function renderQuotaTrend(ctx: UsageDomContext, tooltip: TooltipControlle
   text('quota-trend-title', w('剩余额度趋势', 'Remaining Quota Trend'));
   text('quota-trend-subtitle', [groupName, windowLabel, cycleRange].filter(Boolean).join(' · '));
 
+  const cycleKey = snap?.cycle
+    ? `${snap.cycle.groupId}:${snap.cycle.window}:${snap.cycle.startAt}:${snap.cycle.endAt}`
+    : '';
+  if (cycleKey !== state.quotaTrendViewKey) {
+    state.quotaTrendViewKey = cycleKey;
+    state.quotaTrendViewStart = null;
+    state.quotaTrendViewEnd = null;
+  }
+
   if (statusEl) {
     statusEl.className = 'quota-trend-status';
     statusEl.textContent = '';
@@ -79,13 +113,38 @@ export function renderQuotaTrend(ctx: UsageDomContext, tooltip: TooltipControlle
   }
 
   const rawPoints = snap?.quotaHistory || [];
+  const existingPan = activePans.get(host);
+  const measuredW = state.quotaTrendExpanded ? Math.round(host.clientWidth || 0) : 0;
+  const svgWidth = existingPan?.svgWidth ?? (measuredW >= 320 ? measuredW : 640);
+
   const geo = snap?.cycle
     ? buildQuotaTrendGeometry({
         cycle: snap.cycle,
         points: rawPoints,
         timeZone: tz,
+        viewStartAt: state.quotaTrendViewStart,
+        viewEndAt: state.quotaTrendViewEnd,
+        width: svgWidth,
+        height: CHART_HEIGHT,
       })
     : null;
+
+  if (actionsEl) {
+    actionsEl.hidden = !(state.quotaTrendExpanded && geo?.isZoomed);
+  }
+  if (zoomInBtn) {
+    const label = w('放大', 'Zoom in');
+    zoomInBtn.setAttribute('aria-label', label);
+    zoomInBtn.title = label;
+  }
+  if (zoomOutBtn) {
+    const label = w('缩小', 'Zoom out');
+    zoomOutBtn.setAttribute('aria-label', label);
+    zoomOutBtn.title = label;
+  }
+  if (resetZoomBtn) {
+    resetZoomBtn.textContent = w('还原', 'Reset');
+  }
 
   if (statusEl && snap?.cycle && geo) {
     const rem =
@@ -161,12 +220,12 @@ export function renderQuotaTrend(ctx: UsageDomContext, tooltip: TooltipControlle
     return;
   }
 
+  const cycle = snap.cycle;
   const strokeColor = toneCssVar(geo.tone);
   const svg = svgEl('svg', {
     viewBox: `0 0 ${geo.width} ${geo.height}`,
     width: '100%',
     height: geo.height,
-    preserveAspectRatio: 'none',
   });
   svg.style.overflow = 'visible';
 
@@ -176,7 +235,16 @@ export function renderQuotaTrend(ctx: UsageDomContext, tooltip: TooltipControlle
     svgEl('stop', { offset: '0%', 'stop-color': strokeColor, 'stop-opacity': '0.26' }),
     svgEl('stop', { offset: '100%', 'stop-color': strokeColor, 'stop-opacity': '0.02' }),
   );
-  defs.append(grad);
+  const clip = svgEl('clipPath', { id: 'quota-trend-plot-clip' });
+  clip.append(
+    svgEl('rect', {
+      x: geo.padL.toFixed(1),
+      y: (geo.padT - 4).toFixed(1),
+      width: geo.plotW.toFixed(1),
+      height: (geo.plotH + 8).toFixed(1),
+    }),
+  );
+  defs.append(grad, clip);
   svg.append(defs);
 
   // Y 轴五条基准线（0% / 25% / 50% / 75% / 100%）
@@ -212,9 +280,11 @@ export function renderQuotaTrend(ctx: UsageDomContext, tooltip: TooltipControlle
     }
   }
 
-  // 当前时刻参考虚线与标注
+  // 绘图裁剪组：放大/平移时折线与渐变平滑穿过左右边界
+  const plotGroup = svgEl('g', { 'clip-path': 'url(#quota-trend-plot-clip)' });
+
   if (geo.nowX !== null) {
-    svg.append(
+    plotGroup.append(
       svgEl('line', {
         x1: geo.nowX.toFixed(1),
         y1: geo.padT,
@@ -225,22 +295,11 @@ export function renderQuotaTrend(ctx: UsageDomContext, tooltip: TooltipControlle
         'stroke-width': '1',
         'stroke-dasharray': '3 3',
       }),
-      svgEl(
-        'text',
-        {
-          x: geo.nowX.toFixed(1),
-          y: Math.max(9, geo.padT - 5),
-          'text-anchor': 'middle',
-          fill: 'var(--pulse-muted)',
-          'font-size': '9',
-        },
-        w('现在', 'Now'),
-      ),
     );
   }
 
   if (geo.areaD && geo.pathD) {
-    svg.append(
+    plotGroup.append(
       svgEl('path', { d: geo.areaD, fill: 'url(#quota-trend-area-grad)', class: 'quota-trend-area' }),
       svgEl('path', {
         d: geo.pathD,
@@ -254,12 +313,10 @@ export function renderQuotaTrend(ctx: UsageDomContext, tooltip: TooltipControlle
     );
   }
 
-  // 线性外推预测虚线与终点圆点
   const fSeg = geo.forecastSegment;
-  let forecastDot: SVGCircleElement | null = null;
   if (fSeg) {
     const segColor = toneCssVar(fSeg.tone);
-    svg.append(
+    plotGroup.append(
       svgEl('line', {
         x1: fSeg.x1.toFixed(1),
         y1: fSeg.y1.toFixed(1),
@@ -273,16 +330,23 @@ export function renderQuotaTrend(ctx: UsageDomContext, tooltip: TooltipControlle
         class: 'quota-trend-forecast-line',
       }),
     );
-    forecastDot = svgEl('circle', {
-      class: 'quota-trend-forecast-dot',
-      cx: fSeg.x2.toFixed(1),
-      cy: fSeg.y2.toFixed(1),
-      r: '3.6',
-      fill: 'var(--pulse-background)',
-      stroke: segColor,
-      'stroke-width': '2',
-    });
-    svg.append(forecastDot);
+  }
+  svg.append(plotGroup);
+
+  if (geo.nowX !== null) {
+    svg.append(
+      svgEl(
+        'text',
+        {
+          x: geo.nowX.toFixed(1),
+          y: Math.max(9, geo.padT - 5),
+          'text-anchor': 'middle',
+          fill: 'var(--pulse-muted)',
+          'font-size': '9',
+        },
+        w('现在', 'Now'),
+      ),
+    );
   }
 
   const crosshair = svgEl('line', {
@@ -311,20 +375,39 @@ export function renderQuotaTrend(ctx: UsageDomContext, tooltip: TooltipControlle
   focusRing.style.opacity = '0';
   svg.append(crosshair);
 
-  const circles = geo.points.map((pt, idx) => {
-    const isEdge = idx === 0 || idx === geo.points.length - 1;
-    const baseR = geo.points.length === 1 ? '4' : isEdge ? '3' : '2.2';
+  const visiblePoints = geo.points.filter((pt) => pt.inView);
+  const circleMap = new Map<QuotaTrendPlotPoint, { c: SVGCircleElement; baseR: string }>();
+  visiblePoints.forEach((pt, idx) => {
+    const isEdge = idx === 0 || idx === visiblePoints.length - 1;
+    const baseR = visiblePoints.length === 1 ? '4' : isEdge || geo.isZoomed ? '3' : '2.2';
     const c = svgEl('circle', {
       class: 'hourly-pt',
       cx: pt.x.toFixed(1),
       cy: pt.y.toFixed(1),
       r: baseR,
       fill: strokeColor,
-      'fill-opacity': isEdge ? '1' : '0.85',
+      'fill-opacity': isEdge || geo.isZoomed ? '1' : '0.85',
     });
     svg.append(c);
-    return { c, baseR };
+    circleMap.set(pt, { c, baseR });
   });
+
+  let forecastDot: SVGCircleElement | null = null;
+  const forecastDotVisible = Boolean(
+    fSeg && fSeg.x2 >= geo.padL - 1 && fSeg.x2 <= geo.padL + geo.plotW + 1,
+  );
+  if (fSeg && forecastDotVisible) {
+    forecastDot = svgEl('circle', {
+      class: 'quota-trend-forecast-dot',
+      cx: fSeg.x2.toFixed(1),
+      cy: fSeg.y2.toFixed(1),
+      r: '3.6',
+      fill: 'var(--pulse-background)',
+      stroke: toneCssVar(fSeg.tone),
+      'stroke-width': '2',
+    });
+    svg.append(forecastDot);
+  }
   svg.append(focusRing);
 
   for (const tk of geo.ticks) {
@@ -343,72 +426,52 @@ export function renderQuotaTrend(ctx: UsageDomContext, tooltip: TooltipControlle
     );
   }
 
-  geo.points.forEach((pt, idx) => {
-    const leftEdge = idx === 0 ? geo.padL : (geo.points[idx - 1].x + pt.x) / 2;
-    const rightEdge =
-      idx === geo.points.length - 1
-        ? fSeg && fSeg.x2 - pt.x >= 6
-          ? Math.max(pt.x + 8, Math.min(geo.padL + geo.plotW, (pt.x + fSeg.x2) / 2))
-          : geo.padL + geo.plotW
-        : (pt.x + geo.points[idx + 1].x) / 2;
-    const hitW = Math.max(10, rightEdge - leftEdge);
-    const hitX = Math.max(geo.padL, Math.min(geo.padL + geo.plotW - hitW, leftEdge));
-    const hit = svgEl('rect', {
-      x: hitX.toFixed(1),
-      y: geo.padT,
-      width: hitW.toFixed(1),
-      height: geo.plotH,
-      fill: 'transparent',
-    });
-    hit.style.cursor = 'pointer';
-    const circle = circles[idx];
-    hit.addEventListener('pointerenter', () => {
-      crosshair.setAttribute('x1', pt.x.toFixed(1));
-      crosshair.setAttribute('x2', pt.x.toFixed(1));
-      crosshair.setAttribute('stroke', strokeColor);
-      crosshair.style.opacity = '1';
-      focusRing.setAttribute('cx', pt.x.toFixed(1));
-      focusRing.setAttribute('cy', pt.y.toFixed(1));
-      focusRing.setAttribute('stroke', strokeColor);
-      focusRing.style.opacity = '1';
-      circle.c.setAttribute('r', '4.2');
-      const deltaStr =
-        pt.deltaPct === null || Math.abs(pt.deltaPct) < 0.05
-          ? ''
-          : `${pt.deltaPct > 0 ? '+' : ''}${pt.deltaPct.toFixed(1)}%`;
-      const nodes: Node[] = [
-        createDomNode('div', 'tip-title', formatQuotaTrendDateTime(pt.at, tz)),
-        createDomNode('strong', '', w(`剩余 ${pt.pct.toFixed(1)}%`, `${pt.pct.toFixed(1)}% left`)),
-      ];
-      if (deltaStr) {
-        nodes.push(createDomNode('div', 'muted', w(`较上一采样 ${deltaStr}`, `${deltaStr} vs prior sample`)));
-      }
-      tooltip.showNodes(hit, nodes);
-    });
-    hit.addEventListener('pointerleave', () => {
-      crosshair.style.opacity = '0';
-      focusRing.style.opacity = '0';
-      circle.c.setAttribute('r', circle.baseR);
-      tooltip.hide();
-    });
-    svg.append(hit);
+  const overlay = svgEl('rect', {
+    class: `quota-trend-overlay ${geo.isZoomed ? 'is-pan' : 'is-focus'}`,
+    x: geo.padL.toFixed(1),
+    y: geo.padT.toFixed(1),
+    width: geo.plotW.toFixed(1),
+    height: geo.plotH.toFixed(1),
+    fill: 'transparent',
   });
+  if (existingPan) overlay.classList.add('is-dragging');
+  svg.append(overlay);
 
-  if (fSeg && forecastDot && fSeg.x2 - fSeg.x1 >= 6) {
-    const segColor = toneCssVar(fSeg.tone);
-    const fStart = Math.max(fSeg.x1 + 8, Math.min(fSeg.x2 - 14, (fSeg.x1 + fSeg.x2) / 2));
-    const fEnd = Math.min(geo.padL + geo.plotW, Math.max(fStart + 14, fSeg.x2 + 12));
-    const fHitW = Math.max(10, fEnd - fStart);
-    const fHitX = Math.max(geo.padL, Math.min(geo.padL + geo.plotW - fHitW, fStart));
-    const fHit = svgEl('rect', {
-      x: fHitX.toFixed(1),
-      y: geo.padT,
-      width: fHitW.toFixed(1),
-      height: geo.plotH,
-      fill: 'transparent',
-    });
-    fHit.style.cursor = 'pointer';
-    fHit.addEventListener('pointerenter', () => {
+  let activeHovered: { c: SVGCircleElement; baseR: string } | null = null;
+  let activeForecastHovered = false;
+
+  const clearHover = (): void => {
+    crosshair.style.opacity = '0';
+    focusRing.style.opacity = '0';
+    if (activeHovered) {
+      activeHovered.c.setAttribute('r', activeHovered.baseR);
+      activeHovered = null;
+    }
+    if (activeForecastHovered && forecastDot) {
+      forecastDot.setAttribute('r', '3.6');
+      activeForecastHovered = false;
+    }
+    tooltip.hide();
+  };
+
+  const clientToPlotX = (clientX: number): number => {
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width) return geo.padL;
+    const svgX = ((clientX - rect.left) / rect.width) * geo.width;
+    return Math.max(geo.padL, Math.min(geo.padL + geo.plotW, svgX));
+  };
+
+  const snapHoverAt = (svgX: number): void => {
+    const nearestPt = findNearestQuotaTrendPoint(geo.points, svgX, 44);
+    const ptDist = nearestPt ? Math.abs(nearestPt.x - svgX) : Infinity;
+    const fDist = fSeg && forecastDot ? Math.abs(fSeg.x2 - svgX) : Infinity;
+
+    if (fSeg && forecastDot && fDist <= 44 && fDist < ptDist) {
+      if (activeHovered) {
+        activeHovered.c.setAttribute('r', activeHovered.baseR);
+        activeHovered = null;
+      }
+      const segColor = toneCssVar(fSeg.tone);
       crosshair.setAttribute('x1', fSeg.x2.toFixed(1));
       crosshair.setAttribute('x2', fSeg.x2.toFixed(1));
       crosshair.setAttribute('stroke', segColor);
@@ -417,13 +480,18 @@ export function renderQuotaTrend(ctx: UsageDomContext, tooltip: TooltipControlle
       focusRing.setAttribute('cy', fSeg.y2.toFixed(1));
       focusRing.setAttribute('stroke', segColor);
       focusRing.style.opacity = '1';
-      forecastDot.setAttribute('r', '4.6');
+      forecastDot.setAttribute('r', '4.8');
+      activeForecastHovered = true;
+
       const nodes: Node[] = fSeg.willExhaust
         ? [
             createDomNode(
               'div',
               'tip-title',
-              w(`预计耗尽 · ${formatQuotaTrendDateTime(fSeg.endAt, tz)}`, `Projected depletion · ${formatQuotaTrendDateTime(fSeg.endAt, tz)}`),
+              w(
+                `预计耗尽 · ${formatQuotaTrendDateTime(fSeg.endAt, tz)}`,
+                `Projected depletion · ${formatQuotaTrendDateTime(fSeg.endAt, tz)}`,
+              ),
             ),
             createDomNode('strong', '', w(`约 ${shortEta(fSeg.exhaustInMs)} 后耗尽`, `Depletes in ${shortEta(fSeg.exhaustInMs)}`)),
             createDomNode(
@@ -441,30 +509,225 @@ export function renderQuotaTrend(ctx: UsageDomContext, tooltip: TooltipControlle
             createDomNode('strong', '', w(`预计结束剩 ${fSeg.endPct.toFixed(0)}%`, `Est. ${fSeg.endPct.toFixed(0)}% left`)),
             createDomNode('div', 'muted', w('按当前周期消耗节奏线性外推', 'Linear projection at current pace')),
           ];
-      tooltip.showNodes(fHit, nodes);
-    });
-    fHit.addEventListener('pointerleave', () => {
-      crosshair.style.opacity = '0';
-      focusRing.style.opacity = '0';
-      forecastDot.setAttribute('r', '3.6');
-      tooltip.hide();
-    });
-    svg.append(fHit);
-  }
+      tooltip.showNodes(forecastDot, nodes);
+      return;
+    }
 
-  if (legendEl && fSeg) {
-    const items: HTMLElement[] = [];
-    const addLegendItem = (swatchClass: string, label: string, color: string): void => {
-      const item = createDomNode('span', 'quota-legend-item');
-      const sw = createDomNode('i', `quota-legend-swatch ${swatchClass}`);
-      sw.style.setProperty('--swatch-color', color);
-      item.append(sw, document.createTextNode(label));
-      items.push(item);
+    if (activeForecastHovered && forecastDot) {
+      forecastDot.setAttribute('r', '3.6');
+      activeForecastHovered = false;
+    }
+
+    if (!nearestPt) {
+      clearHover();
+      return;
+    }
+    const circleRef = circleMap.get(nearestPt);
+    if (!circleRef) {
+      clearHover();
+      return;
+    }
+    if (activeHovered && activeHovered !== circleRef) {
+      activeHovered.c.setAttribute('r', activeHovered.baseR);
+    }
+    activeHovered = circleRef;
+    circleRef.c.setAttribute('r', '4.4');
+
+    crosshair.setAttribute('x1', nearestPt.x.toFixed(1));
+    crosshair.setAttribute('x2', nearestPt.x.toFixed(1));
+    crosshair.setAttribute('stroke', strokeColor);
+    crosshair.style.opacity = '1';
+    focusRing.setAttribute('cx', nearestPt.x.toFixed(1));
+    focusRing.setAttribute('cy', nearestPt.y.toFixed(1));
+    focusRing.setAttribute('stroke', strokeColor);
+    focusRing.style.opacity = '1';
+
+    const deltaStr =
+      nearestPt.deltaPct === null || Math.abs(nearestPt.deltaPct) < 0.05
+        ? ''
+        : `${nearestPt.deltaPct > 0 ? '+' : ''}${nearestPt.deltaPct.toFixed(1)}%`;
+    const nodes: Node[] = [
+      createDomNode('div', 'tip-title', formatQuotaTrendDateTime(nearestPt.at, tz)),
+      createDomNode('strong', '', w(`剩余 ${nearestPt.pct.toFixed(1)}%`, `${nearestPt.pct.toFixed(1)}% left`)),
+    ];
+    if (deltaStr) {
+      nodes.push(createDomNode('div', 'muted', w(`较上一采样 ${deltaStr}`, `${deltaStr} vs prior sample`)));
+    }
+    tooltip.showNodes(circleRef.c, nodes);
+  };
+
+  overlay.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || activePans.get(host)) return;
+    clearHover();
+
+    const downClientX = e.clientX;
+    const downClientY = e.clientY;
+    const downSvgX = clientToPlotX(e.clientX);
+
+    if (!geo.isZoomed) {
+      // 未放大状态：纯点击聚焦节点/点击位置附近区域，不拦截移动
+      const finishFocus = (ev?: PointerEvent): void => {
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
+        if (!ev) return;
+        if (Math.hypot(ev.clientX - downClientX, ev.clientY - downClientY) >= 6) return;
+
+        const nearestPt = findNearestQuotaTrendPoint(geo.points, downSvgX, 44);
+        const fDist = fSeg && forecastDot ? Math.abs(fSeg.x2 - downSvgX) : Infinity;
+        const ptDist = nearestPt ? Math.abs(nearestPt.x - downSvgX) : Infinity;
+        const clickRatio = (downSvgX - geo.padL) / geo.plotW;
+        const fallbackTs = geo.viewStartAt + Math.max(0, Math.min(1, clickRatio)) * (geo.viewEndAt - geo.viewStartAt);
+        const targetAt =
+          fSeg && forecastDot && fDist <= 44 && fDist < ptDist
+            ? fSeg.endAt
+            : nearestPt
+              ? nearestPt.at
+              : fallbackTs;
+
+        const nextView = focusQuotaTrendView(cycle.startAt, cycle.endAt, targetAt);
+        if (!nextView) return;
+        state.quotaTrendViewStart = nextView.startAt;
+        state.quotaTrendViewEnd = nextView.endAt;
+        renderQuotaTrend(ctx, tooltip);
+      };
+      const onUp = (ev: PointerEvent): void => finishFocus(ev);
+      const onCancel = (): void => finishFocus();
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onCancel);
+      return;
+    }
+
+    // 已放大状态：左键按住横向拖拽平移（长图浏览）
+    const svgRect = svg.getBoundingClientRect();
+    if (!svgRect.width) return;
+    e.preventDefault();
+    const panSession: ActivePanSession = {
+      cycleStartAt: cycle.startAt,
+      cycleEndAt: cycle.endAt,
+      downClientX,
+      rectWidth: svgRect.width,
+      plotW: geo.plotW,
+      svgWidth: geo.width,
+      downViewStart: geo.viewStartAt,
+      downViewEnd: geo.viewEndAt,
+      moved: false,
     };
-    addLegendItem('is-solid', w('剩余额度', 'Remaining quota'), strokeColor);
-    addLegendItem('is-dashed', w('线性预测', 'Forecast'), toneCssVar(fSeg.tone));
+    activePans.set(host, panSession);
+    overlay.classList.add('is-dragging');
+
+    let panRaf: number | null = null;
+    let latestClientX = downClientX;
+    const flushPan = (): void => {
+      panRaf = null;
+      const cur = activePans.get(host);
+      if (!cur || state.disposed) return;
+      const dxSvg = ((latestClientX - cur.downClientX) / cur.rectWidth) * cur.svgWidth;
+      const viewSpan = Math.max(1, cur.downViewEnd - cur.downViewStart);
+      const deltaMs = -(dxSvg / cur.plotW) * viewSpan;
+      const nextView = panQuotaTrendView(
+        cur.cycleStartAt,
+        cur.cycleEndAt,
+        cur.downViewStart,
+        cur.downViewEnd,
+        deltaMs,
+      );
+      if (nextView) {
+        state.quotaTrendViewStart = nextView.startAt;
+        state.quotaTrendViewEnd = nextView.endAt;
+        renderQuotaTrend(ctx, tooltip);
+      }
+    };
+
+    const onPanMove = (ev: PointerEvent): void => {
+      const cur = activePans.get(host);
+      if (!cur) return;
+      if (Math.abs(ev.clientX - cur.downClientX) >= 3) cur.moved = true;
+      latestClientX = ev.clientX;
+      if (cur.moved && panRaf === null) panRaf = requestAnimationFrame(flushPan);
+    };
+
+    const endPan = (): void => {
+      window.removeEventListener('pointermove', onPanMove);
+      window.removeEventListener('pointerup', endPan);
+      window.removeEventListener('pointercancel', endPan);
+      if (panRaf !== null) {
+        cancelAnimationFrame(panRaf);
+        panRaf = null;
+        if (activePans.get(host)?.moved) flushPan();
+      }
+      activePans.delete(host);
+      host.querySelector('.quota-trend-overlay')?.classList.remove('is-dragging');
+    };
+
+    window.addEventListener('pointermove', onPanMove);
+    window.addEventListener('pointerup', endPan);
+    window.addEventListener('pointercancel', endPan);
+  });
+
+  overlay.addEventListener('pointermove', (e) => {
+    if (activePans.get(host)) return;
+    snapHoverAt(clientToPlotX(e.clientX));
+  });
+
+  overlay.addEventListener('pointerleave', () => {
+    if (activePans.get(host)) return;
+    clearHover();
+  });
+
+  overlay.addEventListener(
+    'wheel',
+    (e) => {
+      // 未放大时彻底不拦截滚轮，保证正常上下滚页面顺滑；仅在聚焦放大态下直接滚轮缩放
+      if (!geo.isZoomed) return;
+      e.preventDefault();
+      e.stopPropagation();
+      clearHover();
+      const svgX = clientToPlotX(e.clientX);
+      const anchorRatio = (svgX - geo.padL) / geo.plotW;
+      const factor = e.deltaY < 0 ? 0.72 : 1.38;
+      const nextView = zoomQuotaTrendView(
+        cycle.startAt,
+        cycle.endAt,
+        geo.viewStartAt,
+        geo.viewEndAt,
+        anchorRatio,
+        factor,
+      );
+      state.quotaTrendViewStart = nextView ? nextView.startAt : null;
+      state.quotaTrendViewEnd = nextView ? nextView.endAt : null;
+      renderQuotaTrend(ctx, tooltip);
+    },
+    { passive: false },
+  );
+
+  overlay.addEventListener('dblclick', (e) => {
+    if (!geo.isZoomed) return;
+    e.preventDefault();
+    clearHover();
+    state.quotaTrendViewStart = null;
+    state.quotaTrendViewEnd = null;
+    renderQuotaTrend(ctx, tooltip);
+  });
+
+  if (legendEl) {
+    const hintText = geo.isZoomed
+      ? `${formatQuotaTrendDateTime(geo.viewStartAt, tz)} – ${formatQuotaTrendDateTime(geo.viewEndAt, tz)} · ${w('左键拖动平移 · 滚轮缩放 · 双击还原', 'Drag to pan · Wheel to zoom · Double-click to reset')}`
+      : w('点击节点聚焦放大', 'Click any point to focus & zoom');
+    const hintEl = createDomNode('span', 'quota-trend-hint', hintText);
+    const swatchesEl = createDomNode('span', 'quota-trend-swatches');
+    if (fSeg) {
+      const addLegendItem = (swatchClass: string, label: string, color: string): void => {
+        const item = createDomNode('span', 'quota-legend-item');
+        const sw = createDomNode('i', `quota-legend-swatch ${swatchClass}`);
+        sw.style.setProperty('--swatch-color', color);
+        item.append(sw, document.createTextNode(label));
+        swatchesEl.append(item);
+      };
+      addLegendItem('is-solid', w('剩余额度', 'Remaining quota'), strokeColor);
+      addLegendItem('is-dashed', w('线性预测', 'Forecast'), toneCssVar(fSeg.tone));
+    }
     legendEl.hidden = false;
-    legendEl.replaceChildren(...items);
+    legendEl.replaceChildren(hintEl, swatchesEl);
   }
 
   if (geo.points.length === 1) {
@@ -476,8 +739,18 @@ export function renderQuotaTrend(ctx: UsageDomContext, tooltip: TooltipControlle
         w('已记录 1 个本地缓存点，额度变动后将自动连成折线', '1 cached sample recorded; line connects as quota changes'),
       ),
     );
-    return;
+  } else {
+    host.replaceChildren(svg);
   }
 
-  host.replaceChildren(svg);
+  // 初次冷打开弹窗时 clientWidth 可能尚未测量完成，下一帧按真实宽度对齐一次避免圆点横向比例失真
+  if (svgWidth === 640) {
+    requestAnimationFrame(() => {
+      if (state.disposed || state.tab !== 'details' || !state.quotaTrendExpanded || activePans.get(host)) return;
+      const nextMeasured = Math.round(host.clientWidth || 0);
+      if (nextMeasured >= 320 && nextMeasured !== svgWidth) {
+        renderQuotaTrend(ctx, tooltip);
+      }
+    });
+  }
 }
