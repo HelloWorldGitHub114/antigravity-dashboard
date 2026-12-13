@@ -192,7 +192,8 @@ test('manage.mjs CLI adapter install, compiled statusline execution, and uninsta
 test('manage.mjs package and ide/package.mjs build valid ZIP/VSIX archives with SHA256 sidecars', () => {
   const tmpDist = mkdtempSync(join(tmpdir(), 'ag-stage7-pkg-'));
   try {
-    const pluginVersion = JSON.parse(readFileSync(join(ROOT, 'plugin.json'), 'utf8')).version;
+    const rootManifest = JSON.parse(readFileSync(join(ROOT, 'plugin.json'), 'utf8'));
+    const pluginVersion = rootManifest.version;
     const zipOut = join(tmpDist, `antigravity-dashboard-${pluginVersion}.zip`);
     const vsixOut = join(tmpDist, `antigravity-dashboard-ide-${pluginVersion}.vsix`);
 
@@ -207,7 +208,8 @@ test('manage.mjs package and ide/package.mjs build valid ZIP/VSIX archives with 
     const zipEntries = readZipCentralDirectory(zipOut);
     const packagedManifest = JSON.parse(zipEntries.get('antigravity-dashboard/plugin.json').readText());
     assert.equal(packagedManifest.version, pluginVersion);
-    assert.ok(packagedManifest.displayName && packagedManifest.displayName.includes('Antigravity Dashboard'));
+    assert.equal(packagedManifest.displayName, rootManifest.displayName);
+    assert.ok(packagedManifest.displayName && /Dashboard/i.test(packagedManifest.displayName));
     assert.ok(zipEntries.has('antigravity-dashboard/manage.mjs'));
 
     const vsixEntries = readZipCentralDirectory(vsixOut);

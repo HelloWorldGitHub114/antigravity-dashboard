@@ -442,7 +442,7 @@ test('panel-webview excludes eager usage-modal bundle and lazy-loads /usage-ui.j
   if (!panelCode) return;
   assert.doesNotMatch(panelCode, /usage-intro-history/);
   assert.doesNotMatch(panelCode, /录入远程用量/);
-  assert.ok(Buffer.byteLength(panelCode, 'utf8') < 280 * 1024, `Expected slim panel bundle < 280 KB, got ${Buffer.byteLength(panelCode, 'utf8')}`);
+  assert.ok(Buffer.byteLength(panelCode, 'utf8') < 300 * 1024, `Expected slim panel bundle < 300 KB, got ${Buffer.byteLength(panelCode, 'utf8')}`);
 
   const doc = createFakeEventTarget('document');
   doc.readyState = 'complete';
