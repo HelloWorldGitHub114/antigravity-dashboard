@@ -308,6 +308,10 @@ export const EN_DICTIONARY = {
   inlineShowAlert: 'Alerts',
   inlineCollapseTip: 'Collapse inline status chips',
   inlineExpandTip: 'Expand inline status chips',
+  tokenUnitSection: 'Token unit',
+  tokenUnitInternational: 'K/M/B',
+  tokenUnitChinese: '万/亿',
+  tokenUnitAuto: 'Auto',
 } as const;
 
 export type I18nKey = keyof typeof EN_DICTIONARY;

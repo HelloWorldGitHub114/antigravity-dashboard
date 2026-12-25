@@ -824,31 +824,6 @@ function queryUsageLedgerSummary(query) {
   if (!query?.directory || !query?.scope) return null;
   return callSingleJsonAddon("queryUsageLedgerSummaryJson", query);
 }
-function readLedgerProjectSummaries(query) {
-  if (!query?.directory || !query?.scope) return null;
-  const payload = {
-    ...query,
-    dirtyRelPaths: query.dirtyRelPaths ?? []
-  };
-  return callSingleJsonAddon(
-    "readLedgerProjectSummariesJson",
-    payload,
-    (parsed) => Array.isArray(parsed.files)
-  );
-}
-function readLedgerSharedProjectSummaries(query) {
-  if (!query?.directory || !query?.scope || !query?.zeroAtDate) return null;
-  const payload = {
-    ...query,
-    knownAccounts: query.knownAccounts ?? {},
-    dirtyRelPaths: query.dirtyRelPaths ?? []
-  };
-  return callSingleJsonAddon(
-    "readLedgerSharedProjectSummariesJson",
-    payload,
-    (parsed) => Array.isArray(parsed.files)
-  );
-}
 
 // src/telemetry/ledger/storage.ts
 import { platformPaths } from "../../compat/platform.mjs";
@@ -1997,6 +1972,7 @@ var PREFERENCE_KEYS = [
   "usageGuideDismissed",
   "modelTimelineEnabled",
   "debugLaunchEnabled",
+  "tokenUnit",
   ...FONT_SCALE_KEYS,
   "modelPricingOverrides",
   ...MONITOR_PREFERENCE_KEYS,
@@ -2040,6 +2016,11 @@ var BUILTIN_MODEL_PRICING = [
   {
     key: "gemini-4-hydrogen",
     label: "Gemini 4 Hydrogen",
+    rates: { input: 1.5, cacheRead: 0.075, cacheWrite: 1.5, output: 7.5 }
+  },
+  {
+    key: "gemini-4-helium",
+    label: "Gemini Helium",
     rates: { input: 1.5, cacheRead: 0.075, cacheWrite: 1.5, output: 7.5 }
   },
   {
@@ -2186,6 +2167,7 @@ function resolvePricingKey(rawModel) {
   if (/\bcarbon\b/.test(lower)) return "gemini-4-carbon";
   if (/\bargon\b/.test(lower)) return "gemini-4-argon";
   if (/\bhydrogen\b|gemini[\s-]*flash[\s-]*worker[\s-]*agy/.test(lower)) return "gemini-4-hydrogen";
+  if (/\bhelium\b/.test(lower)) return "gemini-4-helium";
   if (/\bhelix\b/.test(lower)) return "gemini-4-helix";
   if (/gemini[\s-]*3[.-][678][\s-]*flash[\s-]*low|gemini[\s-]*3[.-][678][\s-]*flash\b[^a-z0-9]*low\b/.test(lower)) {
     return "gemini-3.8-flash-low";
@@ -2200,13 +2182,13 @@ function resolvePricingKey(rawModel) {
   if (/gemini[\s-]*2[.-]5[\s-]*flash[\s-]*lite/.test(lower)) return "gemini-2.5-flash-lite";
   if (/gemini[\s-]*2[.-]5[\s-]*flash/.test(lower)) return "gemini-2.5-flash";
   if (/(?:claude[\s-]*)?fable[\s-]*5[.-]2/.test(lower)) return "claude-fable-5.2";
-  if (/(?:claude[\s-]*)?opus[\s-]*5[.-]5/.test(lower)) return "claude-opus-5.5";
-  if (/(?:claude[\s-]*)?opus[\s-]*(?:4[.-][5678]|5(?![.-]\d\b))/.test(lower)) return "claude-opus-4.6";
-  if (/(?:claude[\s-]*)?sonnet[\s-]*5[.-]5/.test(lower)) return "claude-sonnet-5.5";
+  if (/(?:claude[\s-]*)?(?:opus[\s-]*5[.-]5|5[.-]5[\s-]*opus)\b/.test(lower)) return "claude-opus-5.5";
+  if (/(?:claude[\s-]*)?(?:opus[\s-]*(?:4[.-][5678]|5(?![.-]\d\b))|(?:4[.-][5678]|5)[\s-]*opus\b)/.test(lower)) return "claude-opus-4.6";
+  if (/(?:claude[\s-]*)?(?:sonnet[\s-]*5[.-]5|5[.-]5[\s-]*sonnet)\b/.test(lower)) return "claude-sonnet-5.5";
   if (/(?:claude[\s-]*)?sonnet[\s-]*5(?![.-]\d\b)/.test(lower)) return "claude-sonnet-5";
-  if (/(?:claude[\s-]*)?sonnet[\s-]*4[.-][56]/.test(lower)) return "claude-sonnet-4.6";
-  if (/(?:claude[\s-]*)?haiku[\s-]*5[.-]5/.test(lower)) return "claude-haiku-5.5";
-  if (/(?:claude[\s-]*)?haiku[\s-]*4[.-]5/.test(lower)) return "claude-haiku-4.5";
+  if (/(?:claude[\s-]*)?(?:sonnet[\s-]*4[.-][56]|4[.-][56][\s-]*sonnet\b)/.test(lower)) return "claude-sonnet-4.6";
+  if (/(?:claude[\s-]*)?(?:haiku[\s-]*5[.-]5|5[.-]5[\s-]*haiku)\b/.test(lower)) return "claude-haiku-5.5";
+  if (/(?:claude[\s-]*)?(?:haiku[\s-]*4[.-]5|4[.-]5[\s-]*haiku\b)/.test(lower)) return "claude-haiku-4.5";
   if (/gpt[\s-]*oss[\s-]*120b/.test(lower)) return "gpt-oss-120b";
   if (/gpt[\s-]*6[\s-]*astra/.test(lower)) return "gpt-6-astra";
   if (/gpt[\s-]*6(?:[.-]1)?[\s-]*sol/.test(lower)) return "gpt-6-sol";
@@ -2333,7 +2315,7 @@ function quotaRemaining(bucket) {
 function quotaModelFamily(value) {
   const text = String(value || "");
   if (/(?:^|[^a-z])argon(?:$|[^a-z])/i.test(text)) return "gemini-argon";
-  if (/gemini|hydrogen|carbon|neon|orchestrator/i.test(text)) return "gemini";
+  if (/gemini|hydrogen|carbon|neon|helium|helix|orchestrator/i.test(text)) return "gemini";
   if (/claude|sonnet|opus|haiku|anthropic|gpt|openai/i.test(text) || /(?:^|[^a-z0-9])o[134](?:$|[^a-z0-9])/i.test(text) || /^3p(?:$|[-_])/i.test(text)) {
     return "3p";
   }
@@ -3413,11 +3395,65 @@ function buildPrimaryPicker(meta, knownAccounts) {
     })[0];
   };
 }
+var IDLE_CACHE_TTL_MS = 5 * 60 * 1e3;
+function annotateCacheMissReasons(records) {
+  const result = /* @__PURE__ */ new Map();
+  const byConv = /* @__PURE__ */ new Map();
+  for (const r of records) {
+    if (r.source !== "local" || !r.fileHash) continue;
+    let list = byConv.get(r.fileHash);
+    if (!list) {
+      list = [];
+      byConv.set(r.fileHash, list);
+    }
+    list.push(r);
+  }
+  for (const list of byConv.values()) {
+    list.sort((a, b) => a.at !== b.at ? a.at - b.at : a.id.localeCompare(b.id));
+    for (let i = 0; i < list.length; i++) {
+      const cur = list[i];
+      if (cur.inputTokens < 1e3 || cur.cacheHitRate === null) continue;
+      const prev = i > 0 ? list[i - 1] : null;
+      const isLow = cur.cacheHitRate < 0.5;
+      const isSuddenDrop = prev !== null && prev.cacheHitRate !== null && prev.cacheHitRate >= 0.75 && prev.cacheHitRate - cur.cacheHitRate >= 0.35;
+      if (!isLow && !isSuddenDrop) continue;
+      if (!prev) {
+        if (isLow) result.set(cur.id, { reason: "first-turn" });
+        continue;
+      }
+      const prevHit = prev.cacheHitRate !== null ? { prevHitRate: prev.cacheHitRate } : {};
+      if (resolvePricingKey(cur.model) !== resolvePricingKey(prev.model)) {
+        result.set(cur.id, {
+          reason: "model-switch",
+          prevModel: prev.model,
+          ...prevHit
+        });
+      } else if (prev.inputTokens >= 1e4 && cur.inputTokens < prev.inputTokens * 0.65) {
+        result.set(cur.id, {
+          reason: "compaction",
+          ...prevHit
+        });
+      } else if (cur.at - prev.at >= IDLE_CACHE_TTL_MS) {
+        result.set(cur.id, {
+          reason: "idle-ttl",
+          gapSec: Math.max(1, Math.round((cur.at - prev.at) / 1e3)),
+          ...prevHit
+        });
+      } else {
+        result.set(cur.id, {
+          reason: "prefix-drop",
+          ...prevHit
+        });
+      }
+    }
+  }
+  return result;
+}
 async function loadIndexedRecords(ledger, resolvedScope, allScopes, meta, metaStamp, ownership, ownershipStamp, timeZone, nowMs) {
   const cache = getLedgerCache(ledger);
   const existing = cache.scopes.get(resolvedScope);
   if (existing && existing.revision === ledger.revision && existing.metaStamp === metaStamp && existing.ownershipStamp === ownershipStamp && existing.timeZone === timeZone && nowMs - existing.builtAt < SCOPE_CACHE_TTL_MS) {
-    return existing.records;
+    return { records: existing.records, missReasons: existing.missReasons };
   }
   const startRevision = ledger.revision;
   const targetScopes = resolvedScope === "all" ? allScopes.length ? allScopes : ledger.scope && HASH_RE.test(ledger.scope) ? [ledger.scope] : [] : [resolvedScope];
@@ -3574,6 +3610,7 @@ async function loadIndexedRecords(ledger, resolvedScope, allScopes, meta, metaSt
     }
   }
   const records = [...dedup.values()].map((entry) => entry.item).sort((a, b) => b.at !== a.at ? b.at - a.at : b.id.localeCompare(a.id));
+  const missReasons = annotateCacheMissReasons(records);
   if (ledger.revision === startRevision) {
     if (cache.scopes.size >= MAX_CACHED_SCOPES && !cache.scopes.has(resolvedScope)) {
       const oldestKey = cache.scopes.keys().next().value;
@@ -3585,10 +3622,11 @@ async function loadIndexedRecords(ledger, resolvedScope, allScopes, meta, metaSt
       ownershipStamp,
       timeZone,
       builtAt: nowMs,
-      records
+      records,
+      missReasons
     });
   }
-  return records;
+  return { records, missReasons };
 }
 function emptySummary() {
   return {
@@ -3622,8 +3660,8 @@ async function loadScopedLogRecords(options) {
   ]);
   const cleanScope = typeof requestedScope === "string" && requestedScope.trim() ? requestedScope.trim() : null;
   const resolvedScope = cleanScope === "all" || cleanScope && HASH_RE.test(cleanScope) ? cleanScope : activeScope && HASH_RE.test(activeScope) ? activeScope : ledger.scope && HASH_RE.test(ledger.scope) ? ledger.scope : allScopes[0] || "";
-  const allRecords = resolvedScope ? await loadIndexedRecords(ledger, resolvedScope, allScopes, meta, metaStamp, ownership, ownershipStamp, timeZone, now) : [];
-  return { resolvedScope, timeZone, today, allRecords };
+  const loaded = resolvedScope ? await loadIndexedRecords(ledger, resolvedScope, allScopes, meta, metaStamp, ownership, ownershipStamp, timeZone, now) : { records: [], missReasons: /* @__PURE__ */ new Map() };
+  return { resolvedScope, timeZone, today, allRecords: loaded.records, missReasons: loaded.missReasons };
 }
 async function queryUsageRequestLogs(options) {
   const { ledger, store = null, activeScope = null, input = {}, now = Date.now() } = options;
@@ -3635,7 +3673,7 @@ async function queryUsageRequestLogs(options) {
   const rawPage = typeof input?.page === "number" && Number.isFinite(input.page) ? Math.trunc(input.page) : 1;
   const rawPageSize = typeof input?.pageSize === "number" && Number.isFinite(input.pageSize) ? Math.trunc(input.pageSize) : DEFAULT_PAGE_SIZE;
   const pageSize = Math.max(MIN_PAGE_SIZE, Math.min(MAX_PAGE_SIZE, rawPageSize));
-  const { resolvedScope, timeZone, today, allRecords } = await loadScopedLogRecords({
+  const { resolvedScope, timeZone, today, allRecords, missReasons } = await loadScopedLogRecords({
     ledger,
     requestedScope,
     activeScope,
@@ -3740,6 +3778,7 @@ async function queryUsageRequestLogs(options) {
     const convMeta = r.source === "local" ? metaByHash.get(r.fileHash) : void 0;
     const projectName = r.source === "remote" ? r.manualProjectName : convMeta?.projectName;
     const conversationTitle = r.source === "local" ? convMeta?.title : void 0;
+    const miss = missReasons.get(r.id);
     return {
       id: r.id,
       at: r.at,
@@ -3765,7 +3804,13 @@ async function queryUsageRequestLogs(options) {
       ...projectName ? { projectName } : {},
       ...r.note ? { note: r.note } : {},
       ...r.partial ? { partial: true } : {},
-      ...r.reverted ? { reverted: true } : {}
+      ...r.reverted ? { reverted: true } : {},
+      ...miss ? {
+        cacheMissReason: miss.reason,
+        ...miss.gapSec !== void 0 ? { cacheGapSec: miss.gapSec } : {},
+        ...miss.prevModel !== void 0 ? { cachePrevModel: miss.prevModel } : {},
+        ...miss.prevHitRate !== void 0 ? { cachePrevHitRate: miss.prevHitRate } : {}
+      } : {}
     };
   });
   return {
@@ -5106,17 +5151,8 @@ var projectStatsCache = /* @__PURE__ */ new WeakMap();
 function getProjectStatsCache(ledger) {
   let entry = projectStatsCache.get(ledger);
   if (!entry) {
-    entry = { summaryMeta: null, scopes: /* @__PURE__ */ new Map() };
+    entry = { summaryMeta: null, scopes: /* @__PURE__ */ new Map(), docFiles: /* @__PURE__ */ new Map() };
     projectStatsCache.set(ledger, entry);
-  }
-  return entry;
-}
-function getScopeTimeZoneCache(cache, scope, timeZone) {
-  const key = `${scope}\0${timeZone}`;
-  let entry = cache.scopes.get(key);
-  if (!entry) {
-    entry = { filesByHash: /* @__PURE__ */ new Map() };
-    cache.scopes.set(key, entry);
   }
   return entry;
 }
@@ -5201,152 +5237,6 @@ function summarizeLedgerDoc(fileHash, doc, timeZone, zeroAtDate) {
     days: Array.from(dayBuckets.values())
   };
 }
-async function readAndSummarizeLedgerFile(ledger, fileHash, filePath, st, timeZone, zeroAtDate) {
-  if (Number(st.size) > MAX_RECORD_FILE_BYTES) {
-    return { cacheable: true, enoent: false, summary: null };
-  }
-  try {
-    const text = await ledger.fs.readFile(filePath, "utf8");
-    if (text.length > MAX_RECORD_FILE_BYTES) {
-      return { cacheable: true, enoent: false, summary: null };
-    }
-    const parsed = JSON.parse(text);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return { cacheable: true, enoent: false, summary: null };
-    }
-    const doc = parsed;
-    if (!Array.isArray(doc.records)) {
-      return { cacheable: true, enoent: false, summary: null };
-    }
-    return {
-      cacheable: true,
-      enoent: false,
-      summary: summarizeLedgerDoc(fileHash, doc, timeZone, zeroAtDate)
-    };
-  } catch (err) {
-    if (isErrno(err, "ENOENT", "ENOTDIR")) {
-      return { cacheable: false, enoent: true, summary: null };
-    }
-    if (err instanceof SyntaxError) {
-      return { cacheable: true, enoent: false, summary: null };
-    }
-    return { cacheable: false, enoent: false, summary: null };
-  }
-}
-function consumeDirtyRelPathsForScope(ledger, dirtySnapshot, scope) {
-  const prefix = `${scope}/`;
-  for (const rel of dirtySnapshot) {
-    if (rel.startsWith(prefix)) {
-      ledger.projectDirtyRelPaths.delete(rel);
-    }
-  }
-}
-function tryReadNativeScopeSummaries(ledger, scope, timeZone, zeroAtDate, scopeCache) {
-  if (ledger.hasCustomFs || !isNativeAccelAvailable()) return null;
-  const dirtySnapshot = [...ledger.projectDirtyRelPaths];
-  const tzSpec = resolveTimeZoneSpec(timeZone, Date.now());
-  const res = readLedgerProjectSummaries({
-    directory: ledger.directory,
-    scope,
-    timeZone,
-    ...tzSpec,
-    zeroAtDate,
-    dirtyRelPaths: dirtySnapshot
-  });
-  if (!res) return null;
-  consumeDirtyRelPathsForScope(ledger, dirtySnapshot, scope);
-  scopeCache.filesByHash.clear();
-  return res.files;
-}
-async function loadAllScopeFileSummariesJs(ledger, scope, timeZone, zeroAtDate, scopeCache, allFiles, sharedHashes) {
-  const presentHashes = /* @__PURE__ */ new Set();
-  for (const f of allFiles) presentHashes.add(f.fileHash);
-  for (const oldHash of [...scopeCache.filesByHash.keys()]) {
-    if (!presentHashes.has(oldHash)) {
-      scopeCache.filesByHash.delete(oldHash);
-    }
-  }
-  const eligible = allFiles.filter(({ fileHash }) => !sharedHashes.has(fileHash));
-  const prefix = `${scope}/`;
-  const dirtySnapshot = [...ledger.projectDirtyRelPaths].filter((rel) => rel.startsWith(prefix));
-  const dirtyHashes = new Set(dirtySnapshot.map((rel) => rel.slice(prefix.length, -5)));
-  let hadTransientError = false;
-  const summaries = await mapPool(eligible, 16, async ({ fileHash, filePath }) => {
-    let st;
-    try {
-      st = await ledger._stat(filePath);
-    } catch {
-      hadTransientError = true;
-      return null;
-    }
-    const stamp = formatStatStamp(st);
-    if (!st || !stamp) {
-      scopeCache.filesByHash.delete(fileHash);
-      return null;
-    }
-    const isDirty = dirtyHashes.has(fileHash);
-    const cached = scopeCache.filesByHash.get(fileHash);
-    if (!isDirty && cached && cached.stamp === stamp) {
-      return cached.summary;
-    }
-    const res = await readAndSummarizeLedgerFile(ledger, fileHash, filePath, st, timeZone, zeroAtDate);
-    if (res.cacheable) {
-      scopeCache.filesByHash.set(fileHash, { stamp, summary: res.summary });
-    } else {
-      scopeCache.filesByHash.delete(fileHash);
-      if (!res.enoent) hadTransientError = true;
-    }
-    return res.summary;
-  });
-  if (!hadTransientError && eligible.length === allFiles.length) {
-    consumeDirtyRelPathsForScope(ledger, dirtySnapshot, scope);
-  } else if (!hadTransientError) {
-    const eligibleHashes = new Set(eligible.map((f) => f.fileHash));
-    for (const rel of dirtySnapshot) {
-      const h = rel.slice(prefix.length, -5);
-      if (eligibleHashes.has(h)) ledger.projectDirtyRelPaths.delete(rel);
-    }
-  }
-  return summaries.filter((s) => s !== null);
-}
-async function loadCandidateFileSummariesJs(ledger, scope, timeZone, zeroAtDate, scopeCache, candidates) {
-  const prefix = `${scope}/`;
-  const dirtySnapshot = [...ledger.projectDirtyRelPaths].filter((rel) => rel.startsWith(prefix));
-  const dirtyHashes = new Set(dirtySnapshot.map((rel) => rel.slice(prefix.length, -5)));
-  const consumedDirtyRels = [];
-  const summaries = await mapPool(candidates, 16, async ({ fileHash, filePath }) => {
-    let st;
-    try {
-      st = await ledger._stat(filePath);
-    } catch {
-      return null;
-    }
-    const stamp = formatStatStamp(st);
-    if (!st || !stamp) {
-      scopeCache.filesByHash.delete(fileHash);
-      if (dirtyHashes.has(fileHash)) consumedDirtyRels.push(`${prefix}${fileHash}.json`);
-      return null;
-    }
-    const isDirty = dirtyHashes.has(fileHash);
-    const cached = scopeCache.filesByHash.get(fileHash);
-    if (!isDirty && cached && cached.stamp === stamp) {
-      return cached.summary;
-    }
-    const res = await readAndSummarizeLedgerFile(ledger, fileHash, filePath, st, timeZone, zeroAtDate);
-    if (res.cacheable) {
-      scopeCache.filesByHash.set(fileHash, { stamp, summary: res.summary });
-      if (isDirty) consumedDirtyRels.push(`${prefix}${fileHash}.json`);
-    } else if (res.enoent) {
-      scopeCache.filesByHash.delete(fileHash);
-      if (isDirty) consumedDirtyRels.push(`${prefix}${fileHash}.json`);
-    }
-    return res.summary;
-  });
-  for (const rel of consumedDirtyRels) {
-    ledger.projectDirtyRelPaths.delete(rel);
-  }
-  return summaries.filter((s) => s !== null);
-}
 function buildOwnerByHash(ownership) {
   const ownerByHash = /* @__PURE__ */ new Map();
   for (const [convId, ownerScope] of Object.entries(ownership || {})) {
@@ -5414,195 +5304,6 @@ async function readValidatedLedgerDoc(ledger, scope, filePath) {
     }
     return { doc: null, transientError: true };
   }
-}
-async function loadSharedFileSummariesJs(params) {
-  const {
-    ledger,
-    queryScope,
-    targetSet,
-    scanScopes,
-    scopesByHash,
-    targetHashes,
-    ownerByHash,
-    meta,
-    knownAccounts,
-    timeZone,
-    zeroAtDate
-  } = params;
-  if (targetHashes.size === 0) return [];
-  const sortedHashes = [...targetHashes].sort();
-  const tasks = [];
-  for (const s of scanScopes) {
-    for (const fileHash of sortedHashes) {
-      if (scopesByHash.get(fileHash)?.includes(s)) {
-        tasks.push({
-          scope: s,
-          fileHash,
-          filePath: join10(ledger.directory, s, `${fileHash}.json`)
-        });
-      }
-    }
-  }
-  const readResults = await mapPool(tasks, 4, async (task) => {
-    const res = await readValidatedLedgerDoc(ledger, task.scope, task.filePath);
-    if (!res.transientError) {
-      ledger.projectDirtyRelPaths.delete(`${task.scope}/${task.fileHash}.json`);
-    }
-    return { scope: task.scope, fileHash: task.fileHash, doc: res.doc };
-  });
-  const parsedDocs = readResults.filter(
-    (item) => item.doc !== null
-  );
-  if (parsedDocs.length === 0) return [];
-  const recordScopes = /* @__PURE__ */ new Map();
-  const docByScopeHash = /* @__PURE__ */ new Map();
-  for (const { scope: s, fileHash, doc } of parsedDocs) {
-    docByScopeHash.set(`${s}\0${fileHash}`, doc);
-    for (const r of doc.records) {
-      let list = recordScopes.get(r.id);
-      if (!list) {
-        list = [];
-        recordScopes.set(r.id, list);
-      }
-      if (!list.includes(s)) list.push(s);
-    }
-  }
-  const pickPrimary = buildPrimaryPicker2(meta, knownAccounts);
-  const seen = /* @__PURE__ */ new Map();
-  for (const { scope: s, fileHash, doc } of parsedDocs) {
-    if (!targetSet.has(s)) continue;
-    const explicitOwner = ownerByHash.get(fileHash);
-    const fileMarkedLegacy = doc.metadata?.isLegacy === true || doc.isLegacy === true;
-    for (const r of doc.records) {
-      const scopesForRecord = recordScopes.get(r.id) || [s];
-      const isDuplicate = scopesForRecord.length > 1;
-      const resolvedOwner = explicitOwner && scopesForRecord.includes(explicitOwner) ? explicitOwner : null;
-      if (queryScope !== "all") {
-        if (resolvedOwner) {
-          if (resolvedOwner !== s) continue;
-        } else if (isDuplicate && pickPrimary(scopesForRecord) !== s) {
-          continue;
-        }
-      }
-      const effectiveOwner = resolvedOwner || (isDuplicate ? null : s);
-      const isLegacy = !effectiveOwner && isDuplicate || !resolvedOwner && fileMarkedLegacy;
-      const previous = seen.get(r.id);
-      if (!previous || recordSum(r) > recordSum(previous.record)) {
-        seen.set(r.id, {
-          record: r,
-          fileHash,
-          doc,
-          isLegacy: isLegacy || r.isLegacy === true
-        });
-      } else if (previous && recordSum(r) === recordSum(previous.record) && effectiveOwner === s && previous.isLegacy) {
-        seen.set(r.id, {
-          record: r,
-          fileHash,
-          doc,
-          isLegacy: false
-        });
-      }
-    }
-  }
-  const byHash = /* @__PURE__ */ new Map();
-  for (const entry of seen.values()) {
-    let group = byHash.get(entry.fileHash);
-    if (!group) {
-      group = { records: [], docs: [] };
-      byHash.set(entry.fileHash, group);
-    }
-    group.records.push(entry.record);
-    if (!group.docs.includes(entry.doc)) group.docs.push(entry.doc);
-  }
-  const summaries = [];
-  for (const [fileHash, group] of byHash) {
-    const explicitOwner = ownerByHash.get(fileHash);
-    const ownerDoc = explicitOwner ? docByScopeHash.get(`${explicitOwner}\0${fileHash}`) : void 0;
-    const metaDocs = ownerDoc ? [ownerDoc, ...group.docs] : group.docs;
-    let docId = "";
-    let source = "";
-    let projectName = "";
-    let note = "";
-    for (const d of metaDocs) {
-      if (!docId && typeof d.id === "string" && d.id) docId = d.id;
-      if (!source && typeof d.metadata?.source === "string" && d.metadata.source) {
-        source = d.metadata.source;
-      }
-      if (!projectName && typeof d.metadata?.projectName === "string" && d.metadata.projectName) {
-        projectName = d.metadata.projectName;
-      }
-      if (!note && typeof d.metadata?.note === "string" && d.metadata.note) {
-        note = d.metadata.note;
-      }
-    }
-    summaries.push(
-      summarizeLedgerDoc(
-        fileHash,
-        {
-          schema: 1,
-          account: "",
-          ...docId ? { id: docId } : {},
-          metadata: { source, projectName, note },
-          records: group.records
-        },
-        timeZone,
-        zeroAtDate
-      )
-    );
-  }
-  return summaries;
-}
-function tryReadNativeSharedSummaries(params) {
-  const { ledger, queryScope, scanScopes, scopesByHash, targetHashes, timeZone, zeroAtDate } = params;
-  if (ledger.hasCustomFs || !isNativeAccelAvailable()) return null;
-  if (targetHashes.size === 0) return [];
-  const sortedHashes = [...targetHashes].sort();
-  const dirtySnapshot = [...ledger.projectDirtyRelPaths];
-  const tzSpec = resolveTimeZoneSpec(timeZone, Date.now());
-  const res = readLedgerSharedProjectSummaries({
-    directory: ledger.directory,
-    scope: queryScope,
-    timeZone,
-    ...tzSpec,
-    zeroAtDate,
-    knownAccounts: ledger.knownAccounts || {},
-    fallbackScope: ledger.scope ?? null,
-    targetHashes: sortedHashes,
-    dirtyRelPaths: dirtySnapshot
-  });
-  if (!res) return null;
-  if (dirtySnapshot.length > 0) {
-    const dirtySet = new Set(dirtySnapshot);
-    for (const s of scanScopes) {
-      for (const fileHash of sortedHashes) {
-        if (scopesByHash.get(fileHash)?.includes(s)) {
-          const rel = `${s}/${fileHash}.json`;
-          if (dirtySet.has(rel)) {
-            ledger.projectDirtyRelPaths.delete(rel);
-          }
-        }
-      }
-    }
-  }
-  return res.files;
-}
-async function loadSharedFileSummaries(params) {
-  const nativeShared = tryReadNativeSharedSummaries({
-    ledger: params.ledger,
-    queryScope: params.queryScope,
-    scanScopes: params.scanScopes,
-    scopesByHash: params.scopesByHash,
-    targetHashes: params.targetHashes,
-    timeZone: params.timeZone,
-    zeroAtDate: params.zeroAtDate
-  });
-  if (nativeShared) return nativeShared;
-  const accountsMeta = await params.ledger.accountsMeta().catch(() => ({}));
-  return await loadSharedFileSummariesJs({
-    ...params,
-    meta: accountsMeta,
-    knownAccounts: params.ledger.knownAccounts || {}
-  });
 }
 function resolveProjectForSummary(resolver, cid, file) {
   if (file.source === "remote-manual") {
@@ -5682,6 +5383,192 @@ function resolveScope(opts) {
   if (id && typeof id === "object" && id.accountScope) return id.accountScope;
   return opts.ledger.scope ?? null;
 }
+async function loadDeduplicatedProjectSummaries(params) {
+  const {
+    ledger,
+    cache,
+    queryScope,
+    targetSet,
+    scanScopes,
+    filesByScope,
+    ownerByHash,
+    metaByCid,
+    cidByHash,
+    timeZone,
+    zeroAtDate,
+    pruneCache = true
+  } = params;
+  const dirtySnapshot = new Set(ledger.projectDirtyRelPaths);
+  const liveKeys = /* @__PURE__ */ new Set();
+  const parsedDocs = [];
+  const consumedDirty = [];
+  for (const s of scanScopes) {
+    const scopeFiles = filesByScope.get(s) || [];
+    const loaded = await mapPool(scopeFiles, 16, async ({ fileHash, filePath }) => {
+      const relKey = `${s}/${fileHash}.json`;
+      liveKeys.add(relKey);
+      let st;
+      try {
+        st = await ledger._stat(filePath);
+      } catch {
+        return null;
+      }
+      const stamp = formatStatStamp(st);
+      if (!st || !stamp) {
+        cache.docFiles.delete(relKey);
+        if (dirtySnapshot.has(relKey)) consumedDirty.push(relKey);
+        return null;
+      }
+      const isDirty = dirtySnapshot.has(relKey);
+      const cached = cache.docFiles.get(relKey);
+      if (!isDirty && cached && cached.stamp === stamp) {
+        return cached.doc ? { scope: s, fileHash, doc: cached.doc } : null;
+      }
+      const res = await readValidatedLedgerDoc(ledger, s, filePath);
+      if (!res.transientError) {
+        cache.docFiles.set(relKey, { stamp, doc: res.doc });
+        if (isDirty) consumedDirty.push(relKey);
+      } else {
+        cache.docFiles.delete(relKey);
+      }
+      return res.doc ? { scope: s, fileHash, doc: res.doc } : null;
+    });
+    for (const item of loaded) {
+      if (item) parsedDocs.push(item);
+    }
+  }
+  for (const rel of consumedDirty) {
+    ledger.projectDirtyRelPaths.delete(rel);
+  }
+  if (pruneCache) {
+    const scannedScopeSet = new Set(scanScopes);
+    for (const key of [...cache.docFiles.keys()]) {
+      const slashIdx = key.indexOf("/");
+      const prefix = slashIdx >= 0 ? key.slice(0, slashIdx) : "";
+      if (scannedScopeSet.has(prefix) && !liveKeys.has(key)) {
+        cache.docFiles.delete(key);
+      }
+    }
+  }
+  if (parsedDocs.length === 0) return [];
+  const recordScopes = /* @__PURE__ */ new Map();
+  const docByScopeHash = /* @__PURE__ */ new Map();
+  for (const { scope: s, fileHash, doc } of parsedDocs) {
+    docByScopeHash.set(`${s}\0${fileHash}`, doc);
+    for (const r of doc.records) {
+      let list = recordScopes.get(r.id);
+      if (!list) {
+        list = [];
+        recordScopes.set(r.id, list);
+      }
+      if (!list.includes(s)) list.push(s);
+    }
+  }
+  const [accountsMeta] = await Promise.all([ledger.accountsMeta().catch(() => ({}))]);
+  const pickPrimary = buildPrimaryPicker2(accountsMeta, ledger.knownAccounts || {});
+  const metaForDoc = (fileHash, doc) => {
+    const cid = typeof doc.id === "string" && doc.id || cidByHash.get(fileHash) || "";
+    return cid ? metaByCid.get(cid.toLowerCase()) : void 0;
+  };
+  const prefersCandidate = (cand, prev) => {
+    if (cand.sum !== prev.sum) return cand.sum > prev.sum;
+    if (cand.isOwner && prev.isLegacy) return true;
+    if (prev.isOwner && cand.isLegacy) return false;
+    if (cand.isSubagent !== prev.isSubagent) return !cand.isSubagent;
+    const candHasTime = cand.mtime > 0;
+    const prevHasTime = prev.mtime > 0;
+    if (candHasTime && prevHasTime && cand.mtime !== prev.mtime) {
+      return cand.mtime < prev.mtime;
+    }
+    if (candHasTime !== prevHasTime) return candHasTime;
+    return cand.fileHash < prev.fileHash;
+  };
+  const seen = /* @__PURE__ */ new Map();
+  for (const { scope: s, fileHash, doc } of parsedDocs) {
+    if (!targetSet.has(s)) continue;
+    const explicitOwner = ownerByHash.get(fileHash);
+    const fileMarkedLegacy = doc.metadata?.isLegacy === true || doc.isLegacy === true;
+    const docMeta = metaForDoc(fileHash, doc);
+    const isSubagent = Boolean(docMeta?.parentConversationId);
+    const mtime = docMeta?.lastModifiedTime ?? 0;
+    for (const r of doc.records) {
+      const scopesForRecord = recordScopes.get(r.id) || [s];
+      const isDuplicate = scopesForRecord.length > 1;
+      const resolvedOwner = explicitOwner && scopesForRecord.includes(explicitOwner) ? explicitOwner : null;
+      if (queryScope !== "all") {
+        if (resolvedOwner) {
+          if (resolvedOwner !== s) continue;
+        } else if (isDuplicate && pickPrimary(scopesForRecord) !== s) {
+          continue;
+        }
+      }
+      const effectiveOwner = resolvedOwner || (isDuplicate ? null : s);
+      const isOwner = effectiveOwner === s;
+      const isLegacy = !effectiveOwner && isDuplicate || !resolvedOwner && fileMarkedLegacy || r.isLegacy === true;
+      const candidate = {
+        record: r,
+        fileHash,
+        doc,
+        sum: recordSum(r),
+        isOwner,
+        isSubagent,
+        mtime,
+        isLegacy
+      };
+      const prev = seen.get(r.id);
+      if (!prev || prefersCandidate(candidate, prev)) {
+        seen.set(r.id, candidate);
+      }
+    }
+  }
+  const byHash = /* @__PURE__ */ new Map();
+  for (const entry of seen.values()) {
+    let group = byHash.get(entry.fileHash);
+    if (!group) {
+      group = { records: [], docs: [] };
+      byHash.set(entry.fileHash, group);
+    }
+    group.records.push(entry.record);
+    if (!group.docs.includes(entry.doc)) group.docs.push(entry.doc);
+  }
+  const summaries = [];
+  for (const [fileHash, group] of byHash) {
+    const explicitOwner = ownerByHash.get(fileHash);
+    const ownerDoc = explicitOwner ? docByScopeHash.get(`${explicitOwner}\0${fileHash}`) : void 0;
+    const metaDocs = ownerDoc ? [ownerDoc, ...group.docs] : group.docs;
+    let docId = "";
+    let source = "";
+    let projectName = "";
+    let note = "";
+    for (const d of metaDocs) {
+      if (!docId && typeof d.id === "string" && d.id) docId = d.id;
+      if (!source && typeof d.metadata?.source === "string" && d.metadata.source) {
+        source = d.metadata.source;
+      }
+      if (!projectName && typeof d.metadata?.projectName === "string" && d.metadata.projectName) {
+        projectName = d.metadata.projectName;
+      }
+      if (!note && typeof d.metadata?.note === "string" && d.metadata.note) {
+        note = d.metadata.note;
+      }
+    }
+    summaries.push(
+      summarizeLedgerDoc(
+        fileHash,
+        {
+          schema: 1,
+          account: "",
+          ...docId ? { id: docId } : {},
+          metadata: { source, projectName, note },
+          records: group.records
+        },
+        timeZone,
+        zeroAtDate
+      )
+    );
+  }
+  return summaries;
+}
 async function queryProjectUsageOverview(opts) {
   const scope = resolveScope(opts);
   const { from, to, timeZone } = resolveRange(opts);
@@ -5699,63 +5586,27 @@ async function queryProjectUsageOverview(opts) {
     getSummaryMetaState(cache, opts.ledger, dbPath, rawSummaries, opts.readSummaries),
     opts.ledger.ownership().catch(() => ({}))
   ]);
-  const { cidByHash, resolver } = summaryMetaState;
+  const { metaByCid, cidByHash, resolver } = summaryMetaState;
   const ownerByHash = buildOwnerByHash(ownership);
   const plan = await buildScopeFilePlan(opts.ledger, scope, ownerByHash);
   if (plan.targetScopes.length === 0) {
     return { accountKey: scope, from, to, projects: [], days: [], totalTokens: 0, requests: 0, updatedAt };
   }
   const zeroAtDate = dateTimeParts(0, timeZone).date;
-  const fileSummaries = [];
-  const targetSharedHashes = /* @__PURE__ */ new Set();
-  for (const s of plan.targetScopes) {
-    const scopeFiles = plan.filesByScope.get(s) || [];
-    for (const f of scopeFiles) {
-      if (plan.sharedHashes.has(f.fileHash)) {
-        targetSharedHashes.add(f.fileHash);
-      }
-    }
-    const scopeCache = getScopeTimeZoneCache(cache, s, timeZone);
-    const nativeSummaries = tryReadNativeScopeSummaries(
-      opts.ledger,
-      s,
-      timeZone,
-      zeroAtDate,
-      scopeCache
-    );
-    if (nativeSummaries) {
-      for (const file of nativeSummaries) {
-        if (!plan.sharedHashes.has(file.fileHash)) {
-          fileSummaries.push(file);
-        }
-      }
-    } else {
-      const jsSummaries = await loadAllScopeFileSummariesJs(
-        opts.ledger,
-        s,
-        timeZone,
-        zeroAtDate,
-        scopeCache,
-        scopeFiles,
-        plan.sharedHashes
-      );
-      fileSummaries.push(...jsSummaries);
-    }
-  }
-  if (targetSharedHashes.size > 0) {
-    const sharedSummaries = await loadSharedFileSummaries({
-      ledger: opts.ledger,
-      queryScope: scope,
-      targetSet: plan.targetSet,
-      scanScopes: plan.scanScopes,
-      scopesByHash: plan.scopesByHash,
-      targetHashes: targetSharedHashes,
-      ownerByHash,
-      timeZone,
-      zeroAtDate
-    });
-    fileSummaries.push(...sharedSummaries);
-  }
+  const fileSummaries = await loadDeduplicatedProjectSummaries({
+    ledger: opts.ledger,
+    cache,
+    queryScope: scope,
+    targetSet: plan.targetSet,
+    scanScopes: plan.scanScopes,
+    filesByScope: plan.filesByScope,
+    ownerByHash,
+    metaByCid,
+    cidByHash,
+    timeZone,
+    zeroAtDate,
+    pruneCache: false
+  });
   const projectMap = /* @__PURE__ */ new Map();
   const dayMap = /* @__PURE__ */ new Map();
   let grandTotal = 0;
@@ -5863,65 +5714,31 @@ async function queryProjectConversationDetail(opts) {
     return emptyDetail(scope, projectName, projectKind);
   }
   const includeUnindexed = targetKey.startsWith("remote:") || targetKey === "conversations";
-  const zeroAtDate = dateTimeParts(0, timeZone).date;
-  const fileSummaries = [];
-  const targetSharedHashes = /* @__PURE__ */ new Set();
-  for (const s of plan.targetScopes) {
-    const scopeFiles = plan.filesByScope.get(s) || [];
-    for (const f of scopeFiles) {
-      if (!plan.sharedHashes.has(f.fileHash)) continue;
-      if (excludedHashes.has(f.fileHash)) continue;
-      if (candidateHashSet.has(f.fileHash) || includeUnindexed) {
-        targetSharedHashes.add(f.fileHash);
-      }
-    }
-    const scopeCache = getScopeTimeZoneCache(cache, s, timeZone);
-    const nativeSummaries = tryReadNativeScopeSummaries(
-      opts.ledger,
+  const filteredFilesByScope = /* @__PURE__ */ new Map();
+  for (const [s, scopeFiles] of plan.filesByScope) {
+    filteredFilesByScope.set(
       s,
-      timeZone,
-      zeroAtDate,
-      scopeCache
+      scopeFiles.filter((f) => {
+        if (excludedHashes.has(f.fileHash)) return false;
+        return candidateHashSet.has(f.fileHash) || includeUnindexed;
+      })
     );
-    if (nativeSummaries) {
-      for (const file of nativeSummaries) {
-        if (!plan.sharedHashes.has(file.fileHash)) {
-          fileSummaries.push(file);
-        }
-      }
-    } else {
-      const candidateFiles = [];
-      for (const f of scopeFiles) {
-        if (plan.sharedHashes.has(f.fileHash) || excludedHashes.has(f.fileHash)) continue;
-        if (candidateHashSet.has(f.fileHash) || includeUnindexed) {
-          candidateFiles.push(f);
-        }
-      }
-      const jsSummaries = await loadCandidateFileSummariesJs(
-        opts.ledger,
-        s,
-        timeZone,
-        zeroAtDate,
-        scopeCache,
-        candidateFiles
-      );
-      fileSummaries.push(...jsSummaries);
-    }
   }
-  if (targetSharedHashes.size > 0) {
-    const sharedSummaries = await loadSharedFileSummaries({
-      ledger: opts.ledger,
-      queryScope: scope,
-      targetSet: plan.targetSet,
-      scanScopes: plan.scanScopes,
-      scopesByHash: plan.scopesByHash,
-      targetHashes: targetSharedHashes,
-      ownerByHash,
-      timeZone,
-      zeroAtDate
-    });
-    fileSummaries.push(...sharedSummaries);
-  }
+  const zeroAtDate = dateTimeParts(0, timeZone).date;
+  const fileSummaries = await loadDeduplicatedProjectSummaries({
+    ledger: opts.ledger,
+    cache,
+    queryScope: scope,
+    targetSet: plan.targetSet,
+    scanScopes: plan.scanScopes,
+    filesByScope: filteredFilesByScope,
+    ownerByHash,
+    metaByCid,
+    cidByHash,
+    timeZone,
+    zeroAtDate,
+    pruneCache: false
+  });
   const items = [];
   let grandTotal = 0;
   let grandRequests = 0;
@@ -6676,6 +6493,7 @@ export {
   DesktopUsage,
   UsageLedger,
   addManualUsage,
+  annotateCacheMissReasons,
   classifyClientSource,
   createSafetyMonitorScanner,
   dateKey,

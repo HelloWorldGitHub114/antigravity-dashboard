@@ -93,7 +93,7 @@ export function quotaRemaining(bucket: QuotaWindow | null | undefined): number |
 export function quotaModelFamily(value: string | null | undefined): 'gemini-argon' | 'gemini' | '3p' | null {
   const text = String(value || '');
   if (/(?:^|[^a-z])argon(?:$|[^a-z])/i.test(text)) return 'gemini-argon';
-  if (/gemini|hydrogen|carbon|neon|orchestrator/i.test(text)) return 'gemini';
+  if (/gemini|hydrogen|carbon|neon|helium|helix|orchestrator/i.test(text)) return 'gemini';
   if (
     /claude|sonnet|opus|haiku|anthropic|gpt|openai/i.test(text) ||
     /(?:^|[^a-z0-9])o[134](?:$|[^a-z0-9])/i.test(text) ||

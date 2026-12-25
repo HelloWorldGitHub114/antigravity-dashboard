@@ -16,11 +16,13 @@ import {
   MONITOR_PREFERENCE_KEYS,
   PREFERENCE_KEYS,
   resolveFontScale,
+  resolveTokenUnit,
   sanitizePricingOverrides,
   validateFontScaleInput,
   validateInlineBarPrefsInput,
   validateMonitorPrefsInput,
   validatePricingOverridesInput,
+  validateTokenUnitInput,
 } from '../contracts/preferences.ts';
 import { atomicWriteJson, readJsonSafe } from '../shared/atomic-fs.ts';
 import { platformPaths } from './paths.ts';
@@ -93,6 +95,7 @@ export class PreferencesStore {
         throw new Error('Invalid preferences schema');
       }
       const pricingOverrides = sanitizePricingOverrides(value.modelPricingOverrides);
+      const tokenUnit = resolveTokenUnit(value.tokenUnit);
       const monitorOverrides = extractMonitorPrefOverrides(value);
       const inlineBarOverrides = extractInlineBarPrefOverrides(value);
       const parsed: PreferencesState = {
@@ -101,6 +104,7 @@ export class PreferencesStore {
         usageGuideDismissed: value.usageGuideDismissed === true,
         modelTimelineEnabled: value.modelTimelineEnabled === true,
         debugLaunchEnabled: value.debugLaunchEnabled === true,
+        ...(tokenUnit !== 'international' ? { tokenUnit } : {}),
         usageFontScale: resolveFontScale(value.usageFontScale),
         sidebarFontScale: resolveFontScale(value.sidebarFontScale),
         inlineFontScale: resolveFontScale(value.inlineFontScale),
@@ -180,6 +184,7 @@ export class PreferencesStore {
     validatePricingOverridesInput(input as Record<string, unknown>);
     validateMonitorPrefsInput(input as Record<string, unknown>);
     validateInlineBarPrefsInput(input as Record<string, unknown>);
+    validateTokenUnitInput(input as Record<string, unknown>);
 
     const operation = this.queue.then(async (): Promise<PreferencesState> => {
       const existing = await readJsonSafe<Record<string, unknown>>(this.file);
@@ -201,6 +206,7 @@ export class PreferencesStore {
         usageGuideDismissed: validRecord?.usageGuideDismissed === true,
         modelTimelineEnabled: validRecord?.modelTimelineEnabled === true,
         debugLaunchEnabled: validRecord?.debugLaunchEnabled === true,
+        tokenUnit: resolveTokenUnit(validRecord?.tokenUnit),
         usageFontScale: resolveFontScale(validRecord?.usageFontScale),
         sidebarFontScale: resolveFontScale(validRecord?.sidebarFontScale),
         inlineFontScale: resolveFontScale(validRecord?.inlineFontScale),
@@ -220,6 +226,9 @@ export class PreferencesStore {
       const debugLaunchEnabled = Object.hasOwn(input, 'debugLaunchEnabled')
         ? (input.debugLaunchEnabled as boolean)
         : previous.debugLaunchEnabled;
+      const tokenUnit = Object.hasOwn(input, 'tokenUnit')
+        ? resolveTokenUnit(input.tokenUnit)
+        : previous.tokenUnit;
       const scales = Object.fromEntries(
         FONT_SCALE_KEYS.map((key) => [
           key,
@@ -250,6 +259,7 @@ export class PreferencesStore {
       const revision = Math.max(Date.now(), prior + 1);
 
       const hasPricingOverrides = Object.keys(modelPricingOverrides).length > 0;
+      const tokenUnitField = tokenUnit !== 'international' ? { tokenUnit } : {};
       const diskRecord: PreferencesDiskRecord = {
         schema: 1,
         language,
@@ -257,6 +267,7 @@ export class PreferencesStore {
         usageGuideDismissed,
         modelTimelineEnabled,
         debugLaunchEnabled,
+        ...tokenUnitField,
         ...scales,
         ...(hasPricingOverrides ? { modelPricingOverrides } : {}),
         ...monitorOverrides,
@@ -272,6 +283,7 @@ export class PreferencesStore {
         usageGuideDismissed,
         modelTimelineEnabled,
         debugLaunchEnabled,
+        ...tokenUnitField,
         ...scales,
         ...(hasPricingOverrides ? { modelPricingOverrides } : {}),
         ...monitorOverrides,

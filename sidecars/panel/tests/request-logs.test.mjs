@@ -543,3 +543,49 @@ test('markMissingReverted retains rolled-back requests with reverted badge and c
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('queryUsageRequestLogs annotates cache miss reasons across turns in a conversation', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ag-request-logs-miss-'));
+  try {
+    const scope = hash('acct-miss');
+    const ledger = new UsageLedger(dir, { timeZone: 'Asia/Shanghai' });
+    const conv = '33333333-3333-4333-8333-333333333333';
+    const base = Date.parse('2026-12-20T10:00:00+08:00');
+    await ledger.ingestRows(scope, conv, [
+      // 1. 首轮低命中 -> first-turn
+      { id: hash('m1'), at: base, model: 'Gemini Neon (High)', uncached: 20000, cacheRead: 0, cacheWrite: 0, output: 200, partial: false, timeBasis: 'request-start' },
+      // 2. 正常热命中
+      { id: hash('m2'), at: base + 30_000, model: 'Gemini Neon (High)', uncached: 1000, cacheRead: 20000, cacheWrite: 0, output: 200, partial: false, timeBasis: 'request-start' },
+      // 3. 切模型骤降 -> model-switch
+      { id: hash('m3'), at: base + 60_000, model: 'Gemini Helium (Medium)', uncached: 20000, cacheRead: 1000, cacheWrite: 0, output: 200, partial: false, timeBasis: 'request-start' },
+      // 4. 切模型后重新热命中
+      { id: hash('m4'), at: base + 90_000, model: 'Gemini Helium (Medium)', uncached: 1000, cacheRead: 22000, cacheWrite: 0, output: 200, partial: false, timeBasis: 'request-start' },
+      // 5. 空闲 >5m 过期 -> idle-ttl
+      { id: hash('m5'), at: base + 90_000 + 360_000, model: 'Gemini Helium (Medium)', uncached: 22000, cacheRead: 1000, cacheWrite: 0, output: 200, partial: false, timeBasis: 'request-start' },
+      // 6. 上下文压缩骤降 -> compaction
+      { id: hash('m6'), at: base + 90_000 + 390_000, model: 'Gemini Helium (Medium)', uncached: 5000, cacheRead: 0, cacheWrite: 0, output: 200, partial: false, timeBasis: 'request-start' },
+      // 7. 再次热命中
+      { id: hash('m7'), at: base + 90_000 + 420_000, model: 'Gemini Helium (Medium)', uncached: 1000, cacheRead: 19000, cacheWrite: 0, output: 200, partial: false, timeBasis: 'request-start' },
+      // 8. 短时间内无压缩无换模型骤降 -> prefix-drop
+      { id: hash('m8'), at: base + 90_000 + 450_000, model: 'Gemini Helium (Medium)', uncached: 18000, cacheRead: 2000, cacheWrite: 0, output: 200, partial: false, timeBasis: 'request-start' },
+    ]);
+
+    const res = await queryUsageRequestLogs({
+      ledger,
+      activeScope: scope,
+      now: base + 90_000 + 500_000,
+      input: { scope, from: '2026-12-20', to: '2026-12-20', pageSize: 20 },
+    });
+    const byId = new Map(res.items.map((it) => [it.id, it]));
+    assert.equal(byId.get(hash('m1'))?.cacheMissReason, 'first-turn');
+    assert.equal(byId.get(hash('m2'))?.cacheMissReason, undefined);
+    assert.equal(byId.get(hash('m3'))?.cacheMissReason, 'model-switch');
+    assert.equal(byId.get(hash('m3'))?.cachePrevModel, 'Gemini Neon (High)');
+    assert.equal(byId.get(hash('m5'))?.cacheMissReason, 'idle-ttl');
+    assert.equal(byId.get(hash('m5'))?.cacheGapSec, 360);
+    assert.equal(byId.get(hash('m6'))?.cacheMissReason, 'compaction');
+    assert.equal(byId.get(hash('m8'))?.cacheMissReason, 'prefix-drop');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

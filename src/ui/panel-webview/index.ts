@@ -1,6 +1,7 @@
 import type { PreferencesSnapshot, RuntimeBridgeApi } from '../../contracts/index.ts';
-import { resolveFontScale } from '../../contracts/preferences.ts';
+import { resolveFontScale, resolveTokenUnit } from '../../contracts/preferences.ts';
 import { setAttr, setHidden, setMarkup, setText } from '../../shared/dom.ts';
+import { setCompactUnitConfig } from '../../shared/format.ts';
 import createDashboardI18n from '../i18n/index.ts';
 import { FONT_CONTROL_CSS } from '../shared/font-popover.ts';
 import createAgPulseTheme from '../theme/index.ts';
@@ -430,11 +431,21 @@ function initPanel(): void {
         }
       },
       onMonitorPrefsChange: async (update) => {
+        if ('tokenUnit' in update) {
+          setCompactUnitConfig(resolveTokenUnit(update.tokenUnit), language.language);
+          state.lastMixSig = null;
+          state.lastTimelineSig = null;
+          render();
+        }
         try {
           const saved = await controller.savePreferences(update);
           if (saved && !('error' in saved)) {
             if (state.snapshot) state.snapshot.preferences = saved;
+            setCompactUnitConfig(resolveTokenUnit(saved.tokenUnit), language.language);
             ctx.settingsPopover?.syncPreferences(saved);
+            localUsage?.syncPreferences?.(saved);
+            state.lastMixSig = null;
+            state.lastTimelineSig = null;
             render();
           }
         } catch {
@@ -443,8 +454,15 @@ function initPanel(): void {
       },
       onSelectLanguage: async (lang) => {
         await ctx.preferences.choose(lang);
+        const curUnit =
+          state.snapshot?.preferences && !('error' in state.snapshot.preferences)
+            ? resolveTokenUnit(state.snapshot.preferences.tokenUnit)
+            : undefined;
+        setCompactUnitConfig(curUnit, language.language);
+        state.lastMixSig = null;
         ctx.settingsPopover?.syncLanguage(language.language, ctx.preferences.error);
         ctx.settingsPopover?.localize();
+        render();
       },
       onToggleDebugLaunch: async (nextEnabled) => {
         ctx.settingsPopover?.syncDebugLaunch({ busy: true, error: null });

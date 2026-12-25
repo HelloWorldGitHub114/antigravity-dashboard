@@ -1,9 +1,34 @@
 export type FormatLanguage = 'en' | 'zh-CN';
+export type TokenUnitMode = 'international' | 'chinese' | 'auto';
 
 export interface CompactOptions {
   fallback?: string;
   localeFallback?: string;
   maxUnit?: 'B' | 'M';
+  unit?: TokenUnitMode;
+  language?: FormatLanguage;
+}
+
+let activeCompactUnit: TokenUnitMode = 'international';
+let activeCompactLanguage: FormatLanguage = 'en';
+
+/**
+ * Configures global token compacting unit (`international` / `chinese` / `auto`) and active UI language.
+ */
+export function setCompactUnitConfig(
+  unit?: TokenUnitMode | null,
+  language?: FormatLanguage | null,
+): void {
+  if (unit === 'international' || unit === 'chinese' || unit === 'auto') {
+    activeCompactUnit = unit;
+  }
+  if (language === 'en' || language === 'zh-CN') {
+    activeCompactLanguage = language;
+  }
+}
+
+export function getCompactUnitConfig(): { unit: TokenUnitMode; language: FormatLanguage } {
+  return { unit: activeCompactUnit, language: activeCompactLanguage };
 }
 
 const rateFormatter = new Intl.NumberFormat('en-US', {
@@ -142,7 +167,7 @@ export function resetDate(
 }
 
 /**
- * Formats a large numeric token/count value into compact `B`/`M`/`K` units.
+ * Formats a large numeric token/count value into compact `B`/`M`/`K` or Chinese `亿`/`万` units.
  */
 export function compact(
   value: number | null | undefined,
@@ -150,14 +175,26 @@ export function compact(
 ): string {
   const fallback = options.fallback ?? '—';
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
-  if (options.maxUnit !== 'M' && value >= 1e9) {
-    return `${(value / 1e9).toFixed(1).replace(/\.0$/, '')}B`;
-  }
-  if (value >= 1e6) {
-    return `${(value / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
-  }
-  if (value >= 1e3) {
-    return `${(value / 1e3).toFixed(1).replace(/\.0$/, '')}K`;
+  const mode = options.unit ?? activeCompactUnit;
+  const lang = options.language ?? activeCompactLanguage;
+  const useChinese = mode === 'chinese' || (mode === 'auto' && lang === 'zh-CN');
+  if (useChinese) {
+    if (options.maxUnit !== 'M' && value >= 1e8) {
+      return `${(value / 1e8).toFixed(1).replace(/\.0$/, '')}亿`;
+    }
+    if (value >= 1e4) {
+      return `${(value / 1e4).toFixed(1).replace(/\.0$/, '')}万`;
+    }
+  } else {
+    if (options.maxUnit !== 'M' && value >= 1e9) {
+      return `${(value / 1e9).toFixed(1).replace(/\.0$/, '')}B`;
+    }
+    if (value >= 1e6) {
+      return `${(value / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
+    }
+    if (value >= 1e3) {
+      return `${(value / 1e3).toFixed(1).replace(/\.0$/, '')}K`;
+    }
   }
   if (options.localeFallback) {
     const formatter = getCountFormatter(options.localeFallback);

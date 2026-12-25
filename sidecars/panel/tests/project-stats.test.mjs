@@ -893,3 +893,100 @@ test('Option B project-meta-v1.json persists SQLite and rawSummaries metadata wi
     assert.equal(detRaw.conversations[0]?.title, 'Renamed Raw Session');
   }
 });
+
+test('deduplicates identical record.id across forked conversations within the same scope', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'ag-proj-fork-dedup-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const ledger = new UsageLedger(join(root, 'ledger'));
+  const profileDir = join(root, 'profile');
+  await mkdir(profileDir, { recursive: true });
+
+  const parentCid = 'aaaa1111-1111-4111-8111-111111111111';
+  const childCid = 'bbbb2222-2222-4222-8222-222222222222';
+  const sharedRecId = scope('shared-forked-turn');
+  const childOnlyRecId = scope('child-only-turn');
+
+  await ledger.ingestRows(acctA, parentCid, [
+    {
+      id: sharedRecId,
+      at: Date.parse('2026-12-20T09:00:00+08:00'),
+      model: 'Gemini Neon (High)',
+      uncached: 1000,
+      cacheRead: 2000,
+      cacheWrite: 0,
+      output: 300,
+      partial: false,
+      timeBasis: 'request-start',
+    },
+  ]);
+  await ledger.ingestRows(acctA, childCid, [
+    {
+      id: sharedRecId,
+      at: Date.parse('2026-12-20T09:00:00+08:00'),
+      model: 'Gemini Neon (High)',
+      uncached: 1000,
+      cacheRead: 2000,
+      cacheWrite: 0,
+      output: 300,
+      partial: false,
+      timeBasis: 'request-start',
+    },
+    {
+      id: childOnlyRecId,
+      at: Date.parse('2026-12-20T09:05:00+08:00'),
+      model: 'Gemini Helium (Medium)',
+      uncached: 500,
+      cacheRead: 0,
+      cacheWrite: 0,
+      output: 200,
+      partial: false,
+      timeBasis: 'request-start',
+    },
+  ]);
+
+  createSummaryDb(join(profileDir, 'conversation_summaries.db'), [
+    {
+      conversationId: parentCid,
+      title: 'Parent Swarm Session',
+      lastModifiedTime: '2026-12-20T09:00:00+08:00',
+      workspaceUris: JSON.stringify(['file:///C:/repo/demo-fork']),
+      projectId: 'proj-fork',
+    },
+    {
+      conversationId: childCid,
+      title: 'Forked Worker Session',
+      lastModifiedTime: '2026-12-20T09:05:00+08:00',
+      workspaceUris: JSON.stringify(['file:///C:/repo/demo-fork']),
+      projectId: 'proj-fork',
+      parentConversationId: parentCid,
+      agentName: 'worker',
+    },
+  ]);
+
+  const ov = await queryProjectUsageOverview({
+    ledger,
+    profileDir,
+    scope: acctA,
+    from: '2026-12-20',
+    to: '2026-12-20',
+    timeZone: 'Asia/Shanghai',
+  });
+  // shared=3300 counted once + childOnly=700 = 4000, requests=2
+  assert.equal(ov.totalTokens, 4000);
+  assert.equal(ov.requests, 2);
+
+  const det = await queryProjectConversationDetail({
+    ledger,
+    profileDir,
+    scope: acctA,
+    projectKey: 'project:c:/repo/demo-fork',
+    from: '2026-12-20',
+    to: '2026-12-20',
+    timeZone: 'Asia/Shanghai',
+  });
+  assert.equal(det.totalTokens, 4000);
+  assert.equal(det.requests, 2);
+  const byId = new Map(det.conversations.map((c) => [c.id, c]));
+  assert.equal(byId.get(parentCid)?.total, 3300);
+  assert.equal(byId.get(childCid)?.total, 700);
+});

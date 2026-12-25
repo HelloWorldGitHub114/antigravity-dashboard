@@ -228,6 +228,8 @@ test('summarizeQuotaWindows aggregates active-window tokens by model family and 
   ];
 
   assert.equal(classifyQuotaGroupId(groups, 'Gemini 4 Neon (XHigh)'), 'gemini');
+  assert.equal(classifyQuotaGroupId(groups, 'Gemini Helium (Medium)'), 'gemini');
+  assert.equal(classifyQuotaGroupId(groups, 'Helium'), 'gemini');
   assert.equal(classifyQuotaGroupId(groups, 'Claude Opus 5.5'), '3p');
 
   const result = await summarizeQuotaWindows(ledger, scope, groups);

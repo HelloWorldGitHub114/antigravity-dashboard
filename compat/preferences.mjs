@@ -204,12 +204,24 @@ function validateInlineBarPrefsInput(input) {
     }
   }
 }
+function resolveTokenUnit(value) {
+  if (value === "chinese" || value === "auto") return value;
+  return "international";
+}
+function validateTokenUnitInput(input) {
+  if (!Object.hasOwn(input, "tokenUnit")) return;
+  const raw = input.tokenUnit;
+  if (raw !== "international" && raw !== "chinese" && raw !== "auto") {
+    throw new Error("Invalid token unit preference");
+  }
+}
 var PREFERENCE_KEYS = [
   "language",
   "languageGuideDismissed",
   "usageGuideDismissed",
   "modelTimelineEnabled",
   "debugLaunchEnabled",
+  "tokenUnit",
   ...FONT_SCALE_KEYS,
   "modelPricingOverrides",
   ...MONITOR_PREFERENCE_KEYS,
@@ -522,6 +534,7 @@ var PreferencesStore = class {
         throw new Error("Invalid preferences schema");
       }
       const pricingOverrides = sanitizePricingOverrides(value.modelPricingOverrides);
+      const tokenUnit = resolveTokenUnit(value.tokenUnit);
       const monitorOverrides = extractMonitorPrefOverrides(value);
       const inlineBarOverrides = extractInlineBarPrefOverrides(value);
       const parsed = {
@@ -530,6 +543,7 @@ var PreferencesStore = class {
         usageGuideDismissed: value.usageGuideDismissed === true,
         modelTimelineEnabled: value.modelTimelineEnabled === true,
         debugLaunchEnabled: value.debugLaunchEnabled === true,
+        ...tokenUnit !== "international" ? { tokenUnit } : {},
         usageFontScale: resolveFontScale(value.usageFontScale),
         sidebarFontScale: resolveFontScale(value.sidebarFontScale),
         inlineFontScale: resolveFontScale(value.inlineFontScale),
@@ -595,6 +609,7 @@ var PreferencesStore = class {
     validatePricingOverridesInput(input);
     validateMonitorPrefsInput(input);
     validateInlineBarPrefsInput(input);
+    validateTokenUnitInput(input);
     const operation = this.queue.then(async () => {
       const existing = await readJsonSafe(this.file);
       const validRecord = existing && typeof existing === "object" && !Array.isArray(existing) ? existing : null;
@@ -606,6 +621,7 @@ var PreferencesStore = class {
         usageGuideDismissed: validRecord?.usageGuideDismissed === true,
         modelTimelineEnabled: validRecord?.modelTimelineEnabled === true,
         debugLaunchEnabled: validRecord?.debugLaunchEnabled === true,
+        tokenUnit: resolveTokenUnit(validRecord?.tokenUnit),
         usageFontScale: resolveFontScale(validRecord?.usageFontScale),
         sidebarFontScale: resolveFontScale(validRecord?.sidebarFontScale),
         inlineFontScale: resolveFontScale(validRecord?.inlineFontScale),
@@ -616,6 +632,7 @@ var PreferencesStore = class {
       const usageGuideDismissed = previous.usageGuideDismissed || input.usageGuideDismissed === true;
       const modelTimelineEnabled = Object.hasOwn(input, "modelTimelineEnabled") ? input.modelTimelineEnabled : previous.modelTimelineEnabled;
       const debugLaunchEnabled = Object.hasOwn(input, "debugLaunchEnabled") ? input.debugLaunchEnabled : previous.debugLaunchEnabled;
+      const tokenUnit = Object.hasOwn(input, "tokenUnit") ? resolveTokenUnit(input.tokenUnit) : previous.tokenUnit;
       const scales = Object.fromEntries(
         FONT_SCALE_KEYS.map((key) => [
           key,
@@ -643,6 +660,7 @@ var PreferencesStore = class {
       const inlineBarOverrides = extractInlineBarPrefOverrides(mergedInlineSource);
       const revision = Math.max(Date.now(), prior + 1);
       const hasPricingOverrides = Object.keys(modelPricingOverrides).length > 0;
+      const tokenUnitField = tokenUnit !== "international" ? { tokenUnit } : {};
       const diskRecord = {
         schema: 1,
         language,
@@ -650,6 +668,7 @@ var PreferencesStore = class {
         usageGuideDismissed,
         modelTimelineEnabled,
         debugLaunchEnabled,
+        ...tokenUnitField,
         ...scales,
         ...hasPricingOverrides ? { modelPricingOverrides } : {},
         ...monitorOverrides,
@@ -664,6 +683,7 @@ var PreferencesStore = class {
         usageGuideDismissed,
         modelTimelineEnabled,
         debugLaunchEnabled,
+        ...tokenUnitField,
         ...scales,
         ...hasPricingOverrides ? { modelPricingOverrides } : {},
         ...monitorOverrides,

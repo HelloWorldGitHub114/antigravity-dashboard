@@ -16,6 +16,8 @@ import { createPopoverListbox, type PickerOption } from './picker.ts';
 import {
   classifyCacheHitTone,
   classifyLatencyTone,
+  formatCacheMissReasonDetail,
+  formatCacheMissReasonLabel,
   formatDurationMs,
   formatHitPct,
   formatTpsValue,
@@ -503,7 +505,7 @@ export function createRequestLogsController(
       );
     }
 
-    // 4. 缓存命中率徽章
+    // 4. 缓存命中率徽章（含未命中/骤降原因标注）
     const tdCache = createDomNode('td', 'log-col-cache');
     const tone = classifyCacheHitTone(item.cacheHitRate);
     const pill = createDomNode('span', `log-cache-pill is-${tone}`, formatHitPct(item.cacheHitRate));
@@ -516,6 +518,19 @@ export function createRequestLogsController(
       tdCache.title = w('无输入 Token，无法计算缓存命中率', 'No input tokens');
     }
     tdCache.append(pill);
+    if (item.cacheMissReason) {
+      const reasonRow = createDomNode('div', 'log-cache-reason-row');
+      reasonRow.append(
+        createDomNode(
+          'span',
+          `log-cache-reason is-${item.cacheMissReason}`,
+          formatCacheMissReasonLabel(item.cacheMissReason, zh()),
+        ),
+      );
+      tdCache.append(reasonRow);
+      const detail = formatCacheMissReasonDetail(item, zh());
+      if (detail) tdCache.title = `${tdCache.title}\n${detail}`;
+    }
 
     // 5. Token 明细（主行：输入 / 输出；副行：缓存读 ↓ · 缓存写 ↑ · 未缓存）
     const tdTokens = createDomNode('td', 'log-col-tokens');

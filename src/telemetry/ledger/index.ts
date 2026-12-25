@@ -10,7 +10,9 @@ export {
   type QueryQuotaCycleUsageOptions,
 } from './quota-cycles.ts';
 export {
+  annotateCacheMissReasons,
   queryUsageRequestLogs,
+  type CacheMissAnnotation,
   type QueryUsageRequestLogsOptions,
   type RequestLogStoreLike,
 } from './request-logs.ts';

@@ -318,12 +318,36 @@ export function validateInlineBarPrefsInput(input: Record<string, unknown>): voi
   }
 }
 
+export type TokenUnitMode = 'international' | 'chinese' | 'auto';
+
+export const DEFAULT_TOKEN_UNIT: TokenUnitMode = 'international';
+
+/**
+ * Resolve persisted token unit preference (`international` | `chinese` | `auto`).
+ */
+export function resolveTokenUnit(value: unknown): TokenUnitMode {
+  if (value === 'chinese' || value === 'auto') return value;
+  return 'international';
+}
+
+/**
+ * Validate `tokenUnit` on an incoming preference update payload.
+ */
+export function validateTokenUnitInput(input: Record<string, unknown>): void {
+  if (!Object.hasOwn(input, 'tokenUnit')) return;
+  const raw = input.tokenUnit;
+  if (raw !== 'international' && raw !== 'chinese' && raw !== 'auto') {
+    throw new Error('Invalid token unit preference');
+  }
+}
+
 export const PREFERENCE_KEYS = [
   'language',
   'languageGuideDismissed',
   'usageGuideDismissed',
   'modelTimelineEnabled',
   'debugLaunchEnabled',
+  'tokenUnit',
   ...FONT_SCALE_KEYS,
   'modelPricingOverrides',
   ...MONITOR_PREFERENCE_KEYS,
@@ -341,6 +365,7 @@ export interface PreferencesState {
   usageGuideDismissed: boolean;
   modelTimelineEnabled: boolean;
   debugLaunchEnabled: boolean;
+  tokenUnit?: TokenUnitMode;
   usageFontScale?: number;
   sidebarFontScale?: number;
   inlineFontScale?: number;
@@ -366,6 +391,7 @@ export interface PreferencesUpdateInput {
   usageGuideDismissed?: true;
   modelTimelineEnabled?: boolean;
   debugLaunchEnabled?: boolean;
+  tokenUnit?: TokenUnitMode;
   usageFontScale?: number;
   sidebarFontScale?: number;
   inlineFontScale?: number;

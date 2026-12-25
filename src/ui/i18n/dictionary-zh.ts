@@ -304,4 +304,8 @@ export const ZH_DICTIONARY: I18nDictionary = {
   inlineShowAlert: '异常提示',
   inlineCollapseTip: '收起输入框状态胶囊',
   inlineExpandTip: '展开输入框状态胶囊',
+  tokenUnitSection: 'Token 单位',
+  tokenUnitInternational: 'K/M/B',
+  tokenUnitChinese: '万/亿',
+  tokenUnitAuto: '跟随语言',
 };

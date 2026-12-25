@@ -15,18 +15,22 @@ const MODEL_TOKEN_CASE: Record<string, string> = {
   haiku: 'Haiku',
   gemini: 'Gemini',
   flash: 'Flash',
+  lite: 'Lite',
   pro: 'Pro',
   argon: 'Argon',
   hydrogen: 'Hydrogen',
   carbon: 'Carbon',
+  neon: 'Neon',
+  helium: 'Helium',
+  helix: 'Helix',
   gpt: 'GPT',
   oss: 'OSS',
 };
 
 const PAREN_SUFFIX_RE =
-  /\s*\((?:xhigh|high|medium|low|thinking|tiered|trial|preview(?:\b[^)]*)?|exp(?:erimental)?(?:\b[^)]*)?|fast|lite|quality|\d{4}-\d{2}-\d{2})\)\s*$/i;
+  /\s*\((?:max|xhigh|high|medium|low|thinking|tiered|trial|preview(?:\b[^)]*)?|exp(?:erimental)?(?:\b[^)]*)?|fast|lite|quality|\d{4}-\d{2}-\d{2})\)\s*$/i;
 const BARE_SUFFIX_RE =
-  /(?:[\s-]+(?:xhigh|high|medium|low|thinking|tiered|trial|preview(?:[\s-]+[a-z0-9]{1,10})*|exp(?:erimental)?(?:[\s-]+[a-z0-9]{1,10})*|latest|n|\d{4}-\d{2}-\d{2}|\d{8}))$/i;
+  /(?:[\s-]+(?:max|xhigh|high|medium|low|thinking|tiered|trial|preview(?:[\s-]+[a-z0-9]{1,10})*|exp(?:erimental)?(?:[\s-]+[a-z0-9]{1,10})*|latest|n|\d{4}-\d{2}-\d{2}|\d{8}))$/i;
 
 const baseModelCache = new Map<string, string>();
 
@@ -56,6 +60,16 @@ export function baseModelName(rawModel: string | null | undefined): string {
     .split(' ')
     .map((tok) => MODEL_TOKEN_CASE[tok.toLowerCase()] || (/^\d+b$/i.test(tok) ? tok.toUpperCase() : tok))
     .join(' ');
+  // 统一带/不带版本号的 Gemini 代号（如 Gemini 4 Neon 与 Gemini Neon）以及跨厂词序变体
+  current = current
+    .replace(/^Gemini\s+(?:4\s+)?(Neon|Hydrogen|Carbon|Argon|Helium|Helix)$/i, (_, codename: string) => {
+      return `Gemini ${MODEL_TOKEN_CASE[codename.toLowerCase()] || codename}`;
+    })
+    .replace(/^Claude\s+(\d+(?:\.\d+)?)\s+(Opus|Sonnet|Haiku)$/i, (_, ver: string, fam: string) => {
+      return `Claude ${MODEL_TOKEN_CASE[fam.toLowerCase()] || fam} ${ver}`;
+    })
+    .replace(/^GPT\s+OSS\b/i, 'GPT-OSS')
+    .replace(/\bFlash\s+Lite\b/gi, 'Flash Lite');
   const out = current || raw;
   if (baseModelCache.size > 2000) baseModelCache.clear();
   baseModelCache.set(raw, out);

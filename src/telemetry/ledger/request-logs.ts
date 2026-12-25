@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type {
   UsageRequestCacheFilter,
+  UsageRequestCacheMissReason,
   UsageRequestLogCostBucket,
   UsageRequestLogItem,
   UsageRequestLogModelOption,
@@ -10,6 +11,7 @@ import type {
   UsageRecord,
 } from '../../contracts/index.ts';
 import { formatStatStamp } from '../../shared/atomic-fs.ts';
+import { resolvePricingKey } from '../../shared/model-pricing.ts';
 import { isErrno, mapPool, recordSum, sha256, validRow } from './helpers.ts';
 import type { UsageLedger } from './summary.ts';
 import { dateKey } from './timezone.ts';
@@ -81,6 +83,13 @@ interface CachedFileEntry {
   doc: LedgerDocument | null;
 }
 
+export interface CacheMissAnnotation {
+  reason: UsageRequestCacheMissReason;
+  gapSec?: number;
+  prevModel?: string;
+  prevHitRate?: number;
+}
+
 interface CachedScopeIndex {
   revision: number;
   metaStamp: string;
@@ -88,6 +97,7 @@ interface CachedScopeIndex {
   timeZone: string;
   builtAt: number;
   records: IndexedLogRecord[];
+  missReasons: Map<string, CacheMissAnnotation>;
 }
 
 interface RequestLogLedgerCache {
@@ -352,6 +362,74 @@ function buildPrimaryPicker(
   };
 }
 
+const IDLE_CACHE_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * 基于同一会话内的相邻请求特征，标注低命中率或骤降请求的可能原因。
+ */
+export function annotateCacheMissReasons(
+  records: ReadonlyArray<IndexedLogRecord>,
+): Map<string, CacheMissAnnotation> {
+  const result = new Map<string, CacheMissAnnotation>();
+  const byConv = new Map<string, IndexedLogRecord[]>();
+  for (const r of records) {
+    if (r.source !== 'local' || !r.fileHash) continue;
+    let list = byConv.get(r.fileHash);
+    if (!list) {
+      list = [];
+      byConv.set(r.fileHash, list);
+    }
+    list.push(r);
+  }
+
+  for (const list of byConv.values()) {
+    list.sort((a, b) => (a.at !== b.at ? a.at - b.at : a.id.localeCompare(b.id)));
+    for (let i = 0; i < list.length; i++) {
+      const cur = list[i];
+      if (cur.inputTokens < 1000 || cur.cacheHitRate === null) continue;
+      const prev = i > 0 ? list[i - 1] : null;
+      const isLow = cur.cacheHitRate < 0.5;
+      const isSuddenDrop =
+        prev !== null &&
+        prev.cacheHitRate !== null &&
+        prev.cacheHitRate >= 0.75 &&
+        prev.cacheHitRate - cur.cacheHitRate >= 0.35;
+      if (!isLow && !isSuddenDrop) continue;
+
+      if (!prev) {
+        if (isLow) result.set(cur.id, { reason: 'first-turn' });
+        continue;
+      }
+
+      const prevHit = prev.cacheHitRate !== null ? { prevHitRate: prev.cacheHitRate } : {};
+      if (resolvePricingKey(cur.model) !== resolvePricingKey(prev.model)) {
+        result.set(cur.id, {
+          reason: 'model-switch',
+          prevModel: prev.model,
+          ...prevHit,
+        });
+      } else if (prev.inputTokens >= 10_000 && cur.inputTokens < prev.inputTokens * 0.65) {
+        result.set(cur.id, {
+          reason: 'compaction',
+          ...prevHit,
+        });
+      } else if (cur.at - prev.at >= IDLE_CACHE_TTL_MS) {
+        result.set(cur.id, {
+          reason: 'idle-ttl',
+          gapSec: Math.max(1, Math.round((cur.at - prev.at) / 1000)),
+          ...prevHit,
+        });
+      } else {
+        result.set(cur.id, {
+          reason: 'prefix-drop',
+          ...prevHit,
+        });
+      }
+    }
+  }
+  return result;
+}
+
 async function loadIndexedRecords(
   ledger: UsageLedger,
   resolvedScope: string,
@@ -362,7 +440,7 @@ async function loadIndexedRecords(
   ownershipStamp: string,
   timeZone: string,
   nowMs: number,
-): Promise<IndexedLogRecord[]> {
+): Promise<{ records: IndexedLogRecord[]; missReasons: Map<string, CacheMissAnnotation> }> {
   const cache = getLedgerCache(ledger);
   const existing = cache.scopes.get(resolvedScope);
   if (
@@ -373,7 +451,7 @@ async function loadIndexedRecords(
     existing.timeZone === timeZone &&
     nowMs - existing.builtAt < SCOPE_CACHE_TTL_MS
   ) {
-    return existing.records;
+    return { records: existing.records, missReasons: existing.missReasons };
   }
 
   const startRevision = ledger.revision;
@@ -572,6 +650,7 @@ async function loadIndexedRecords(
   const records = [...dedup.values()]
     .map((entry) => entry.item)
     .sort((a, b) => (b.at !== a.at ? b.at - a.at : b.id.localeCompare(a.id)));
+  const missReasons = annotateCacheMissReasons(records);
 
   if (ledger.revision === startRevision) {
     if (cache.scopes.size >= MAX_CACHED_SCOPES && !cache.scopes.has(resolvedScope)) {
@@ -585,9 +664,10 @@ async function loadIndexedRecords(
       timeZone,
       builtAt: nowMs,
       records,
+      missReasons,
     });
   }
-  return records;
+  return { records, missReasons };
 }
 
 function emptySummary(): UsageRequestLogSummary {
@@ -622,6 +702,7 @@ export async function loadScopedLogRecords(options: {
   timeZone: string;
   today: string;
   allRecords: IndexedLogRecord[];
+  missReasons: Map<string, CacheMissAnnotation>;
 }> {
   const { ledger, requestedScope = null, activeScope = null, now = Date.now() } = options;
   const timeZone = ledger.timeZone || 'Asia/Shanghai';
@@ -644,11 +725,11 @@ export async function loadScopedLogRecords(options: {
           ? ledger.scope
           : allScopes[0] || '';
 
-  const allRecords = resolvedScope
+  const loaded = resolvedScope
     ? await loadIndexedRecords(ledger, resolvedScope, allScopes, meta, metaStamp, ownership, ownershipStamp, timeZone, now)
-    : [];
+    : { records: [], missReasons: new Map<string, CacheMissAnnotation>() };
 
-  return { resolvedScope, timeZone, today, allRecords };
+  return { resolvedScope, timeZone, today, allRecords: loaded.records, missReasons: loaded.missReasons };
 }
 
 /**
@@ -672,7 +753,7 @@ export async function queryUsageRequestLogs(
       : DEFAULT_PAGE_SIZE;
   const pageSize = Math.max(MIN_PAGE_SIZE, Math.min(MAX_PAGE_SIZE, rawPageSize));
 
-  const { resolvedScope, timeZone, today, allRecords } = await loadScopedLogRecords({
+  const { resolvedScope, timeZone, today, allRecords, missReasons } = await loadScopedLogRecords({
     ledger,
     requestedScope,
     activeScope,
@@ -796,6 +877,7 @@ export async function queryUsageRequestLogs(
     const convMeta = r.source === 'local' ? metaByHash.get(r.fileHash) : undefined;
     const projectName = r.source === 'remote' ? r.manualProjectName : convMeta?.projectName;
     const conversationTitle = r.source === 'local' ? convMeta?.title : undefined;
+    const miss = missReasons.get(r.id);
     return {
       id: r.id,
       at: r.at,
@@ -822,6 +904,14 @@ export async function queryUsageRequestLogs(
       ...(r.note ? { note: r.note } : {}),
       ...(r.partial ? { partial: true } : {}),
       ...(r.reverted ? { reverted: true } : {}),
+      ...(miss
+        ? {
+            cacheMissReason: miss.reason,
+            ...(miss.gapSec !== undefined ? { cacheGapSec: miss.gapSec } : {}),
+            ...(miss.prevModel !== undefined ? { cachePrevModel: miss.prevModel } : {}),
+            ...(miss.prevHitRate !== undefined ? { cachePrevHitRate: miss.prevHitRate } : {}),
+          }
+        : {}),
     };
   });
 

@@ -152,3 +152,27 @@ test('debugLaunchEnabled defaults false, toggles cleanly, and rejects non-boolea
   }
   assert.equal((await store.get()).debugLaunchEnabled,false);
 });
+
+test('tokenUnit validates, persists, and formats compact() in international/chinese/auto modes',async t=>{
+  const {file,store}=await fixture(t);
+  assert.equal((await store.get()).tokenUnit,undefined);
+  const zhSaved=await store.set({tokenUnit:'chinese'});
+  assert.equal(zhSaved.tokenUnit,'chinese');
+  assert.equal((await new PreferencesStore({file}).get()).tokenUnit,'chinese');
+  const autoSaved=await store.set({tokenUnit:'auto'});
+  assert.equal(autoSaved.tokenUnit,'auto');
+  await assert.rejects(store.set({tokenUnit:'imperial'}),{message:'Invalid token unit preference'});
+  const reset=await store.set({tokenUnit:'international'});
+  assert.equal(reset.tokenUnit,undefined);
+
+  const {compact,setCompactUnitConfig}=await import('../../../src/shared/format.ts');
+  setCompactUnitConfig('international','zh-CN');
+  assert.equal(compact(12500),'12.5K');
+  assert.equal(compact(150000000),'150M');
+  assert.equal(compact(12500,{unit:'chinese'}),'1.3万');
+  assert.equal(compact(150000000,{unit:'chinese'}),'1.5亿');
+  assert.equal(compact(9999,{unit:'chinese'}),'9999');
+  assert.equal(compact(250000,{unit:'auto',language:'zh-CN'}),'25万');
+  assert.equal(compact(250000,{unit:'auto',language:'en'}),'250K');
+  setCompactUnitConfig('international','en');
+});

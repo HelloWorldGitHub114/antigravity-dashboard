@@ -5,12 +5,14 @@ import {
   INLINE_BAR_PREFERENCE_KEYS,
   resolveInlineBarPrefs,
   resolveMonitorPrefs,
+  resolveTokenUnit,
   type InlineBarPreferenceKey,
   type LanguageCode,
   type PreferencesSnapshot,
   type PreferencesUpdateInput,
   type ResolvedInlineBarPrefs,
   type ResolvedMonitorPrefs,
+  type TokenUnitMode,
 } from '../../contracts/preferences.ts';
 import { setAttr, setHidden, setText } from '../../shared/dom.ts';
 import type { DashboardI18n } from '../i18n/index.ts';
@@ -291,7 +293,51 @@ export function createSettingsPopover(options: SettingsPopoverOptions): Settings
   langErrorEl.className = 'settings-lang-error';
   langErrorEl.setAttribute('role', 'status');
   langErrorEl.hidden = true;
-  langSection.append(langRow, langErrorEl);
+
+  let tokenUnitState: TokenUnitMode = resolveTokenUnit(
+    options.initialPreferences &&
+      !('error' in options.initialPreferences) &&
+      'tokenUnit' in options.initialPreferences
+      ? options.initialPreferences.tokenUnit
+      : undefined,
+  );
+  const tokenUnitRow = doc.createElement('div');
+  tokenUnitRow.className = 'settings-row settings-lang-row';
+  const tokenUnitTitle = doc.createElement('span');
+  tokenUnitTitle.className = 'settings-row-title';
+  const tokenUnitGroup = doc.createElement('div');
+  tokenUnitGroup.id = 'token-unit-selector';
+  tokenUnitGroup.className = 'lang-seg';
+  tokenUnitGroup.setAttribute('role', 'group');
+
+  const unitButtons: Array<{ mode: TokenUnitMode; el: HTMLButtonElement }> = (
+    ['international', 'chinese', 'auto'] as const
+  ).map((mode) => {
+    const btn = doc.createElement('button');
+    btn.id = `token-unit-${mode}`;
+    btn.type = 'button';
+    btn.className = 'lang-pill';
+    btn.dataset.unit = mode;
+    btn.addEventListener('click', () => {
+      if (tokenUnitState === mode) return;
+      tokenUnitState = mode;
+      syncTokenUnit();
+      void onMonitorPrefsChange?.({ tokenUnit: mode });
+    });
+    tokenUnitGroup.append(btn);
+    return { mode, el: btn };
+  });
+
+  const syncTokenUnit = (): void => {
+    for (const item of unitButtons) {
+      const active = tokenUnitState === item.mode;
+      setAttr(item.el, 'aria-pressed', String(active));
+      item.el.classList.toggle('is-active', active);
+    }
+  };
+
+  tokenUnitRow.append(tokenUnitTitle, tokenUnitGroup);
+  langSection.append(langRow, tokenUnitRow, langErrorEl);
 
   const div2 = doc.createElement('div');
   div2.className = 'settings-divider';
@@ -590,6 +636,12 @@ export function createSettingsPopover(options: SettingsPopoverOptions): Settings
     setAttr(langGroup, 'aria-label', t('languageSection'));
     setText(btnZh, t('languageZhLabel'));
     setText(btnEn, t('languageEnLabel'));
+    setText(tokenUnitTitle, t('tokenUnitSection'));
+    setAttr(tokenUnitGroup, 'aria-label', t('tokenUnitSection'));
+    setText(unitButtons[0].el, t('tokenUnitInternational'));
+    setText(unitButtons[1].el, t('tokenUnitChinese'));
+    setText(unitButtons[2].el, t('tokenUnitAuto'));
+    syncTokenUnit();
     syncLanguage(language.language, languageSaveError);
     renderDebugStatus();
     renderRecordingAccount();
@@ -627,6 +679,13 @@ export function createSettingsPopover(options: SettingsPopoverOptions): Settings
         debugState.enabled = prefs.debugLaunchEnabled;
         renderDebugStatus();
       }
+    }
+    const nextTokenUnit = resolveTokenUnit(
+      'tokenUnit' in prefs ? (prefs as { tokenUnit?: unknown }).tokenUnit : undefined,
+    );
+    if (nextTokenUnit !== tokenUnitState) {
+      tokenUnitState = nextTokenUnit;
+      syncTokenUnit();
     }
     const nextMonitor = resolveMonitorPrefs(prefs);
     const nextInline = resolveInlineBarPrefs(prefs);

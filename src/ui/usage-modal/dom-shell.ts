@@ -132,7 +132,10 @@ export function mountUsageDomShell(options: UsageDashboardOptions, state: UsageM
   const full = (n: number | null | undefined): string => Number(n || 0).toLocaleString(zh() ? 'zh-CN' : 'en-US');
   const compactNum = (n: number | null | undefined): string => {
     const num = Number(n || 0);
-    return compact(num, { localeFallback: zh() ? 'zh-CN' : 'en-US' });
+    return compact(num, {
+      localeFallback: zh() ? 'zh-CN' : 'en-US',
+      language: options.language.language,
+    });
   };
 
   return {

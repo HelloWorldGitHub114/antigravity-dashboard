@@ -9,6 +9,8 @@ var aliases = /* @__PURE__ */ new Map([
   ["model_placeholder_m417", "Gemini 4 Argon (High)"],
   ["model_placeholder_m418", "Gemini 4 Argon (Medium)"],
   ["model_placeholder_m419", "Gemini 4 Argon (Low)"],
+  ["model_placeholder_m461", "Gemini 4 Hydrogen (High)"],
+  ["model_placeholder_m463", "Gemini 4 Hydrogen (Low)"],
   ["model_placeholder_m525", "Gemini 4 Hydrogen (High)"],
   ["model_placeholder_m526", "Gemini 4 Hydrogen (Medium)"],
   ["model_placeholder_m527", "Gemini 4 Hydrogen (Low)"],
@@ -18,6 +20,8 @@ var aliases = /* @__PURE__ */ new Map([
   ["model_placeholder_m533", "Gemini 4 Neon (Medium)"],
   ["model_placeholder_m535", "Gemini 4 Neon (XHigh)"],
   ["model_placeholder_m537", "Orchestrator (Neon)"],
+  ["model_placeholder_m427", "Gemini 4 Carbon (High)"],
+  ["model_placeholder_m437", "Gemini 4 Carbon (Medium)"],
   ["model_placeholder_m198", "Gemini 3.5 Flash Lite"],
   ["model_placeholder_m400", "Claude Opus 5.5 (Low)"],
   ["model_placeholder_m401", "Claude Opus 5.5 (Medium)"],
@@ -25,9 +29,11 @@ var aliases = /* @__PURE__ */ new Map([
   ["model_placeholder_m403", "Claude Sonnet 5.5 (Low)"],
   ["model_placeholder_m404", "Claude Sonnet 5.5 (Medium)"],
   ["model_placeholder_m405", "Claude Sonnet 5.5 (High)"],
+  ["model_placeholder_m299", "Gemini 3.7 Flash (Medium)"],
   ["model_placeholder_m318", "Gemini 3.8 Flash (High)"],
   ["model_placeholder_m319", "Gemini 3.8 Flash (Medium)"],
   ["model_placeholder_m320", "Gemini 3.8 Flash (Low)"],
+  ["model_placeholder_m322", "Gemini 3.8 Flash"],
   ["model_placeholder_m35", "Claude Sonnet 4.6 (Thinking)"],
   ["model_placeholder_m26", "Claude Opus 4.6 (Thinking)"],
   ["model_openai_gpt_oss_120b_medium", "GPT-OSS 120B (Medium)"],
@@ -37,6 +43,7 @@ var aliases = /* @__PURE__ */ new Map([
 ]);
 var tierLabels = {
   thinking: "Thinking",
+  max: "Max",
   xhigh: "XHigh",
   high: "High",
   medium: "Medium",
@@ -55,11 +62,19 @@ function identify(model) {
   if (normalized === "gemini-flash") {
     return { key: "gemini-flash", display: "Gemini Flash" };
   }
-  let match = normalized.match(/^gemini-4-(argon|hydrogen|carbon|neon)(?:-(xhigh|high|medium|low))?$/);
+  let match = normalized.match(/^gemini-(?:4-)?(helium)(?:-(max|xhigh|high|medium|low))?$/);
   if (match) {
     return {
-      key: `gemini-4-${match[1]}`,
-      display: `Gemini 4 ${titleCase(match[1])}` + (match[2] ? ` (${titleCase(match[2])})` : "")
+      key: "gemini-helium",
+      display: "Gemini Helium" + (match[2] ? ` (${titleCase(match[2])})` : "")
+    };
+  }
+  match = normalized.match(/^gemini-(4-)?(argon|hydrogen|carbon|neon)(?:-(max|xhigh|high|medium|low))?$/);
+  if (match) {
+    const versionPrefix = match[1] ? "4 " : "";
+    return {
+      key: `gemini-4-${match[2]}`,
+      display: `Gemini ${versionPrefix}${titleCase(match[2])}` + (match[3] ? ` (${titleCase(match[3])})` : "")
     };
   }
   match = normalized.match(/^gemini-3\.8-flash(?:-(n|high|medium|low))?$/);

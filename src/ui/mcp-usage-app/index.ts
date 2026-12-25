@@ -5,7 +5,9 @@ import type {
   PreferencesSnapshot,
   UsageSummarySnapshot,
 } from '../../contracts/index.ts';
+import { resolveTokenUnit } from '../../contracts/preferences.ts';
 import { setMarkup } from '../../shared/dom.ts';
+import { setCompactUnitConfig } from '../../shared/format.ts';
 import createDashboardI18n from '../i18n/index.ts';
 import createUsageDashboard, { type UsageDashboardHandle } from '../usage-modal/index.ts';
 import {
@@ -110,6 +112,7 @@ function initMcpUsageApp(): void {
     } else if (!explicitLanguageSet && hostLocale) {
       i18n.setLanguage(detectLocaleLanguage(hostLocale));
     }
+    setCompactUnitConfig(resolveTokenUnit(prefs.tokenUnit), i18n.language);
     if (dashboard) {
       dashboard.syncPreferences?.(prefs);
       if (prefs.usageGuideDismissed) {
@@ -151,6 +154,10 @@ function initMcpUsageApp(): void {
         onLanguage: async (next) => {
           explicitLanguageSet = true;
           i18n.setLanguage(next);
+          setCompactUnitConfig(
+            currentPrefs && !('error' in currentPrefs) ? resolveTokenUnit(currentPrefs.tokenUnit) : undefined,
+            next,
+          );
           if (currentUsage) dashboard?.update(currentUsage);
           try {
             const saved = await bridge.setPreferences({ language: next });

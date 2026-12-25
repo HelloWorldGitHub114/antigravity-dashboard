@@ -152,6 +152,49 @@ test('orchestrator, flash worker, and gemini 4/claude 5.5 host placeholders form
  assert.equal(formatModelName('MODEL_PLACEHOLDER_M533'),'Gemini 4 Neon (Medium)');
  assert.equal(formatModelName('MODEL_PLACEHOLDER_M537'),'Orchestrator (Neon)');
  assert.equal(formatModelName('MODEL_PLACEHOLDER_M198'),'Gemini 3.5 Flash Lite');
+ assert.equal(formatModelName('MODEL_PLACEHOLDER_M427'),'Gemini 4 Carbon (High)');
+ assert.equal(formatModelName('MODEL_PLACEHOLDER_M437'),'Gemini 4 Carbon (Medium)');
+ assert.equal(formatModelName('MODEL_PLACEHOLDER_M461'),'Gemini 4 Hydrogen (High)');
+ assert.equal(formatModelName('MODEL_PLACEHOLDER_M463'),'Gemini 4 Hydrogen (Low)');
+ assert.equal(formatModelName('MODEL_PLACEHOLDER_M299'),'Gemini 3.7 Flash (Medium)');
+ assert.equal(formatModelName('MODEL_PLACEHOLDER_M322'),'Gemini 3.8 Flash');
+ assert.equal(formatModelName('gemini-helium-medium'),'Gemini Helium (Medium)');
+ assert.equal(formatModelName('gemini-neon-high'),'Gemini Neon (High)');
+});
+
+test('CHECKPOINT prefers official dropped host contextWindowUsage and ignores non-compaction checkpoint', () => {
+ const mkGen = (idx, used, max = 512000) => ({
+  stepIndices: [idx],
+  chatModel: {
+   modelDisplayName: 'Gemini Neon (High)',
+   usage: { messageId: `mc-${idx}`, inputTokens: '100', responseOutputTokens: '100', apiProvider: 'API_PROVIDER_GOOGLE_GEMINI' },
+   streamingDuration: '1s',
+   chatStartMetadata: { createdAt: '2026-12-20T08:00:00Z', contextWindowMetadata: { estimatedTokensUsed: used, maxContextTokens: max } },
+  },
+ });
+ const steps = [
+  { i: 0, type: 'CORTEX_STEP_TYPE_USER_INPUT', status: 'CORTEX_STEP_STATUS_DONE' },
+  { i: 1, type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', status: 'CORTEX_STEP_STATUS_DONE' },
+  { i: 2, type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', status: 'CORTEX_STEP_STATUS_DONE' },
+  { i: 3, type: 'CORTEX_STEP_TYPE_CHECKPOINT', status: 'CORTEX_STEP_STATUS_DONE', metadata: { completedAt: '2026-12-20T08:10:00Z' } },
+ ];
+
+ // 宿主顶层已回落超过 10% -> 优先采用官方值而非首轮基线 (42000)
+ const withHostDrop = trajectoryMetrics({
+  contextWindowUsage: { estimatedTokensUsed: 98000, maxContextTokens: 512000 },
+  trajectory: { cascadeId: id, steps, generatorMetadata: [mkGen(1, 42000), mkGen(2, 450000)] },
+ });
+ assert.equal(withHostDrop.context?.compacted, true);
+ assert.equal(withHostDrop.context?.usedTokens, 98000);
+ assert.equal(withHostDrop.context?.preCompactionUsedTokens, 450000);
+
+ // 宿主顶层未回落 (>90%) 且仅为普通 CHECKPOINT -> 不误判为压缩
+ const withoutDrop = trajectoryMetrics({
+  contextWindowUsage: { estimatedTokensUsed: 440000, maxContextTokens: 512000 },
+  trajectory: { cascadeId: id, steps, generatorMetadata: [mkGen(1, 42000), mkGen(2, 450000)] },
+ });
+ assert.equal(withoutDrop.context?.compacted, undefined);
+ assert.equal(withoutDrop.context?.usedTokens, 450000);
 });
 
 test('post-compaction checkpoint updates context immediately from dynamic session baseline and calibrates on next reply', () => {

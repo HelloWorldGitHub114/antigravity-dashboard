@@ -52,6 +52,7 @@ var PREFERENCE_KEYS = [
   "usageGuideDismissed",
   "modelTimelineEnabled",
   "debugLaunchEnabled",
+  "tokenUnit",
   ...FONT_SCALE_KEYS,
   "modelPricingOverrides",
   ...MONITOR_PREFERENCE_KEYS,

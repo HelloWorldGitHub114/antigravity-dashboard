@@ -78,12 +78,17 @@
       inlineShowAlert: src.inlineShowAlert !== false
     };
   }
+  function resolveTokenUnit(value) {
+    if (value === "chinese" || value === "auto") return value;
+    return "international";
+  }
   var PREFERENCE_KEYS = [
     "language",
     "languageGuideDismissed",
     "usageGuideDismissed",
     "modelTimelineEnabled",
     "debugLaunchEnabled",
+    "tokenUnit",
     ...FONT_SCALE_KEYS,
     "modelPricingOverrides",
     ...MONITOR_PREFERENCE_KEYS,
@@ -228,6 +233,19 @@
   }
 
   // src/shared/format.ts
+  var activeCompactUnit = "international";
+  var activeCompactLanguage = "en";
+  function setCompactUnitConfig(unit, language) {
+    if (unit === "international" || unit === "chinese" || unit === "auto") {
+      activeCompactUnit = unit;
+    }
+    if (language === "en" || language === "zh-CN") {
+      activeCompactLanguage = language;
+    }
+  }
+  function getCompactUnitConfig() {
+    return { unit: activeCompactUnit, language: activeCompactLanguage };
+  }
   var rateFormatter = new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 1,
     minimumFractionDigits: 1
@@ -306,14 +324,26 @@
   function compact(value, options = {}) {
     const fallback = options.fallback ?? "\u2014";
     if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
-    if (options.maxUnit !== "M" && value >= 1e9) {
-      return `${(value / 1e9).toFixed(1).replace(/\.0$/, "")}B`;
-    }
-    if (value >= 1e6) {
-      return `${(value / 1e6).toFixed(1).replace(/\.0$/, "")}M`;
-    }
-    if (value >= 1e3) {
-      return `${(value / 1e3).toFixed(1).replace(/\.0$/, "")}K`;
+    const mode = options.unit ?? activeCompactUnit;
+    const lang = options.language ?? activeCompactLanguage;
+    const useChinese = mode === "chinese" || mode === "auto" && lang === "zh-CN";
+    if (useChinese) {
+      if (options.maxUnit !== "M" && value >= 1e8) {
+        return `${(value / 1e8).toFixed(1).replace(/\.0$/, "")}\u4EBF`;
+      }
+      if (value >= 1e4) {
+        return `${(value / 1e4).toFixed(1).replace(/\.0$/, "")}\u4E07`;
+      }
+    } else {
+      if (options.maxUnit !== "M" && value >= 1e9) {
+        return `${(value / 1e9).toFixed(1).replace(/\.0$/, "")}B`;
+      }
+      if (value >= 1e6) {
+        return `${(value / 1e6).toFixed(1).replace(/\.0$/, "")}M`;
+      }
+      if (value >= 1e3) {
+        return `${(value / 1e3).toFixed(1).replace(/\.0$/, "")}K`;
+      }
     }
     if (options.localeFallback) {
       const formatter = getCountFormatter(options.localeFallback);
@@ -623,7 +653,11 @@
     inlineShowContext: "Context",
     inlineShowAlert: "Alerts",
     inlineCollapseTip: "Collapse inline status chips",
-    inlineExpandTip: "Expand inline status chips"
+    inlineExpandTip: "Expand inline status chips",
+    tokenUnitSection: "Token unit",
+    tokenUnitInternational: "K/M/B",
+    tokenUnitChinese: "\u4E07/\u4EBF",
+    tokenUnitAuto: "Auto"
   };
 
   // src/ui/i18n/dictionary-zh.ts
@@ -927,7 +961,11 @@
     inlineShowContext: "\u4E0A\u4E0B\u6587",
     inlineShowAlert: "\u5F02\u5E38\u63D0\u793A",
     inlineCollapseTip: "\u6536\u8D77\u8F93\u5165\u6846\u72B6\u6001\u80F6\u56CA",
-    inlineExpandTip: "\u5C55\u5F00\u8F93\u5165\u6846\u72B6\u6001\u80F6\u56CA"
+    inlineExpandTip: "\u5C55\u5F00\u8F93\u5165\u6846\u72B6\u6001\u80F6\u56CA",
+    tokenUnitSection: "Token \u5355\u4F4D",
+    tokenUnitInternational: "K/M/B",
+    tokenUnitChinese: "\u4E07/\u4EBF",
+    tokenUnitAuto: "\u8DDF\u968F\u8BED\u8A00"
   };
 
   // src/ui/i18n/index.ts
@@ -2143,6 +2181,11 @@ ${FONT_CONTROL_CSS}
     {
       key: "gemini-4-hydrogen",
       label: "Gemini 4 Hydrogen",
+      rates: { input: 1.5, cacheRead: 0.075, cacheWrite: 1.5, output: 7.5 }
+    },
+    {
+      key: "gemini-4-helium",
+      label: "Gemini Helium",
       rates: { input: 1.5, cacheRead: 0.075, cacheWrite: 1.5, output: 7.5 }
     },
     {
@@ -3593,6 +3636,13 @@ ${FONT_CONTROL_CSS}
               if ("sidebarFontScale" in value.preferences) {
                 applySidebarFontScaleIfChanged(value.preferences.sidebarFontScale);
               }
+              const prevUnit = getCompactUnitConfig();
+              const nextUnit = "error" in value.preferences ? prevUnit.unit : resolveTokenUnit(value.preferences.tokenUnit);
+              setCompactUnitConfig(nextUnit, language.language);
+              if (prevUnit.unit !== nextUnit || prevUnit.language !== language.language) {
+                state.lastMixSig = null;
+                state.lastTimelineSig = null;
+              }
               ctx.settingsPopover?.syncPreferences(value.preferences);
             } finally {
               state.syncingFromRefresh = false;
@@ -4988,7 +5038,41 @@ ${FONT_CONTROL_CSS}
     langErrorEl.className = "settings-lang-error";
     langErrorEl.setAttribute("role", "status");
     langErrorEl.hidden = true;
-    langSection.append(langRow, langErrorEl);
+    let tokenUnitState = resolveTokenUnit(
+      options.initialPreferences && !("error" in options.initialPreferences) && "tokenUnit" in options.initialPreferences ? options.initialPreferences.tokenUnit : void 0
+    );
+    const tokenUnitRow = doc.createElement("div");
+    tokenUnitRow.className = "settings-row settings-lang-row";
+    const tokenUnitTitle = doc.createElement("span");
+    tokenUnitTitle.className = "settings-row-title";
+    const tokenUnitGroup = doc.createElement("div");
+    tokenUnitGroup.id = "token-unit-selector";
+    tokenUnitGroup.className = "lang-seg";
+    tokenUnitGroup.setAttribute("role", "group");
+    const unitButtons = ["international", "chinese", "auto"].map((mode) => {
+      const btn = doc.createElement("button");
+      btn.id = `token-unit-${mode}`;
+      btn.type = "button";
+      btn.className = "lang-pill";
+      btn.dataset.unit = mode;
+      btn.addEventListener("click", () => {
+        if (tokenUnitState === mode) return;
+        tokenUnitState = mode;
+        syncTokenUnit();
+        void onMonitorPrefsChange?.({ tokenUnit: mode });
+      });
+      tokenUnitGroup.append(btn);
+      return { mode, el: btn };
+    });
+    const syncTokenUnit = () => {
+      for (const item of unitButtons) {
+        const active = tokenUnitState === item.mode;
+        setAttr(item.el, "aria-pressed", String(active));
+        item.el.classList.toggle("is-active", active);
+      }
+    };
+    tokenUnitRow.append(tokenUnitTitle, tokenUnitGroup);
+    langSection.append(langRow, tokenUnitRow, langErrorEl);
     const div2 = doc.createElement("div");
     div2.className = "settings-divider";
     const fontSection = doc.createElement("div");
@@ -5244,6 +5328,12 @@ ${FONT_CONTROL_CSS}
       setAttr(langGroup, "aria-label", t("languageSection"));
       setText(btnZh, t("languageZhLabel"));
       setText(btnEn, t("languageEnLabel"));
+      setText(tokenUnitTitle, t("tokenUnitSection"));
+      setAttr(tokenUnitGroup, "aria-label", t("tokenUnitSection"));
+      setText(unitButtons[0].el, t("tokenUnitInternational"));
+      setText(unitButtons[1].el, t("tokenUnitChinese"));
+      setText(unitButtons[2].el, t("tokenUnitAuto"));
+      syncTokenUnit();
       syncLanguage(language.language, languageSaveError);
       renderDebugStatus();
       renderRecordingAccount();
@@ -5275,6 +5365,13 @@ ${FONT_CONTROL_CSS}
           debugState.enabled = prefs.debugLaunchEnabled;
           renderDebugStatus();
         }
+      }
+      const nextTokenUnit = resolveTokenUnit(
+        "tokenUnit" in prefs ? prefs.tokenUnit : void 0
+      );
+      if (nextTokenUnit !== tokenUnitState) {
+        tokenUnitState = nextTokenUnit;
+        syncTokenUnit();
       }
       const nextMonitor = resolveMonitorPrefs(prefs);
       const nextInline = resolveInlineBarPrefs(prefs);
@@ -6168,11 +6265,21 @@ ${FONT_CONTROL_CSS}
           }
         },
         onMonitorPrefsChange: async (update) => {
+          if ("tokenUnit" in update) {
+            setCompactUnitConfig(resolveTokenUnit(update.tokenUnit), language.language);
+            state.lastMixSig = null;
+            state.lastTimelineSig = null;
+            render();
+          }
           try {
             const saved = await controller.savePreferences(update);
             if (saved && !("error" in saved)) {
               if (state.snapshot) state.snapshot.preferences = saved;
+              setCompactUnitConfig(resolveTokenUnit(saved.tokenUnit), language.language);
               ctx.settingsPopover?.syncPreferences(saved);
+              localUsage?.syncPreferences?.(saved);
+              state.lastMixSig = null;
+              state.lastTimelineSig = null;
               render();
             }
           } catch {
@@ -6180,8 +6287,12 @@ ${FONT_CONTROL_CSS}
         },
         onSelectLanguage: async (lang) => {
           await ctx.preferences.choose(lang);
+          const curUnit = state.snapshot?.preferences && !("error" in state.snapshot.preferences) ? resolveTokenUnit(state.snapshot.preferences.tokenUnit) : void 0;
+          setCompactUnitConfig(curUnit, language.language);
+          state.lastMixSig = null;
           ctx.settingsPopover?.syncLanguage(language.language, ctx.preferences.error);
           ctx.settingsPopover?.localize();
+          render();
         },
         onToggleDebugLaunch: async (nextEnabled) => {
           ctx.settingsPopover?.syncDebugLaunch({ busy: true, error: null });

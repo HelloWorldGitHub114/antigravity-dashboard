@@ -1,5 +1,6 @@
 import type { PreferencesSnapshot, QuotaCycleWindow } from '../../contracts/index.ts';
-import { resolveFontScale, sanitizePricingOverrides } from '../../contracts/preferences.ts';
+import { resolveFontScale, resolveTokenUnit, sanitizePricingOverrides } from '../../contracts/preferences.ts';
+import { getCompactUnitConfig, setCompactUnitConfig } from '../../shared/format.ts';
 import { createFontPopover } from '../shared/font-popover.ts';
 import type { UsageDayIndex } from './aggregator.ts';
 import { addDays, shiftMonth } from './aggregator.ts';
@@ -468,7 +469,11 @@ export function bindUsageModalEvents(
       chart.renderChart();
     });
   }
-  $('locale')?.addEventListener('click', () => void options.onLanguage(zh() ? 'en' : 'zh-CN'));
+  $('locale')?.addEventListener('click', () => {
+    const next = zh() ? 'en' : 'zh-CN';
+    setCompactUnitConfig(getCompactUnitConfig().unit, next);
+    void options.onLanguage(next);
+  });
 
   let refreshMotion: Animation | null = null;
   let refreshDelay: ReturnType<typeof setTimeout> | null = null;
@@ -528,11 +533,15 @@ export function bindUsageModalEvents(
       prefsLoaded = true;
       fontPopover?.sync(prefs);
       if ('usageFontScale' in prefs) applyUsageFontScale(prefs.usageFontScale);
-      if (
+      const prevUnit = getCompactUnitConfig();
+      const nextUnit = resolveTokenUnit('tokenUnit' in prefs ? prefs.tokenUnit : undefined);
+      setCompactUnitConfig(nextUnit, options.language.language);
+      const unitChanged = prevUnit.unit !== nextUnit || prevUnit.language !== options.language.language;
+      const pricingChanged =
         ('modelPricingOverrides' in prefs || 'revision' in prefs) &&
-        applyPricingOverrides(prefs.modelPricingOverrides)
-      ) {
-        if (state.value && dialog.open) render();
+        applyPricingOverrides(prefs.modelPricingOverrides);
+      if ((unitChanged || pricingChanged) && state.value && dialog.open) {
+        render();
       }
     },
     closeSubPopovers,

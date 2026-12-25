@@ -626,6 +626,8 @@ import { createHash } from "node:crypto";
 import { dirname as dirname2, join as join2 } from "node:path";
 
 // src/shared/format.ts
+var activeCompactUnit = "international";
+var activeCompactLanguage = "en";
 var rateFormatter = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 1,
   minimumFractionDigits: 1
@@ -693,14 +695,26 @@ function resetDate(value, language = "zh-CN") {
 function compact(value, options = {}) {
   const fallback = options.fallback ?? "\u2014";
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
-  if (options.maxUnit !== "M" && value >= 1e9) {
-    return `${(value / 1e9).toFixed(1).replace(/\.0$/, "")}B`;
-  }
-  if (value >= 1e6) {
-    return `${(value / 1e6).toFixed(1).replace(/\.0$/, "")}M`;
-  }
-  if (value >= 1e3) {
-    return `${(value / 1e3).toFixed(1).replace(/\.0$/, "")}K`;
+  const mode = options.unit ?? activeCompactUnit;
+  const lang = options.language ?? activeCompactLanguage;
+  const useChinese = mode === "chinese" || mode === "auto" && lang === "zh-CN";
+  if (useChinese) {
+    if (options.maxUnit !== "M" && value >= 1e8) {
+      return `${(value / 1e8).toFixed(1).replace(/\.0$/, "")}\u4EBF`;
+    }
+    if (value >= 1e4) {
+      return `${(value / 1e4).toFixed(1).replace(/\.0$/, "")}\u4E07`;
+    }
+  } else {
+    if (options.maxUnit !== "M" && value >= 1e9) {
+      return `${(value / 1e9).toFixed(1).replace(/\.0$/, "")}B`;
+    }
+    if (value >= 1e6) {
+      return `${(value / 1e6).toFixed(1).replace(/\.0$/, "")}M`;
+    }
+    if (value >= 1e3) {
+      return `${(value / 1e3).toFixed(1).replace(/\.0$/, "")}K`;
+    }
   }
   if (options.localeFallback) {
     const formatter = getCountFormatter(options.localeFallback);

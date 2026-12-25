@@ -101,12 +101,17 @@ module.exports = function createUsageDashboard(...args) {
       inlineShowContext: true,
       inlineShowAlert: true
     });
+    function resolveTokenUnit(value) {
+      if (value === "chinese" || value === "auto") return value;
+      return "international";
+    }
     var PREFERENCE_KEYS = [
       "language",
       "languageGuideDismissed",
       "usageGuideDismissed",
       "modelTimelineEnabled",
       "debugLaunchEnabled",
+      "tokenUnit",
       ...FONT_SCALE_KEYS,
       "modelPricingOverrides",
       ...MONITOR_PREFERENCE_KEYS,
@@ -114,6 +119,19 @@ module.exports = function createUsageDashboard(...args) {
     ];
 
     // src/shared/format.ts
+    var activeCompactUnit = "international";
+    var activeCompactLanguage = "en";
+    function setCompactUnitConfig(unit, language) {
+      if (unit === "international" || unit === "chinese" || unit === "auto") {
+        activeCompactUnit = unit;
+      }
+      if (language === "en" || language === "zh-CN") {
+        activeCompactLanguage = language;
+      }
+    }
+    function getCompactUnitConfig() {
+      return { unit: activeCompactUnit, language: activeCompactLanguage };
+    }
     var rateFormatter = new Intl.NumberFormat("en-US", {
       maximumFractionDigits: 1,
       minimumFractionDigits: 1
@@ -138,14 +156,26 @@ module.exports = function createUsageDashboard(...args) {
     function compact(value, options = {}) {
       const fallback = options.fallback ?? "\u2014";
       if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
-      if (options.maxUnit !== "M" && value >= 1e9) {
-        return `${(value / 1e9).toFixed(1).replace(/\.0$/, "")}B`;
-      }
-      if (value >= 1e6) {
-        return `${(value / 1e6).toFixed(1).replace(/\.0$/, "")}M`;
-      }
-      if (value >= 1e3) {
-        return `${(value / 1e3).toFixed(1).replace(/\.0$/, "")}K`;
+      const mode = options.unit ?? activeCompactUnit;
+      const lang = options.language ?? activeCompactLanguage;
+      const useChinese = mode === "chinese" || mode === "auto" && lang === "zh-CN";
+      if (useChinese) {
+        if (options.maxUnit !== "M" && value >= 1e8) {
+          return `${(value / 1e8).toFixed(1).replace(/\.0$/, "")}\u4EBF`;
+        }
+        if (value >= 1e4) {
+          return `${(value / 1e4).toFixed(1).replace(/\.0$/, "")}\u4E07`;
+        }
+      } else {
+        if (options.maxUnit !== "M" && value >= 1e9) {
+          return `${(value / 1e9).toFixed(1).replace(/\.0$/, "")}B`;
+        }
+        if (value >= 1e6) {
+          return `${(value / 1e6).toFixed(1).replace(/\.0$/, "")}M`;
+        }
+        if (value >= 1e3) {
+          return `${(value / 1e3).toFixed(1).replace(/\.0$/, "")}K`;
+        }
       }
       if (options.localeFallback) {
         const formatter = getCountFormatter(options.localeFallback);
@@ -191,6 +221,11 @@ module.exports = function createUsageDashboard(...args) {
       {
         key: "gemini-4-hydrogen",
         label: "Gemini 4 Hydrogen",
+        rates: { input: 1.5, cacheRead: 0.075, cacheWrite: 1.5, output: 7.5 }
+      },
+      {
+        key: "gemini-4-helium",
+        label: "Gemini Helium",
         rates: { input: 1.5, cacheRead: 0.075, cacheWrite: 1.5, output: 7.5 }
       },
       {
@@ -337,6 +372,7 @@ module.exports = function createUsageDashboard(...args) {
       if (/\bcarbon\b/.test(lower)) return "gemini-4-carbon";
       if (/\bargon\b/.test(lower)) return "gemini-4-argon";
       if (/\bhydrogen\b|gemini[\s-]*flash[\s-]*worker[\s-]*agy/.test(lower)) return "gemini-4-hydrogen";
+      if (/\bhelium\b/.test(lower)) return "gemini-4-helium";
       if (/\bhelix\b/.test(lower)) return "gemini-4-helix";
       if (/gemini[\s-]*3[.-][678][\s-]*flash[\s-]*low|gemini[\s-]*3[.-][678][\s-]*flash\b[^a-z0-9]*low\b/.test(lower)) {
         return "gemini-3.8-flash-low";
@@ -351,13 +387,13 @@ module.exports = function createUsageDashboard(...args) {
       if (/gemini[\s-]*2[.-]5[\s-]*flash[\s-]*lite/.test(lower)) return "gemini-2.5-flash-lite";
       if (/gemini[\s-]*2[.-]5[\s-]*flash/.test(lower)) return "gemini-2.5-flash";
       if (/(?:claude[\s-]*)?fable[\s-]*5[.-]2/.test(lower)) return "claude-fable-5.2";
-      if (/(?:claude[\s-]*)?opus[\s-]*5[.-]5/.test(lower)) return "claude-opus-5.5";
-      if (/(?:claude[\s-]*)?opus[\s-]*(?:4[.-][5678]|5(?![.-]\d\b))/.test(lower)) return "claude-opus-4.6";
-      if (/(?:claude[\s-]*)?sonnet[\s-]*5[.-]5/.test(lower)) return "claude-sonnet-5.5";
+      if (/(?:claude[\s-]*)?(?:opus[\s-]*5[.-]5|5[.-]5[\s-]*opus)\b/.test(lower)) return "claude-opus-5.5";
+      if (/(?:claude[\s-]*)?(?:opus[\s-]*(?:4[.-][5678]|5(?![.-]\d\b))|(?:4[.-][5678]|5)[\s-]*opus\b)/.test(lower)) return "claude-opus-4.6";
+      if (/(?:claude[\s-]*)?(?:sonnet[\s-]*5[.-]5|5[.-]5[\s-]*sonnet)\b/.test(lower)) return "claude-sonnet-5.5";
       if (/(?:claude[\s-]*)?sonnet[\s-]*5(?![.-]\d\b)/.test(lower)) return "claude-sonnet-5";
-      if (/(?:claude[\s-]*)?sonnet[\s-]*4[.-][56]/.test(lower)) return "claude-sonnet-4.6";
-      if (/(?:claude[\s-]*)?haiku[\s-]*5[.-]5/.test(lower)) return "claude-haiku-5.5";
-      if (/(?:claude[\s-]*)?haiku[\s-]*4[.-]5/.test(lower)) return "claude-haiku-4.5";
+      if (/(?:claude[\s-]*)?(?:sonnet[\s-]*4[.-][56]|4[.-][56][\s-]*sonnet\b)/.test(lower)) return "claude-sonnet-4.6";
+      if (/(?:claude[\s-]*)?(?:haiku[\s-]*5[.-]5|5[.-]5[\s-]*haiku)\b/.test(lower)) return "claude-haiku-5.5";
+      if (/(?:claude[\s-]*)?(?:haiku[\s-]*4[.-]5|4[.-]5[\s-]*haiku\b)/.test(lower)) return "claude-haiku-4.5";
       if (/gpt[\s-]*oss[\s-]*120b/.test(lower)) return "gpt-oss-120b";
       if (/gpt[\s-]*6[\s-]*astra/.test(lower)) return "gpt-6-astra";
       if (/gpt[\s-]*6(?:[.-]1)?[\s-]*sol/.test(lower)) return "gpt-6-sol";
@@ -1212,6 +1248,12 @@ module.exports = function createUsageDashboard(...args) {
   .log-cache-pill.is-warm { color: var(--pulse-warning); background: color-mix(in srgb, var(--pulse-warning) 15%, transparent); border-color: color-mix(in srgb, var(--pulse-warning) 32%, transparent); }
   .log-cache-pill.is-miss { color: var(--pulse-danger, #e5484d); background: color-mix(in srgb, var(--pulse-danger, #e5484d) 15%, transparent); border-color: color-mix(in srgb, var(--pulse-danger, #e5484d) 32%, transparent); }
   .log-cache-pill.is-none { color: var(--pulse-muted); background: color-mix(in srgb, var(--pulse-hover) 70%, transparent); }
+  .log-cache-reason-row { margin-top: 3px; }
+  .log-cache-reason { display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: calc(9.5px * var(--pulse-usage-font-scale, 1)); font-weight: 500; line-height: 1.35; border: 1px solid var(--pulse-border); color: var(--pulse-muted); background: color-mix(in srgb, var(--pulse-hover) 55%, transparent); white-space: nowrap; }
+  .log-cache-reason.is-model-switch { color: var(--pulse-accent); border-color: color-mix(in srgb, var(--pulse-accent) 30%, transparent); background: color-mix(in srgb, var(--pulse-accent) 12%, transparent); }
+  .log-cache-reason.is-compaction { color: #b794f4; border-color: rgba(183, 148, 244, .32); background: rgba(183, 148, 244, .12); }
+  .log-cache-reason.is-idle-ttl { color: var(--pulse-warning); border-color: color-mix(in srgb, var(--pulse-warning) 30%, transparent); background: color-mix(in srgb, var(--pulse-warning) 12%, transparent); }
+  .log-cache-reason.is-prefix-drop { color: var(--pulse-danger, #e5484d); border-color: color-mix(in srgb, var(--pulse-danger, #e5484d) 28%, transparent); background: color-mix(in srgb, var(--pulse-danger, #e5484d) 10%, transparent); }
 
   .log-tok-main { font-size: calc(11.5px * var(--pulse-usage-font-scale, 1)); color: var(--pulse-foreground); }
   .log-tok-main strong { font-weight: 600; }
@@ -1537,7 +1579,10 @@ module.exports = function createUsageDashboard(...args) {
       const full = (n) => Number(n || 0).toLocaleString(zh() ? "zh-CN" : "en-US");
       const compactNum = (n) => {
         const num = Number(n || 0);
-        return compact(num, { localeFallback: zh() ? "zh-CN" : "en-US" });
+        return compact(num, {
+          localeFallback: zh() ? "zh-CN" : "en-US",
+          language: options.language.language
+        });
       };
       return {
         dialog,
@@ -1949,15 +1994,19 @@ module.exports = function createUsageDashboard(...args) {
       haiku: "Haiku",
       gemini: "Gemini",
       flash: "Flash",
+      lite: "Lite",
       pro: "Pro",
       argon: "Argon",
       hydrogen: "Hydrogen",
       carbon: "Carbon",
+      neon: "Neon",
+      helium: "Helium",
+      helix: "Helix",
       gpt: "GPT",
       oss: "OSS"
     };
-    var PAREN_SUFFIX_RE = /\s*\((?:xhigh|high|medium|low|thinking|tiered|trial|preview(?:\b[^)]*)?|exp(?:erimental)?(?:\b[^)]*)?|fast|lite|quality|\d{4}-\d{2}-\d{2})\)\s*$/i;
-    var BARE_SUFFIX_RE = /(?:[\s-]+(?:xhigh|high|medium|low|thinking|tiered|trial|preview(?:[\s-]+[a-z0-9]{1,10})*|exp(?:erimental)?(?:[\s-]+[a-z0-9]{1,10})*|latest|n|\d{4}-\d{2}-\d{2}|\d{8}))$/i;
+    var PAREN_SUFFIX_RE = /\s*\((?:max|xhigh|high|medium|low|thinking|tiered|trial|preview(?:\b[^)]*)?|exp(?:erimental)?(?:\b[^)]*)?|fast|lite|quality|\d{4}-\d{2}-\d{2})\)\s*$/i;
+    var BARE_SUFFIX_RE = /(?:[\s-]+(?:max|xhigh|high|medium|low|thinking|tiered|trial|preview(?:[\s-]+[a-z0-9]{1,10})*|exp(?:erimental)?(?:[\s-]+[a-z0-9]{1,10})*|latest|n|\d{4}-\d{2}-\d{2}|\d{8}))$/i;
     var baseModelCache = /* @__PURE__ */ new Map();
     function formatModelName(model) {
       return model.replace(/-n$/, "").replace(/^gemini-/i, "Gemini ").replace(/^claude-/i, "Claude ").replace(/^gpt-/i, "GPT ").replace(/-/g, " ");
@@ -1976,6 +2025,11 @@ module.exports = function createUsageDashboard(...args) {
       current = current.replace(/(?<![\d.])(\d)-(\d)(?![\d.])/g, "$1.$2");
       current = current.replace(/-(?![^(]*\))/g, " ").replace(/\s+/g, " ").trim();
       current = current.split(" ").map((tok) => MODEL_TOKEN_CASE[tok.toLowerCase()] || (/^\d+b$/i.test(tok) ? tok.toUpperCase() : tok)).join(" ");
+      current = current.replace(/^Gemini\s+(?:4\s+)?(Neon|Hydrogen|Carbon|Argon|Helium|Helix)$/i, (_, codename) => {
+        return `Gemini ${MODEL_TOKEN_CASE[codename.toLowerCase()] || codename}`;
+      }).replace(/^Claude\s+(\d+(?:\.\d+)?)\s+(Opus|Sonnet|Haiku)$/i, (_, ver, fam) => {
+        return `Claude ${MODEL_TOKEN_CASE[fam.toLowerCase()] || fam} ${ver}`;
+      }).replace(/^GPT\s+OSS\b/i, "GPT-OSS").replace(/\bFlash\s+Lite\b/gi, "Flash Lite");
       const out = current || raw;
       if (baseModelCache.size > 2e3) baseModelCache.clear();
       baseModelCache.set(raw, out);
@@ -3945,7 +3999,11 @@ module.exports = function createUsageDashboard(...args) {
           chart.renderChart();
         });
       }
-      $("locale")?.addEventListener("click", () => void options.onLanguage(zh() ? "en" : "zh-CN"));
+      $("locale")?.addEventListener("click", () => {
+        const next = zh() ? "en" : "zh-CN";
+        setCompactUnitConfig(getCompactUnitConfig().unit, next);
+        void options.onLanguage(next);
+      });
       let refreshMotion = null;
       let refreshDelay = null;
       let finishRefresh = null;
@@ -4003,8 +4061,13 @@ module.exports = function createUsageDashboard(...args) {
           prefsLoaded = true;
           fontPopover?.sync(prefs);
           if ("usageFontScale" in prefs) applyUsageFontScale(prefs.usageFontScale);
-          if (("modelPricingOverrides" in prefs || "revision" in prefs) && applyPricingOverrides(prefs.modelPricingOverrides)) {
-            if (state.value && dialog.open) render();
+          const prevUnit = getCompactUnitConfig();
+          const nextUnit = resolveTokenUnit("tokenUnit" in prefs ? prefs.tokenUnit : void 0);
+          setCompactUnitConfig(nextUnit, options.language.language);
+          const unitChanged = prevUnit.unit !== nextUnit || prevUnit.language !== options.language.language;
+          const pricingChanged = ("modelPricingOverrides" in prefs || "revision" in prefs) && applyPricingOverrides(prefs.modelPricingOverrides);
+          if ((unitChanged || pricingChanged) && state.value && dialog.open) {
+            render();
           }
         },
         closeSubPopovers,
@@ -5898,6 +5961,59 @@ module.exports = function createUsageDashboard(...args) {
       if (ms < 6e4) return "normal";
       return "slow";
     }
+    var CACHE_MISS_LABELS_ZH = {
+      "first-turn": "\u9996\u8F6E",
+      "model-switch": "\u5207\u6A21\u578B",
+      compaction: "\u4E0A\u4E0B\u6587\u538B\u7F29",
+      "idle-ttl": "\u7A7A\u95F2\u8FC7\u671F",
+      "prefix-drop": "\u524D\u7F00\u53D8\u52A8/\u9A71\u9010"
+    };
+    var CACHE_MISS_LABELS_EN = {
+      "first-turn": "1st turn",
+      "model-switch": "Model switch",
+      compaction: "Compacted",
+      "idle-ttl": "Idle TTL",
+      "prefix-drop": "Prefix/Evicted"
+    };
+    function formatCacheMissReasonLabel(reason, zh) {
+      return zh ? CACHE_MISS_LABELS_ZH[reason] : CACHE_MISS_LABELS_EN[reason];
+    }
+    function formatCacheMissReasonDetail(item, zh) {
+      const reason = item.cacheMissReason;
+      if (!reason) return "";
+      const parts = [];
+      if (reason === "first-turn") {
+        parts.push(zh ? "\u539F\u56E0\uFF1A\u4F1A\u8BDD\u9996\u8F6E\u8BF7\u6C42\uFF08\u5C1A\u65E0\u5386\u53F2\u524D\u7F00\u53EF\u590D\u7528\uFF09" : "Reason: first turn in conversation");
+      } else if (reason === "model-switch") {
+        parts.push(
+          zh ? `\u539F\u56E0\uFF1A\u5207\u6362\u6A21\u578B${item.cachePrevModel ? `\uFF08\u4E0A\u4E00\u8F6E ${item.cachePrevModel}\uFF09` : ""}` : `Reason: model switch${item.cachePrevModel ? ` (prev ${item.cachePrevModel})` : ""}`
+        );
+      } else if (reason === "compaction") {
+        parts.push(
+          zh ? "\u539F\u56E0\uFF1A\u8F93\u5165\u957F\u5EA6\u5927\u5E45\u7F29\u51CF\uFF0C\u7591\u4F3C\u89E6\u53D1\u4E0A\u4E0B\u6587\u538B\u7F29" : "Reason: input shrank sharply (likely context compaction)"
+        );
+      } else if (reason === "idle-ttl") {
+        const gapText = item.cacheGapSec !== void 0 ? formatDurationMs(item.cacheGapSec * 1e3) : "";
+        parts.push(
+          zh ? `\u539F\u56E0\uFF1A\u8DDD\u4E0A\u4E00\u8F6E\u7A7A\u95F2 ${gapText || "\u22655m"}\uFF0C\u524D\u7F00\u7F13\u5B58\u53EF\u80FD\u5DF2\u8FC7\u671F` : `Reason: idle ${gapText || "\u22655m"} since previous turn (cache TTL likely expired)`
+        );
+      } else {
+        parts.push(
+          zh ? "\u539F\u56E0\uFF1A\u524D\u7F00\u53D8\u52A8\u6216\u670D\u52A1\u7AEF\u7F13\u5B58\u9A71\u9010" : "Reason: prompt prefix changed or server cache evicted"
+        );
+      }
+      if (item.cachePrevHitRate !== void 0 && item.cacheHitRate !== null) {
+        parts.push(
+          `${formatHitPct(item.cachePrevHitRate)} \u2192 ${formatHitPct(item.cacheHitRate)}`
+        );
+      }
+      if (item.uncached > 0) {
+        parts.push(
+          zh ? `\u672A\u7F13\u5B58 ${item.uncached.toLocaleString("zh-CN")} tok` : `${item.uncached.toLocaleString("en-US")} uncached tok`
+        );
+      }
+      return parts.join(" \xB7 ");
+    }
 
     // src/ui/usage-modal/request-logs.ts
     function createRequestLogsController(ctx, palette, options) {
@@ -6285,6 +6401,20 @@ module.exports = function createUsageDashboard(...args) {
           tdCache.title = w("\u65E0\u8F93\u5165 Token\uFF0C\u65E0\u6CD5\u8BA1\u7B97\u7F13\u5B58\u547D\u4E2D\u7387", "No input tokens");
         }
         tdCache.append(pill);
+        if (item.cacheMissReason) {
+          const reasonRow = createDomNode("div", "log-cache-reason-row");
+          reasonRow.append(
+            createDomNode(
+              "span",
+              `log-cache-reason is-${item.cacheMissReason}`,
+              formatCacheMissReasonLabel(item.cacheMissReason, zh())
+            )
+          );
+          tdCache.append(reasonRow);
+          const detail = formatCacheMissReasonDetail(item, zh());
+          if (detail) tdCache.title = `${tdCache.title}
+  ${detail}`;
+        }
         const tdTokens = createDomNode("td", "log-col-tokens");
         const tokMain = createDomNode("div", "log-tok-main");
         tokMain.append(

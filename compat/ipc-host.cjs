@@ -128,6 +128,7 @@ module.exports = function installAgPulseIpc(...args) {
       "usageGuideDismissed",
       "modelTimelineEnabled",
       "debugLaunchEnabled",
+      "tokenUnit",
       ...FONT_SCALE_KEYS,
       "modelPricingOverrides",
       ...MONITOR_PREFERENCE_KEYS,

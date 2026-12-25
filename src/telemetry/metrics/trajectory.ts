@@ -20,13 +20,15 @@ import type { SqliteTurnDiagnostics } from '../reader/sqlite-diagnostics.ts';
 
 const parseMs = (value: unknown): number => (typeof value === 'string' ? Date.parse(value) : NaN);
 
-const COMPACTION_STEP_RE = /(?:^|_)(?:CHECKPOINT|COMPACTION|CONTEXT_COMPACTION)$/i;
+const EXPLICIT_COMPACTION_RE = /(?:^|_)(?:COMPACTION|CONTEXT_COMPACTION)$/i;
+const CHECKPOINT_STEP_RE = /(?:^|_)CHECKPOINT$/i;
 const UNSETTLED_STEP_RE = /RUNNING|PENDING|IN_PROGRESS|ERROR|FAILED|CANCEL/i;
 
 interface CompactionStepInfo {
   stepIdx: number;
   atIso: string | null;
   atMs: number | null;
+  checkpointOnly: boolean;
 }
 
 function stepNumber(step: TrajectoryStepLike | null | undefined, fallback: number): number {
@@ -52,9 +54,15 @@ function collectCompactionSteps(steps: ReadonlyArray<TrajectoryStepLike>): Compa
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
     const type = String(step?.type || '');
-    if (!COMPACTION_STEP_RE.test(type)) continue;
+    const isCheckpoint = CHECKPOINT_STEP_RE.test(type);
+    const isExplicit = EXPLICIT_COMPACTION_RE.test(type);
+    if (!isCheckpoint && !isExplicit) continue;
     const status = String((step as { status?: unknown } | null | undefined)?.status || '');
     if (status && UNSETTLED_STEP_RE.test(status)) continue;
+    const stepIdx = stepNumber(step, i);
+    // 显式压缩步骤紧跟的相邻 CHECKPOINT 属于同一次压缩，保留显式标记
+    const prev = out[out.length - 1];
+    if (isCheckpoint && prev && !prev.checkpointOnly && stepIdx === prev.stepIdx + 1) continue;
     const atIso =
       typeof step?.metadata?.completedAt === 'string' && step.metadata.completedAt
         ? step.metadata.completedAt
@@ -63,9 +71,10 @@ function collectCompactionSteps(steps: ReadonlyArray<TrajectoryStepLike>): Compa
           : null;
     const atMs = atIso ? parseMs(atIso) : NaN;
     out.push({
-      stepIdx: stepNumber(step, i),
+      stepIdx,
       atIso,
       atMs: Number.isFinite(atMs) ? atMs : null,
+      checkpointOnly: isCheckpoint,
     });
   }
   return out;
@@ -74,9 +83,10 @@ function collectCompactionSteps(steps: ReadonlyArray<TrajectoryStepLike>): Compa
 /**
  * 解析当前会话上下文占用：
  * 常规情况下直接返回宿主最近一次请求的实测上下文；
- * 若最近一次请求之后刚完成了 `/compact` 检查点且尚无新请求覆盖，
- * 则按本会话自身真实基线（优先前一次压缩后首轮实测，其次本会话首轮实测）给出压缩后估算值，
- * 避免面板继续停留在压缩前的高占比告警。
+ * 若最近一次请求之后刚完成了 `/compact` 或检查点且尚无新请求覆盖：
+ * 1) 优先采用宿主顶层 `contextWindowUsage`（若已显著回落 >10%）；
+ * 2) 若顶层数据存在且无 >10% 回落，对普通 `CHECKPOINT` 保持原实测值不误报压缩；
+ * 3) 仅在缺少顶层数据或为显式压缩步骤时，按本会话真实基线做动态回落估算。
  */
 function resolveTrajectoryContext(
   steps: ReadonlyArray<TrajectoryStepLike>,
@@ -146,6 +156,26 @@ function resolveTrajectoryContext(
   }
 
   const preCompactionUsed = liveContext.usedTokens;
+  const hostLive = contextMetrics(resp.contextWindowUsage || trajectory.contextWindowUsage);
+  if (hostLive && hostLive.usedTokens < preCompactionUsed * 0.9) {
+    return contextMetrics(
+      {
+        estimatedTokensUsed: hostLive.usedTokens,
+        maxContextTokens: hostLive.maxTokens ?? liveContext.maxTokens,
+      },
+      {
+        model,
+        sampledAt: latestCompaction.atIso || sampledAt,
+        compacted: true,
+        preCompactionUsedTokens: preCompactionUsed,
+        compactionCount,
+      },
+    );
+  }
+  if (hostLive && latestCompaction.checkpointOnly) {
+    return liveContext;
+  }
+
   const candidateBaseline =
     prevPostCompactionUsed !== null && prevPostCompactionUsed < preCompactionUsed
       ? prevPostCompactionUsed

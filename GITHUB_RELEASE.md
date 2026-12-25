@@ -1,14 +1,21 @@
-# AGY Dashboard Plus v1.0.3 (`antigravity-dashboard`)
+# AGY Dashboard Plus v1.0.4 (`antigravity-dashboard`)
 
 > [!NOTE]
-> **Interactive Upgrade (`v1.0.3`):**
-> Built by [`HelloWorldGitHub114/antigravity-dashboard`](https://github.com/HelloWorldGitHub114/antigravity-dashboard) on top of the MIT-licensed [`ShZbz/antigravity-dashboard`](https://github.com/ShZbz/antigravity-dashboard) (continuation of `antigrative-dashboard` by `AG Pulse contributors`), incorporating telemetry, quota forecasting, alerting, and cost-audit inspirations from [`ATtacK030130/antigrative-dashboard`](https://github.com/ATtacK030130/antigrative-dashboard), [`Lumidarin/agy-capsule`](https://github.com/Lumidarin/agy-capsule), and [`QuantumNous/new-api`](https://github.com/QuantumNous/new-api).
+> **Upstream Sync & Pricing Upgrade (`v1.0.4`):**
+> Built by [`HelloWorldGitHub114/antigravity-dashboard`](https://github.com/HelloWorldGitHub114/antigravity-dashboard) on top of the MIT-licensed [`ShZbz/antigravity-dashboard`](https://github.com/ShZbz/antigravity-dashboard) (continuation of `antigrative-dashboard` by `AG Pulse contributors`), incorporating telemetry, quota forecasting, alerting, and cost-audit inspirations from [`ATtacK030130/antigrative-dashboard`](https://github.com/ATtacK030130/antigrative-dashboard), [`Lumidarin/agy-capsule`](https://github.com/Lumidarin/agy-capsule), [`yuhuan-dev/antigravity-usage-monitor`](https://github.com/yuhuan-dev/antigravity-usage-monitor), and [`QuantumNous/new-api`](https://github.com/QuantumNous/new-api).
 
 > [!IMPORTANT]
 > **Prebuilt 5-Platform Rust Native Binaries Included (`pulse-accel` & `ag-pulse-statusline`):**
-> Both `antigravity-dashboard-1.0.3.zip` and `antigravity-dashboard-ide-1.0.3.vsix` bundle prebuilt `pulse-accel.<platform>-<arch>.node` native addons for all 5 platforms (`win32-x64`, `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`), and the ZIP also ships standalone `ag-pulse-statusline` binaries under `cli/bin/`. Runtime native acceleration can be disabled with `PULSE_DISABLE_NATIVE_ACCEL=1` for pure TypeScript fallback.
+> Both `antigravity-dashboard-1.0.4.zip` and `antigravity-dashboard-ide-1.0.4.vsix` bundle prebuilt `pulse-accel.<platform>-<arch>.node` native addons for all 5 platforms (`win32-x64`, `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`), and the ZIP also ships standalone `ag-pulse-statusline` binaries under `cli/bin/`. Runtime native acceleration can be disabled with `PULSE_DISABLE_NATIVE_ACCEL=1` for pure TypeScript fallback.
 
-## What's New in v1.0.3
+## What's New in v1.0.4
+
+- **Gemini Helium Pricing & Unversioned Codename Merging (`src/shared/model-pricing.ts`, `src/shared/quota-forecast.ts`, `src/telemetry/context.ts`, `src/ui/usage-modal/palette.ts`):** adds built-in `Gemini Helium` pricing (`$1.5` in / `$0.075` cache read / `$1.5` cache write / `$7.5` out per 1M tokens) and `gemini` quota pool mapping, merges legacy `Gemini 4 Neon` and newer unversioned `Gemini Neon` (plus `Hydrogen`/`Carbon`/`Argon`/`Helium`) cleanly in Simple view, normalizes reversed Claude word orders, and adds 6 newly verified host placeholder aliases (`m427`, `m437`, `m461`, `m463`, `m299`, `m322`).
+- **Request Log Cache-Miss Reason Badges (`src/telemetry/ledger/request-logs.ts`, `src/ui/usage-modal/request-logs.ts`):** flags low-hit (`< 50%`) and sharp-drop (`≥ 35pp`) requests with compact badges (`1st turn`, `Model switch`, `Compacted`, `Idle TTL`, `Prefix/Evicted`) and rich hover diagnostics.
+- **Token Unit Switcher (`K/M/B` / `万/亿` / `Auto`):** persisted `tokenUnit` selector in the sidebar settings popover updates token formatting live across sidebar, Usage Modal, inline bar, and MCP Usage App.
+- **Accuracy & Stability Fixes (`src/telemetry/ledger/project-stats.ts`, `src/telemetry/metrics/trajectory.ts`, `src/ui/inline-widget/*`):** global cross-file `record.id` deduplication eliminates `/swarm fork` double-counting in Project Stats; post-`/compact` context prefers official dropped `contextWindowUsage` (`> 10%` drop) while guarding non-compaction `CHECKPOINT` steps; inline composer probe revalidates layout geometry on DOM mutations.
+
+## Included from v1.0.3
 
 - **Click-to-Focus Zoom on Quota Trend Chart (`src/ui/usage-modal/{quota-trend,quota-trend-helpers}.ts`):** click any point on a crowded 7-day (`168h`) or `5h` remaining-quota curve to focus cleanly into the surrounding window (`16h` for weekly, `1.5h` for 5h) with fine-grained `MM/DD HH:mm` / `HH:mm` X-axis ticks.
 - **Long-Image Drag Pan & Non-Hijacking Wheel Zoom:** while zoomed in, hold left mouse button to pan horizontally across the full cycle and scroll directly over the chart to adjust zoom level — while staying 100% transparent to normal vertical page scrolling when unzoomed (or once zoomed back out to full view), alongside double-click reset and `− / + / Reset` header controls.
@@ -43,8 +50,8 @@
 
 ## Downloads & Installation
 
-- **App / CLI / MCP Plugin:** `antigravity-dashboard-1.0.3.zip` and `antigravity-dashboard-1.0.3.zip.sha256`
-- **Standalone Antigravity IDE:** `antigravity-dashboard-ide-1.0.3.vsix` and `antigravity-dashboard-ide-1.0.3.vsix.sha256`
+- **App / CLI / MCP Plugin:** `antigravity-dashboard-1.0.4.zip` and `antigravity-dashboard-1.0.4.zip.sha256`
+- **Standalone Antigravity IDE:** `antigravity-dashboard-ide-1.0.4.vsix` and `antigravity-dashboard-ide-1.0.4.vsix.sha256`
 - **Install via AGY Market CLI:**
   ```bash
   npx --yes github:azwosile/agy-market add https://github.com/HelloWorldGitHub114/antigravity-dashboard
@@ -57,15 +64,22 @@ Details: [full changelog](CHANGELOG.md) · [English README](README.md) · [IDE g
 
 ---
 
-## 中文发布说明（v1.0.3）
+## 中文发布说明（v1.0.4）
 
 > [!NOTE]
-> **交互体验升级（`v1.0.3`）：**
-> 本版本由 [`HelloWorldGitHub114/antigravity-dashboard`](https://github.com/HelloWorldGitHub114/antigravity-dashboard) 基于 MIT 协议开源项目 [`ShZbz/antigravity-dashboard`](https://github.com/ShZbz/antigravity-dashboard)（原 `antigrative-dashboard` / `AG Pulse contributors`）独立增强维护，并参考吸收了 [`ATtacK030130/antigrative-dashboard`](https://github.com/ATtacK030130/antigrative-dashboard)、[`Lumidarin/agy-capsule`](https://github.com/Lumidarin/agy-capsule) 与 [`QuantumNous/new-api`](https://github.com/QuantumNous/new-api) 的设计思路。
+> **上游同步与模型定价升级（`v1.0.4`）：**
+> 本版本由 [`HelloWorldGitHub114/antigravity-dashboard`](https://github.com/HelloWorldGitHub114/antigravity-dashboard) 基于 MIT 协议开源项目 [`ShZbz/antigravity-dashboard`](https://github.com/ShZbz/antigravity-dashboard)（原 `antigrative-dashboard` / `AG Pulse contributors`）独立增强维护，并参考吸收了 [`ATtacK030130/antigrative-dashboard`](https://github.com/ATtacK030130/antigrative-dashboard)、[`Lumidarin/agy-capsule`](https://github.com/Lumidarin/agy-capsule)、[`yuhuan-dev/antigravity-usage-monitor`](https://github.com/yuhuan-dev/antigravity-usage-monitor) 与 [`QuantumNous/new-api`](https://github.com/QuantumNous/new-api) 的设计思路。
 
 > [!IMPORTANT]
 > **已内置 5 平台预编译 Rust 原生加速库：**
-> `antigravity-dashboard-1.0.3.zip` 与 `antigravity-dashboard-ide-1.0.3.vsix` 均完整打包 `win32-x64`、`darwin-arm64`、`darwin-x64`、`linux-x64`、`linux-arm64` 五平台的 `pulse-accel.<platform>-<arch>.node` 原生模块，ZIP 内 `cli/bin/` 同步提供独立 `ag-pulse-statusline` 状态栏可执行文件。可通过 `PULSE_DISABLE_NATIVE_ACCEL=1` 随时切回纯 TypeScript 模式。
+> `antigravity-dashboard-1.0.4.zip` 与 `antigravity-dashboard-ide-1.0.4.vsix` 均完整打包 `win32-x64`、`darwin-arm64`、`darwin-x64`、`linux-x64`、`linux-arm64` 五平台的 `pulse-accel.<platform>-<arch>.node` 原生模块，ZIP 内 `cli/bin/` 同步提供独立 `ag-pulse-statusline` 状态栏可执行文件。可通过 `PULSE_DISABLE_NATIVE_ACCEL=1` 随时切回纯 TypeScript 模式。
+
+### v1.0.4 新增内容
+
+- **Gemini Helium 完整定价与无版本号代号合并**：新增 `Gemini Helium` 内置单价（输入 `$1.5` / 缓存读 `$0.075` / 缓存写 `$1.5` / 输出 `$7.5` / 1M Token）并归入 `gemini` 额度池；简易视图自动合并历史 `Gemini 4 Neon` 与新版 `Gemini Neon`（及 `Hydrogen` / `Carbon` / `Argon` / `Helium`）避免图表分裂，同时规范化 `Claude 5.5 Opus` 倒序写法并补齐 6 个实测占位符映射（`m427`、`m437`、`m461`、`m463`、`m299`、`m322`）。
+- **请求日志「缓存未命中原因」标注**：针对低命中（`< 50%`）或骤降（`≥ 35%`）请求，按同会话上下文自动标注 `首轮` / `切模型` / `上下文压缩` / `空闲过期` / `前缀变动/驱逐` 紧凑徽章与悬停详情。
+- **Token 单位切换（`K/M/B` / `万/亿` / `跟随语言`）**：在侧边栏齿轮设置中可一键切换并持久化，实时同步覆盖侧边栏、用量统计弹窗、输入框底栏与 MCP 独立统计页。
+- **准确度与稳定性加固**：项目统计升级全局跨文件 `record.id` 去重，修复 `/swarm fork` 分叉会话重复计费；`/compact` 后优先读取官方已回落（`> 10%`）的 `contextWindowUsage` 并防止普通 `CHECKPOINT` 误报；移植输入框 DOM/几何变动重验逻辑提升挂载稳定性。
 
 ### v1.0.3 新增内容
 
@@ -95,8 +109,8 @@ Details: [full changelog](CHANGELOG.md) · [English README](README.md) · [IDE g
 
 ### 下载产物与安装方式
 
-- **App / CLI / MCP 插件：** `antigravity-dashboard-1.0.3.zip`、`antigravity-dashboard-1.0.3.zip.sha256`
-- **独立 Antigravity IDE：** `antigravity-dashboard-ide-1.0.3.vsix`、`antigravity-dashboard-ide-1.0.3.vsix.sha256`
+- **App / CLI / MCP 插件：** `antigravity-dashboard-1.0.4.zip`、`antigravity-dashboard-1.0.4.zip.sha256`
+- **独立 Antigravity IDE：** `antigravity-dashboard-ide-1.0.4.vsix`、`antigravity-dashboard-ide-1.0.4.vsix.sha256`
 - **通过 AGY Market 一键安装：**
   ```bash
   npx --yes github:azwosile/agy-market add https://github.com/HelloWorldGitHub114/antigravity-dashboard

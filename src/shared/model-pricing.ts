@@ -105,6 +105,11 @@ export const BUILTIN_MODEL_PRICING: readonly BuiltinModelPricingSpec[] = [
     rates: { input: 1.5, cacheRead: 0.075, cacheWrite: 1.5, output: 7.5 },
   },
   {
+    key: 'gemini-4-helium',
+    label: 'Gemini Helium',
+    rates: { input: 1.5, cacheRead: 0.075, cacheWrite: 1.5, output: 7.5 },
+  },
+  {
     key: 'gemini-4-helix',
     label: 'Gemini 4 Helix',
     rates: { input: 0.3, cacheRead: 0.015, cacheWrite: 0.3, output: 2.5 },
@@ -258,6 +263,7 @@ export function resolvePricingKey(rawModel: string | null | undefined): string {
   if (/\bcarbon\b/.test(lower)) return 'gemini-4-carbon';
   if (/\bargon\b/.test(lower)) return 'gemini-4-argon';
   if (/\bhydrogen\b|gemini[\s-]*flash[\s-]*worker[\s-]*agy/.test(lower)) return 'gemini-4-hydrogen';
+  if (/\bhelium\b/.test(lower)) return 'gemini-4-helium';
   if (/\bhelix\b/.test(lower)) return 'gemini-4-helix';
   if (/gemini[\s-]*3[.-][678][\s-]*flash[\s-]*low|gemini[\s-]*3[.-][678][\s-]*flash\b[^a-z0-9]*low\b/.test(lower)) {
     return 'gemini-3.8-flash-low';
@@ -272,13 +278,13 @@ export function resolvePricingKey(rawModel: string | null | undefined): string {
   if (/gemini[\s-]*2[.-]5[\s-]*flash[\s-]*lite/.test(lower)) return 'gemini-2.5-flash-lite';
   if (/gemini[\s-]*2[.-]5[\s-]*flash/.test(lower)) return 'gemini-2.5-flash';
   if (/(?:claude[\s-]*)?fable[\s-]*5[.-]2/.test(lower)) return 'claude-fable-5.2';
-  if (/(?:claude[\s-]*)?opus[\s-]*5[.-]5/.test(lower)) return 'claude-opus-5.5';
-  if (/(?:claude[\s-]*)?opus[\s-]*(?:4[.-][5678]|5(?![.-]\d\b))/.test(lower)) return 'claude-opus-4.6';
-  if (/(?:claude[\s-]*)?sonnet[\s-]*5[.-]5/.test(lower)) return 'claude-sonnet-5.5';
+  if (/(?:claude[\s-]*)?(?:opus[\s-]*5[.-]5|5[.-]5[\s-]*opus)\b/.test(lower)) return 'claude-opus-5.5';
+  if (/(?:claude[\s-]*)?(?:opus[\s-]*(?:4[.-][5678]|5(?![.-]\d\b))|(?:4[.-][5678]|5)[\s-]*opus\b)/.test(lower)) return 'claude-opus-4.6';
+  if (/(?:claude[\s-]*)?(?:sonnet[\s-]*5[.-]5|5[.-]5[\s-]*sonnet)\b/.test(lower)) return 'claude-sonnet-5.5';
   if (/(?:claude[\s-]*)?sonnet[\s-]*5(?![.-]\d\b)/.test(lower)) return 'claude-sonnet-5';
-  if (/(?:claude[\s-]*)?sonnet[\s-]*4[.-][56]/.test(lower)) return 'claude-sonnet-4.6';
-  if (/(?:claude[\s-]*)?haiku[\s-]*5[.-]5/.test(lower)) return 'claude-haiku-5.5';
-  if (/(?:claude[\s-]*)?haiku[\s-]*4[.-]5/.test(lower)) return 'claude-haiku-4.5';
+  if (/(?:claude[\s-]*)?(?:sonnet[\s-]*4[.-][56]|4[.-][56][\s-]*sonnet\b)/.test(lower)) return 'claude-sonnet-4.6';
+  if (/(?:claude[\s-]*)?(?:haiku[\s-]*5[.-]5|5[.-]5[\s-]*haiku)\b/.test(lower)) return 'claude-haiku-5.5';
+  if (/(?:claude[\s-]*)?(?:haiku[\s-]*4[.-]5|4[.-]5[\s-]*haiku\b)/.test(lower)) return 'claude-haiku-4.5';
   if (/gpt[\s-]*oss[\s-]*120b/.test(lower)) return 'gpt-oss-120b';
   if (/gpt[\s-]*6[\s-]*astra/.test(lower)) return 'gpt-6-astra';
   if (/gpt[\s-]*6(?:[.-]1)?[\s-]*sol/.test(lower)) return 'gpt-6-sol';

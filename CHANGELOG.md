@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.4 — 2026-12-25
+
+- **Gemini Helium Pricing, Unversioned Codename Merging & Verified Placeholders (`src/shared/model-pricing.ts`, `src/shared/quota-forecast.ts`, `src/telemetry/context.ts`, `src/ui/usage-modal/palette.ts`)**:
+  - Add built-in `Gemini Helium` USD reference pricing (`$1.5` input / `$0.075` cache read / `$1.5` cache write / `$7.5` output per 1M tokens) and route `helium` / `helix` into the `gemini` quota pool.
+  - Unify versioned and unversioned Gemini codenames (`Gemini 4 Neon` and `Gemini Neon`, plus `Hydrogen` / `Carbon` / `Argon` / `Helium`) in Simple view, normalize cross-vendor Claude word-order variants (`Claude 5.5 Opus` → `Claude Opus 5.5`), and add 6 newly verified host placeholder mappings (`m427`, `m437`, `m461`, `m463`, `m299`, `m322`).
+- **Compaction Context Refinement (`src/telemetry/metrics/trajectory.ts`)**:
+  - Prioritize host-reported top-level `contextWindowUsage` after `/compact` or `CHECKPOINT` whenever it drops by more than `10%`, suppress false drops on non-compaction `CHECKPOINT` steps when host usage remains steady, and keep dynamic session-baseline fallback when top-level host estimates are absent.
+- **Cross-File Project Stats Deduplication & Composer Probe Hardening (`src/telemetry/ledger/project-stats.ts`, `src/ui/inline-widget/{composer-probe,index,mount-dom}.ts`)**:
+  - Deduplicate `record.id` globally across files in both Project Overview and Conversation Detail (preventing `/swarm fork` duplicate billing while preserving unrelated-project read skipping) and revalidate composer geometry/DOM mutations on layout changes.
+- **Request Log Cache-Miss Reason Annotations (`src/contracts/usage.ts`, `src/telemetry/ledger/request-logs.ts`, `src/ui/usage-modal/{request-logs-helpers,request-logs,usage.css}.ts`)**:
+  - Diagnose low-hit (`< 50%`) and sudden-drop (`≥ 35pp`) requests in-conversation into 5 readable badges (`1st turn` / `Model switch` / `Compacted` / `Idle TTL` / `Prefix/Evicted`) with detailed hover tooltips.
+- **Token Unit Switcher (`src/contracts/preferences.ts`, `src/platform/preferences-store.ts`, `src/shared/format.ts`, `src/ui/*`)**:
+  - Add persisted `tokenUnit` preference (`K/M/B` | `万/亿` | `Auto`) in the sidebar settings popover, syncing live across the sidebar, Usage Modal, inline status bar, and MCP Usage App.
+
 ## 1.0.3 — 2026-12-13
 
 - **Interactive Quota Trend Focus Zoom & Pan (`src/ui/usage-modal/{dom-shell,events,index,quota-trend-helpers,quota-trend,types,usage.css}.ts`)**:

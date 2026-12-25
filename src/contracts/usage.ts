@@ -321,6 +321,12 @@ export interface ProjectConversationDetail {
 }
 
 export type UsageRequestCacheFilter = 'all' | 'hot' | 'warm' | 'miss';
+export type UsageRequestCacheMissReason =
+  | 'first-turn'
+  | 'model-switch'
+  | 'idle-ttl'
+  | 'compaction'
+  | 'prefix-drop';
 
 export interface UsageRequestLogModelOption {
   model: string;
@@ -363,6 +369,10 @@ export interface UsageRequestLogItem {
   note?: string;
   partial?: boolean;
   reverted?: boolean;
+  cacheMissReason?: UsageRequestCacheMissReason;
+  cacheGapSec?: number;
+  cachePrevModel?: string;
+  cachePrevHitRate?: number;
 }
 
 export interface UsageRequestLogSummary {

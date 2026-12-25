@@ -273,6 +273,8 @@ function isRelevantMutation(record: MutationRecord, node: HTMLElement | null): b
     if (
       attr === 'data-cascade-id' ||
       attr === 'data-testid' ||
+      attr === 'data-tooltip-id' ||
+      attr === 'aria-label' ||
       attr === 'hidden' ||
       attr === 'inert' ||
       attr === 'contenteditable'

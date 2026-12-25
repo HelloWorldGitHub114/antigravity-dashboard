@@ -1,6 +1,7 @@
 import type { PreferencesSnapshot, PreferencesUpdateInput } from '../../contracts/index.ts';
-import { resolveFontScale } from '../../contracts/preferences.ts';
+import { resolveFontScale, resolveTokenUnit } from '../../contracts/preferences.ts';
 import { setAttr, setText } from '../../shared/dom.ts';
+import { getCompactUnitConfig, setCompactUnitConfig } from '../../shared/format.ts';
 import { renderTimeline, renderTimelineStatus } from './swimlane-timeline.ts';
 import type { PanelDomContext, PanelMetricsSnapshot, PanelWindow } from './types.ts';
 
@@ -269,6 +270,13 @@ export function createPanelController(
             ctx.preferences.sync(value.preferences);
             if ('sidebarFontScale' in value.preferences) {
               applySidebarFontScaleIfChanged(value.preferences.sidebarFontScale);
+            }
+            const prevUnit = getCompactUnitConfig();
+            const nextUnit = 'error' in value.preferences ? prevUnit.unit : resolveTokenUnit(value.preferences.tokenUnit);
+            setCompactUnitConfig(nextUnit, language.language);
+            if (prevUnit.unit !== nextUnit || prevUnit.language !== language.language) {
+              state.lastMixSig = null;
+              state.lastTimelineSig = null;
             }
             ctx.settingsPopover?.syncPreferences(value.preferences);
           } finally {

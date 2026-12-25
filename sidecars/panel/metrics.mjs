@@ -598,6 +598,7 @@ var PREFERENCE_KEYS = [
   "usageGuideDismissed",
   "modelTimelineEnabled",
   "debugLaunchEnabled",
+  "tokenUnit",
   ...FONT_SCALE_KEYS,
   "modelPricingOverrides",
   ...MONITOR_PREFERENCE_KEYS,
@@ -1180,7 +1181,8 @@ function computeTurnAndAlerts(steps, generators, resp, isRunning, diag) {
 
 // src/telemetry/metrics/trajectory.ts
 var parseMs2 = (value) => typeof value === "string" ? Date.parse(value) : NaN;
-var COMPACTION_STEP_RE2 = /(?:^|_)(?:CHECKPOINT|COMPACTION|CONTEXT_COMPACTION)$/i;
+var EXPLICIT_COMPACTION_RE = /(?:^|_)(?:COMPACTION|CONTEXT_COMPACTION)$/i;
+var CHECKPOINT_STEP_RE = /(?:^|_)CHECKPOINT$/i;
 var UNSETTLED_STEP_RE2 = /RUNNING|PENDING|IN_PROGRESS|ERROR|FAILED|CANCEL/i;
 function stepNumber2(step, fallback) {
   const explicit = step?.i;
@@ -1196,15 +1198,21 @@ function collectCompactionSteps(steps) {
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
     const type = String(step?.type || "");
-    if (!COMPACTION_STEP_RE2.test(type)) continue;
+    const isCheckpoint = CHECKPOINT_STEP_RE.test(type);
+    const isExplicit = EXPLICIT_COMPACTION_RE.test(type);
+    if (!isCheckpoint && !isExplicit) continue;
     const status = String(step?.status || "");
     if (status && UNSETTLED_STEP_RE2.test(status)) continue;
+    const stepIdx = stepNumber2(step, i);
+    const prev = out[out.length - 1];
+    if (isCheckpoint && prev && !prev.checkpointOnly && stepIdx === prev.stepIdx + 1) continue;
     const atIso = typeof step?.metadata?.completedAt === "string" && step.metadata.completedAt ? step.metadata.completedAt : typeof step?.metadata?.createdAt === "string" && step.metadata.createdAt ? step.metadata.createdAt : null;
     const atMs = atIso ? parseMs2(atIso) : NaN;
     out.push({
-      stepIdx: stepNumber2(step, i),
+      stepIdx,
       atIso,
-      atMs: Number.isFinite(atMs) ? atMs : null
+      atMs: Number.isFinite(atMs) ? atMs : null,
+      checkpointOnly: isCheckpoint
     });
   }
   return out;
@@ -1249,6 +1257,25 @@ function resolveTrajectoryContext(steps, generators, resp, trajectory) {
     }
   }
   const preCompactionUsed = liveContext.usedTokens;
+  const hostLive = contextMetrics(resp.contextWindowUsage || trajectory.contextWindowUsage);
+  if (hostLive && hostLive.usedTokens < preCompactionUsed * 0.9) {
+    return contextMetrics(
+      {
+        estimatedTokensUsed: hostLive.usedTokens,
+        maxContextTokens: hostLive.maxTokens ?? liveContext.maxTokens
+      },
+      {
+        model,
+        sampledAt: latestCompaction.atIso || sampledAt,
+        compacted: true,
+        preCompactionUsedTokens: preCompactionUsed,
+        compactionCount
+      }
+    );
+  }
+  if (hostLive && latestCompaction.checkpointOnly) {
+    return liveContext;
+  }
   const candidateBaseline = prevPostCompactionUsed !== null && prevPostCompactionUsed < preCompactionUsed ? prevPostCompactionUsed : firstMeasuredUsed !== null && firstMeasuredUsed < preCompactionUsed ? firstMeasuredUsed : null;
   if (candidateBaseline === null) return liveContext;
   return contextMetrics(
@@ -1456,7 +1483,7 @@ function quotaRemaining(bucket) {
 function quotaModelFamily(value) {
   const text = String(value || "");
   if (/(?:^|[^a-z])argon(?:$|[^a-z])/i.test(text)) return "gemini-argon";
-  if (/gemini|hydrogen|carbon|neon|orchestrator/i.test(text)) return "gemini";
+  if (/gemini|hydrogen|carbon|neon|helium|helix|orchestrator/i.test(text)) return "gemini";
   if (/claude|sonnet|opus|haiku|anthropic|gpt|openai/i.test(text) || /(?:^|[^a-z0-9])o[134](?:$|[^a-z0-9])/i.test(text) || /^3p(?:$|[-_])/i.test(text)) {
     return "3p";
   }
@@ -1689,6 +1716,11 @@ var BUILTIN_MODEL_PRICING = [
     rates: { input: 1.5, cacheRead: 0.075, cacheWrite: 1.5, output: 7.5 }
   },
   {
+    key: "gemini-4-helium",
+    label: "Gemini Helium",
+    rates: { input: 1.5, cacheRead: 0.075, cacheWrite: 1.5, output: 7.5 }
+  },
+  {
     key: "gemini-4-helix",
     label: "Gemini 4 Helix",
     rates: { input: 0.3, cacheRead: 0.015, cacheWrite: 0.3, output: 2.5 }
@@ -1832,6 +1864,7 @@ function resolvePricingKey(rawModel) {
   if (/\bcarbon\b/.test(lower)) return "gemini-4-carbon";
   if (/\bargon\b/.test(lower)) return "gemini-4-argon";
   if (/\bhydrogen\b|gemini[\s-]*flash[\s-]*worker[\s-]*agy/.test(lower)) return "gemini-4-hydrogen";
+  if (/\bhelium\b/.test(lower)) return "gemini-4-helium";
   if (/\bhelix\b/.test(lower)) return "gemini-4-helix";
   if (/gemini[\s-]*3[.-][678][\s-]*flash[\s-]*low|gemini[\s-]*3[.-][678][\s-]*flash\b[^a-z0-9]*low\b/.test(lower)) {
     return "gemini-3.8-flash-low";
@@ -1846,13 +1879,13 @@ function resolvePricingKey(rawModel) {
   if (/gemini[\s-]*2[.-]5[\s-]*flash[\s-]*lite/.test(lower)) return "gemini-2.5-flash-lite";
   if (/gemini[\s-]*2[.-]5[\s-]*flash/.test(lower)) return "gemini-2.5-flash";
   if (/(?:claude[\s-]*)?fable[\s-]*5[.-]2/.test(lower)) return "claude-fable-5.2";
-  if (/(?:claude[\s-]*)?opus[\s-]*5[.-]5/.test(lower)) return "claude-opus-5.5";
-  if (/(?:claude[\s-]*)?opus[\s-]*(?:4[.-][5678]|5(?![.-]\d\b))/.test(lower)) return "claude-opus-4.6";
-  if (/(?:claude[\s-]*)?sonnet[\s-]*5[.-]5/.test(lower)) return "claude-sonnet-5.5";
+  if (/(?:claude[\s-]*)?(?:opus[\s-]*5[.-]5|5[.-]5[\s-]*opus)\b/.test(lower)) return "claude-opus-5.5";
+  if (/(?:claude[\s-]*)?(?:opus[\s-]*(?:4[.-][5678]|5(?![.-]\d\b))|(?:4[.-][5678]|5)[\s-]*opus\b)/.test(lower)) return "claude-opus-4.6";
+  if (/(?:claude[\s-]*)?(?:sonnet[\s-]*5[.-]5|5[.-]5[\s-]*sonnet)\b/.test(lower)) return "claude-sonnet-5.5";
   if (/(?:claude[\s-]*)?sonnet[\s-]*5(?![.-]\d\b)/.test(lower)) return "claude-sonnet-5";
-  if (/(?:claude[\s-]*)?sonnet[\s-]*4[.-][56]/.test(lower)) return "claude-sonnet-4.6";
-  if (/(?:claude[\s-]*)?haiku[\s-]*5[.-]5/.test(lower)) return "claude-haiku-5.5";
-  if (/(?:claude[\s-]*)?haiku[\s-]*4[.-]5/.test(lower)) return "claude-haiku-4.5";
+  if (/(?:claude[\s-]*)?(?:sonnet[\s-]*4[.-][56]|4[.-][56][\s-]*sonnet\b)/.test(lower)) return "claude-sonnet-4.6";
+  if (/(?:claude[\s-]*)?(?:haiku[\s-]*5[.-]5|5[.-]5[\s-]*haiku)\b/.test(lower)) return "claude-haiku-5.5";
+  if (/(?:claude[\s-]*)?(?:haiku[\s-]*4[.-]5|4[.-]5[\s-]*haiku\b)/.test(lower)) return "claude-haiku-4.5";
   if (/gpt[\s-]*oss[\s-]*120b/.test(lower)) return "gpt-oss-120b";
   if (/gpt[\s-]*6[\s-]*astra/.test(lower)) return "gpt-6-astra";
   if (/gpt[\s-]*6(?:[.-]1)?[\s-]*sol/.test(lower)) return "gpt-6-sol";

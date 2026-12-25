@@ -379,7 +379,11 @@ module.exports = function createDashboardI18n(...args) {
       inlineShowContext: "Context",
       inlineShowAlert: "Alerts",
       inlineCollapseTip: "Collapse inline status chips",
-      inlineExpandTip: "Expand inline status chips"
+      inlineExpandTip: "Expand inline status chips",
+      tokenUnitSection: "Token unit",
+      tokenUnitInternational: "K/M/B",
+      tokenUnitChinese: "\u4E07/\u4EBF",
+      tokenUnitAuto: "Auto"
     };
 
     // src/ui/i18n/dictionary-zh.ts
@@ -683,7 +687,11 @@ module.exports = function createDashboardI18n(...args) {
       inlineShowContext: "\u4E0A\u4E0B\u6587",
       inlineShowAlert: "\u5F02\u5E38\u63D0\u793A",
       inlineCollapseTip: "\u6536\u8D77\u8F93\u5165\u6846\u72B6\u6001\u80F6\u56CA",
-      inlineExpandTip: "\u5C55\u5F00\u8F93\u5165\u6846\u72B6\u6001\u80F6\u56CA"
+      inlineExpandTip: "\u5C55\u5F00\u8F93\u5165\u6846\u72B6\u6001\u80F6\u56CA",
+      tokenUnitSection: "Token \u5355\u4F4D",
+      tokenUnitInternational: "K/M/B",
+      tokenUnitChinese: "\u4E07/\u4EBF",
+      tokenUnitAuto: "\u8DDF\u968F\u8BED\u8A00"
     };
 
     // src/ui/i18n/index.ts

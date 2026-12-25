@@ -197,3 +197,27 @@ test('PreferencesStore validates, persists, and resets inlineBar visibility pref
   assert.equal(reset.inlineBarCollapsed, undefined);
   assert.equal(reset.inlineShowSpeed, undefined);
 });
+
+test('Gemini Helium pricing, unversioned Gemini normalization, and reversed Claude order work accurately', async () => {
+  assert.equal(resolvePricingKey('Gemini Helium (Medium)'), 'gemini-4-helium');
+  assert.equal(resolvePricingKey('gemini-4-helium-max'), 'gemini-4-helium');
+  assert.equal(resolvePricingKey('Gemini Neon (High)'), 'gemini-4-neon');
+  assert.equal(resolvePricingKey('Claude 5.5 Opus'), 'claude-opus-5.5');
+  assert.equal(resolvePricingKey('Claude 5.5 Sonnet'), 'claude-sonnet-5.5');
+  assert.equal(resolvePricingKey('claude-sonnet-4-6-20260501'), 'claude-sonnet-4.6');
+
+  // Helium: $1.5 in / $0.075 cacheRead / $1.5 cacheWrite / $7.5 out
+  const heliumCost = calculateBucketCost(
+    'Gemini Helium (Medium)',
+    { uncached: 1_000_000, cacheRead: 2_000_000, cacheWrite: 0, output: 100_000 },
+    '2026-12-20',
+  );
+  // 1.50 + 0.15 + 0.75 = 2.40
+  assert.ok(Math.abs((heliumCost ?? 0) - 2.4) < 1e-6);
+
+  const { baseModelName } = await import('../../../src/ui/usage-modal/palette.ts');
+  assert.equal(baseModelName('Gemini 4 Neon (High)'), 'Gemini Neon');
+  assert.equal(baseModelName('Gemini Neon (High)'), 'Gemini Neon');
+  assert.equal(baseModelName('Gemini Helium (Medium)'), 'Gemini Helium');
+  assert.equal(baseModelName('Claude 5.5 Opus (High)'), 'Claude Opus 5.5');
+});

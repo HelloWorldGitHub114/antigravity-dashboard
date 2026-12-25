@@ -2,6 +2,7 @@ import type { RuntimeBridgeApi } from '../../contracts/index.ts';
 import { openSidebarPanel, readDesktopConversationId } from '../host-adapter/index.ts';
 import {
   badgeTextRects,
+  composerLayout,
   findFallbackMatches,
   findPrimaryMatches,
   findSubagentMatches,
@@ -34,11 +35,40 @@ export function openHostSidebar(
   });
 }
 
+function isComposerStillValid(previous: ComposerMatch): boolean {
+  if (!previous.row.isConnected || !previous.branch.isConnected || !previous.editor.isConnected) {
+    return false;
+  }
+  if (!isElementVisible(previous.row) || !isElementVisible(previous.branch) || !isElementVisible(previous.editor)) {
+    return false;
+  }
+  if (previous.box && (!previous.box.isConnected || !isElementVisible(previous.box))) return false;
+  if (previous.model && (!previous.model.isConnected || !isElementVisible(previous.model))) return false;
+  if (previous.anchor && (!previous.anchor.isConnected || !isElementVisible(previous.anchor))) return false;
+  if (!composerLayout(previous)) return false;
+  const active = document.activeElement;
+  if (
+    active &&
+    active !== previous.editor &&
+    !previous.editor.contains(active) &&
+    active instanceof HTMLElement &&
+    active.isContentEditable &&
+    (active.getAttribute('role') === 'combobox' || active.getAttribute('role') === 'textbox')
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function findComposer(
   previous: ComposerMatch | null,
   surface: WidgetSurface | undefined,
+  allowFastPath = false,
 ): ComposerMatch | null {
   if (surface) return surface.findComposer(previous);
+  if (allowFastPath && previous && isComposerStillValid(previous)) {
+    return previous;
+  }
   const semanticEditors = Array.from(
     document.querySelectorAll<HTMLElement>(
       '[role="combobox"][contenteditable="true"],[role="textbox"][contenteditable="true"]',

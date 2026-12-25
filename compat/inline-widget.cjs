@@ -104,12 +104,17 @@ module.exports = function installAgPulseInlineWidget(...args) {
         inlineShowAlert: src.inlineShowAlert !== false
       };
     }
+    function resolveTokenUnit(value) {
+      if (value === "chinese" || value === "auto") return value;
+      return "international";
+    }
     var PREFERENCE_KEYS = [
       "language",
       "languageGuideDismissed",
       "usageGuideDismissed",
       "modelTimelineEnabled",
       "debugLaunchEnabled",
+      "tokenUnit",
       ...FONT_SCALE_KEYS,
       "modelPricingOverrides",
       ...MONITOR_PREFERENCE_KEYS,
@@ -227,6 +232,80 @@ module.exports = function installAgPulseInlineWidget(...args) {
     function setHidden(el, hidden) {
       const next = Boolean(hidden);
       if (el && el.hidden !== next) el.hidden = next;
+    }
+
+    // src/shared/format.ts
+    var activeCompactUnit = "international";
+    var activeCompactLanguage = "en";
+    function setCompactUnitConfig(unit, language) {
+      if (unit === "international" || unit === "chinese" || unit === "auto") {
+        activeCompactUnit = unit;
+      }
+      if (language === "en" || language === "zh-CN") {
+        activeCompactLanguage = language;
+      }
+    }
+    function getCompactUnitConfig() {
+      return { unit: activeCompactUnit, language: activeCompactLanguage };
+    }
+    var rateFormatter = new Intl.NumberFormat("en-US", {
+      maximumFractionDigits: 1,
+      minimumFractionDigits: 1
+    });
+    var countFormatters = /* @__PURE__ */ new Map();
+    function getCountFormatter(locale) {
+      let formatter = countFormatters.get(locale);
+      if (!formatter) {
+        try {
+          formatter = new Intl.NumberFormat(locale);
+          if (countFormatters.size >= 16) countFormatters.clear();
+          countFormatters.set(locale, formatter);
+        } catch {
+          return null;
+        }
+      }
+      return formatter;
+    }
+    function percent(fraction) {
+      return typeof fraction === "number" && Number.isFinite(fraction) ? `${(fraction * 100).toFixed(1)}%` : "\u2014";
+    }
+    function rate(value) {
+      return typeof value === "number" && Number.isFinite(value) ? rateFormatter.format(value) : "\u2014";
+    }
+    function count(value, locale = "en-US") {
+      if (typeof value !== "number" || !Number.isFinite(value)) return "\u2014";
+      const formatter = getCountFormatter(locale);
+      return formatter ? formatter.format(value) : value.toLocaleString(locale);
+    }
+    function compact(value, options = {}) {
+      const fallback = options.fallback ?? "\u2014";
+      if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+      const mode = options.unit ?? activeCompactUnit;
+      const lang = options.language ?? activeCompactLanguage;
+      const useChinese = mode === "chinese" || mode === "auto" && lang === "zh-CN";
+      if (useChinese) {
+        if (options.maxUnit !== "M" && value >= 1e8) {
+          return `${(value / 1e8).toFixed(1).replace(/\.0$/, "")}\u4EBF`;
+        }
+        if (value >= 1e4) {
+          return `${(value / 1e4).toFixed(1).replace(/\.0$/, "")}\u4E07`;
+        }
+      } else {
+        if (options.maxUnit !== "M" && value >= 1e9) {
+          return `${(value / 1e9).toFixed(1).replace(/\.0$/, "")}B`;
+        }
+        if (value >= 1e6) {
+          return `${(value / 1e6).toFixed(1).replace(/\.0$/, "")}M`;
+        }
+        if (value >= 1e3) {
+          return `${(value / 1e3).toFixed(1).replace(/\.0$/, "")}K`;
+        }
+      }
+      if (options.localeFallback) {
+        const formatter = getCountFormatter(options.localeFallback);
+        return formatter ? formatter.format(value) : value.toLocaleString(options.localeFallback);
+      }
+      return String(value);
     }
 
     // src/ui/inline-widget/cards.ts
@@ -1152,8 +1231,28 @@ module.exports = function installAgPulseInlineWidget(...args) {
         host: host ?? null
       });
     }
-    function findComposer(previous, surface) {
+    function isComposerStillValid(previous) {
+      if (!previous.row.isConnected || !previous.branch.isConnected || !previous.editor.isConnected) {
+        return false;
+      }
+      if (!isElementVisible(previous.row) || !isElementVisible(previous.branch) || !isElementVisible(previous.editor)) {
+        return false;
+      }
+      if (previous.box && (!previous.box.isConnected || !isElementVisible(previous.box))) return false;
+      if (previous.model && (!previous.model.isConnected || !isElementVisible(previous.model))) return false;
+      if (previous.anchor && (!previous.anchor.isConnected || !isElementVisible(previous.anchor))) return false;
+      if (!composerLayout(previous)) return false;
+      const active = document.activeElement;
+      if (active && active !== previous.editor && !previous.editor.contains(active) && active instanceof HTMLElement && active.isContentEditable && (active.getAttribute("role") === "combobox" || active.getAttribute("role") === "textbox")) {
+        return false;
+      }
+      return true;
+    }
+    function findComposer(previous, surface, allowFastPath = false) {
       if (surface) return surface.findComposer(previous);
+      if (allowFastPath && previous && isComposerStillValid(previous)) {
+        return previous;
+      }
       const semanticEditors = Array.from(
         document.querySelectorAll(
           '[role="combobox"][contenteditable="true"],[role="textbox"][contenteditable="true"]'
@@ -1698,55 +1797,6 @@ module.exports = function installAgPulseInlineWidget(...args) {
       }
     };
 
-    // src/shared/format.ts
-    var rateFormatter = new Intl.NumberFormat("en-US", {
-      maximumFractionDigits: 1,
-      minimumFractionDigits: 1
-    });
-    var countFormatters = /* @__PURE__ */ new Map();
-    function getCountFormatter(locale) {
-      let formatter = countFormatters.get(locale);
-      if (!formatter) {
-        try {
-          formatter = new Intl.NumberFormat(locale);
-          if (countFormatters.size >= 16) countFormatters.clear();
-          countFormatters.set(locale, formatter);
-        } catch {
-          return null;
-        }
-      }
-      return formatter;
-    }
-    function percent(fraction) {
-      return typeof fraction === "number" && Number.isFinite(fraction) ? `${(fraction * 100).toFixed(1)}%` : "\u2014";
-    }
-    function rate(value) {
-      return typeof value === "number" && Number.isFinite(value) ? rateFormatter.format(value) : "\u2014";
-    }
-    function count(value, locale = "en-US") {
-      if (typeof value !== "number" || !Number.isFinite(value)) return "\u2014";
-      const formatter = getCountFormatter(locale);
-      return formatter ? formatter.format(value) : value.toLocaleString(locale);
-    }
-    function compact(value, options = {}) {
-      const fallback = options.fallback ?? "\u2014";
-      if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
-      if (options.maxUnit !== "M" && value >= 1e9) {
-        return `${(value / 1e9).toFixed(1).replace(/\.0$/, "")}B`;
-      }
-      if (value >= 1e6) {
-        return `${(value / 1e6).toFixed(1).replace(/\.0$/, "")}M`;
-      }
-      if (value >= 1e3) {
-        return `${(value / 1e3).toFixed(1).replace(/\.0$/, "")}K`;
-      }
-      if (options.localeFallback) {
-        const formatter = getCountFormatter(options.localeFallback);
-        return formatter ? formatter.format(value) : value.toLocaleString(options.localeFallback);
-      }
-      return String(value);
-    }
-
     // src/shared/model-pricing.ts
     var ONE_MILLION = 1e6;
     var BUILTIN_MODEL_PRICING = [
@@ -1784,6 +1834,11 @@ module.exports = function installAgPulseInlineWidget(...args) {
       {
         key: "gemini-4-hydrogen",
         label: "Gemini 4 Hydrogen",
+        rates: { input: 1.5, cacheRead: 0.075, cacheWrite: 1.5, output: 7.5 }
+      },
+      {
+        key: "gemini-4-helium",
+        label: "Gemini Helium",
         rates: { input: 1.5, cacheRead: 0.075, cacheWrite: 1.5, output: 7.5 }
       },
       {
@@ -1930,6 +1985,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
       if (/\bcarbon\b/.test(lower)) return "gemini-4-carbon";
       if (/\bargon\b/.test(lower)) return "gemini-4-argon";
       if (/\bhydrogen\b|gemini[\s-]*flash[\s-]*worker[\s-]*agy/.test(lower)) return "gemini-4-hydrogen";
+      if (/\bhelium\b/.test(lower)) return "gemini-4-helium";
       if (/\bhelix\b/.test(lower)) return "gemini-4-helix";
       if (/gemini[\s-]*3[.-][678][\s-]*flash[\s-]*low|gemini[\s-]*3[.-][678][\s-]*flash\b[^a-z0-9]*low\b/.test(lower)) {
         return "gemini-3.8-flash-low";
@@ -1944,13 +2000,13 @@ module.exports = function installAgPulseInlineWidget(...args) {
       if (/gemini[\s-]*2[.-]5[\s-]*flash[\s-]*lite/.test(lower)) return "gemini-2.5-flash-lite";
       if (/gemini[\s-]*2[.-]5[\s-]*flash/.test(lower)) return "gemini-2.5-flash";
       if (/(?:claude[\s-]*)?fable[\s-]*5[.-]2/.test(lower)) return "claude-fable-5.2";
-      if (/(?:claude[\s-]*)?opus[\s-]*5[.-]5/.test(lower)) return "claude-opus-5.5";
-      if (/(?:claude[\s-]*)?opus[\s-]*(?:4[.-][5678]|5(?![.-]\d\b))/.test(lower)) return "claude-opus-4.6";
-      if (/(?:claude[\s-]*)?sonnet[\s-]*5[.-]5/.test(lower)) return "claude-sonnet-5.5";
+      if (/(?:claude[\s-]*)?(?:opus[\s-]*5[.-]5|5[.-]5[\s-]*opus)\b/.test(lower)) return "claude-opus-5.5";
+      if (/(?:claude[\s-]*)?(?:opus[\s-]*(?:4[.-][5678]|5(?![.-]\d\b))|(?:4[.-][5678]|5)[\s-]*opus\b)/.test(lower)) return "claude-opus-4.6";
+      if (/(?:claude[\s-]*)?(?:sonnet[\s-]*5[.-]5|5[.-]5[\s-]*sonnet)\b/.test(lower)) return "claude-sonnet-5.5";
       if (/(?:claude[\s-]*)?sonnet[\s-]*5(?![.-]\d\b)/.test(lower)) return "claude-sonnet-5";
-      if (/(?:claude[\s-]*)?sonnet[\s-]*4[.-][56]/.test(lower)) return "claude-sonnet-4.6";
-      if (/(?:claude[\s-]*)?haiku[\s-]*5[.-]5/.test(lower)) return "claude-haiku-5.5";
-      if (/(?:claude[\s-]*)?haiku[\s-]*4[.-]5/.test(lower)) return "claude-haiku-4.5";
+      if (/(?:claude[\s-]*)?(?:sonnet[\s-]*4[.-][56]|4[.-][56][\s-]*sonnet\b)/.test(lower)) return "claude-sonnet-4.6";
+      if (/(?:claude[\s-]*)?(?:haiku[\s-]*5[.-]5|5[.-]5[\s-]*haiku)\b/.test(lower)) return "claude-haiku-5.5";
+      if (/(?:claude[\s-]*)?(?:haiku[\s-]*4[.-]5|4[.-]5[\s-]*haiku\b)/.test(lower)) return "claude-haiku-4.5";
       if (/gpt[\s-]*oss[\s-]*120b/.test(lower)) return "gpt-oss-120b";
       if (/gpt[\s-]*6[\s-]*astra/.test(lower)) return "gpt-6-astra";
       if (/gpt[\s-]*6(?:[.-]1)?[\s-]*sol/.test(lower)) return "gpt-6-sol";
@@ -4809,7 +4865,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
       if (target.contains(node) || node.parentElement?.contains(target)) return true;
       if (record.type === "attributes") {
         const attr = record.attributeName;
-        if (attr === "data-cascade-id" || attr === "data-testid" || attr === "hidden" || attr === "inert" || attr === "contenteditable") {
+        if (attr === "data-cascade-id" || attr === "data-testid" || attr === "data-tooltip-id" || attr === "aria-label" || attr === "hidden" || attr === "inert" || attr === "contenteditable") {
           return true;
         }
         if (attr === "style" || attr === "class") {
@@ -5161,6 +5217,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
       let chosen = localGet("ag-pulse-group");
       let group;
       let composer = null;
+      let composerDirty = true;
       let layoutFrame = null;
       let usageDashboard = null;
       let updateMenu = null;
@@ -5210,6 +5267,14 @@ module.exports = function installAgPulseInlineWidget(...args) {
           if (prefs && "inlineFontScale" in prefs) {
             applyInlineFontScale(prefs.inlineFontScale);
           }
+          if (prefs && !("error" in prefs)) {
+            const prevUnit = getCompactUnitConfig();
+            const nextUnit = resolveTokenUnit(prefs.tokenUnit);
+            setCompactUnitConfig(nextUnit, language.language);
+            if ((prevUnit.unit !== nextUnit || prevUnit.language !== language.language) && root) {
+              render();
+            }
+          }
           if (prefs) usageDashboard?.syncPreferences?.(prefs);
         },
         onThemeSync: (hostTheme) => themeController?.setHostTheme(hostTheme)
@@ -5221,6 +5286,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
         getPreferences: () => polling.getPreferences(),
         setPreferences: (input) => polling.setPreferences(input),
         onApplied: () => {
+          setCompactUnitConfig(getCompactUnitConfig().unit, language.language);
           if (root) {
             localize();
             render();
@@ -5252,10 +5318,11 @@ module.exports = function installAgPulseInlineWidget(...args) {
         });
       }
       function scheduleLayout() {
+        composerDirty = true;
         if (layoutFrame !== null) return;
         layoutFrame = requestAnimationFrame(() => {
           layoutFrame = null;
-          mount();
+          mount(false);
           fit();
           cards.position();
         });
@@ -5266,6 +5333,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
       function unmountWidget() {
         density.reset(node);
         composer = null;
+        composerDirty = true;
         resizeObserver?.disconnect();
         pendingUsageOpen = null;
         if (!node) return;
@@ -5308,13 +5376,14 @@ module.exports = function installAgPulseInlineWidget(...args) {
         pendingUsageOpen = req;
         return true;
       }
-      function mount() {
+      function mount(allowFastPath = false) {
         if (parkUsageModalNode(node, usageDashboard)) return;
-        const found = findComposer(composer, surface);
+        const found = findComposer(composer, surface, allowFastPath && !composerDirty);
         if (!found) {
           unmountWidget();
           return;
         }
+        composerDirty = false;
         composer = prepareComposerMatch(
           found,
           composer,
@@ -5419,7 +5488,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
       });
       const runHeartbeat = () => {
         if (document.hidden) return;
-        mount();
+        mount(true);
         fit();
         polling.tick(group);
         cards.position();
@@ -5427,6 +5496,9 @@ module.exports = function installAgPulseInlineWidget(...args) {
       };
       const onVisibilityChange = () => {
         if (!document.hidden) runHeartbeat();
+      };
+      const onDomReady = () => {
+        mount();
       };
       document.addEventListener("visibilitychange", onVisibilityChange);
       const timerId = setInterval(runHeartbeat, 1e3);
@@ -5447,7 +5519,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
         usageDashboard?.dispose();
         updateMenu?.dispose();
         node?.remove();
-        document.removeEventListener("DOMContentLoaded", mount);
+        document.removeEventListener("DOMContentLoaded", onDomReady);
         node = null;
         root = null;
         composer = null;
@@ -5455,7 +5527,7 @@ module.exports = function installAgPulseInlineWidget(...args) {
         delete win.__agPulseOpenUsage;
         delete win.__agPulseDispose;
       };
-      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, { once: true });
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", onDomReady, { once: true });
       else mount();
     }
     return __toCommonJS(index_exports);
